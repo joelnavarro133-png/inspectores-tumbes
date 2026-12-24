@@ -1,4 +1,4 @@
-/* InspectApp · etapa 1: ingreso, registro, aprobación, menú, perfil y administrador */
+/* InspectApp · etapa 1 (ingreso, registro, perfil, administrador) y etapa 2 (reportes de Terminales) */
 (function () {
   'use strict';
   const CFG = window.IA_CONFIG || {};
@@ -208,20 +208,15 @@
   };
   V.reportes = function () {
     app.innerHTML = top('Reportes', 'Transporte', 'transporte') + '<main>' +
-      tarjetaMenu('', 'bus', 'Terminales', 'Inicio, por vehículo y término', proxima, true) +
+      tarjetaMenu('terminales', 'bus', 'Terminales', 'Inicio, por vehículo y término') +
       tarjetaMenu('', 'reporte', 'Cancas', 'Inicio, por hora, término y Tenores', proxima, true) +
-      '<div class="aviso info">Los reportes se activan en la siguiente etapa de construcción.</div></main>' + nav('inicio');
+      '<div class="aviso info">Cancas se activa en una próxima entrega.</div></main>' + nav('inicio');
   };
   V.internacional = function () {
     app.innerHTML = top('Internacional', 'Inicio', 'inicio') + '<main>' +
       tarjetaMenu('', 'mundo', 'CEBAF', 'Inicio, por hora, término y Tenores', proxima, true) +
       '<div class="aviso info">Los reportes se activan en la siguiente etapa de construcción.</div></main>' + nav('inicio');
   };
-  V.historial = function () {
-    app.innerHTML = top('Historial de reportes', 'Registro inalterable') + '<main><div class="card" style="text-align:center"><div class="logo" style="background:var(--primary-container);color:var(--primary)">' + ico('historial', 36) + '</div>' +
-      '<h2>Aún no hay reportes</h2><p>Aquí verás, solo para leer, cada reporte que envíes por WhatsApp. Se activa junto con los reportes.</p></div></main>' + nav('historial');
-  };
-
   V.perfil = function () {
     const u = usuario, ini = ((u.nombres || 'I')[0] + (u.apellidos || 'A')[0]).toUpperCase();
     const it = (k, v) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>';
@@ -333,6 +328,386 @@
     });
   }
 
+  // ======================================================================
+  // ---------- Etapa 2: Terminales ----------
+  // ======================================================================
+  const hoyTxt = () => fecha(new Date());
+  const horaTxt = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const p2 = n => pad(Number(n) || 0);
+  const RUTAS = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'Lima - Tumbes', 'Tumbes - Chiclayo', 'Chiclayo - Tumbes', 'Tumbes - Trujillo', 'Trujillo - Tumbes', 'Tumbes - Ancash', 'Ancash - Tumbes'];
+  const CELULAR = 'Durante el operativo el celular institucional presento calentamiento y una acelerada descarga de la batería, incluso sin estar usando.';
+  const porApellido = (a, b) => String(a.apellidos || a).localeCompare(String(b.apellidos || b), 'es');
+  function redondeaMedia(hm) {
+    if (!/^\d{1,2}:\d{2}$/.test(hm || '')) return '';
+    const [h, m] = hm.split(':').map(Number); let t = Math.round((h * 60 + m) / 30) * 30; t = (t + 1440) % 1440;
+    return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+  }
+  // Vista previa: *texto* en negrita, como en WhatsApp
+  const wsp = t => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
+
+  // ---- Turno guardado en el celular (se borra al terminar o al día siguiente) ----
+  function turno() {
+    let t = leer('ter_turno');
+    if (t && t.dia !== hoyTxt()) { t = null; guardar('ter_turno', null); }
+    return t || { dia: hoyTxt(), inicio: null, vehiculos: [], partes: [] };
+  }
+  const guardarTurno = t => guardar('ter_turno', t);
+
+  // ---- Bases que baja del servidor y guarda para usar sin señal ----
+  async function bajarBases() {
+    if (!navigator.onLine || !CFG.API_URL) return;
+    try {
+      const r = await api('datosTurno', { token });
+      guardar('inspectores', r.inspectores);
+      const e = leer('empresas') || {};
+      r.empresas.forEach(x => { e[x.ruc] = { razon: x.razon, direccion: x.direccion }; });
+      guardar('empresas', e);
+    } catch (e) { /* sin señal o sin permiso: se usa lo guardado */ }
+  }
+
+  // ---- Historial: se guarda en el celular y sube a la hoja cuando hay señal ----
+  function registrarEnvio(apartado, tipo, texto) {
+    const h = leer('historial') || [];
+    const r = { id: nid(), fecha: hoyTxt(), hora: horaTxt(), apartado, tipo, texto, subido: false };
+    h.unshift(r); guardar('historial', h.slice(0, 500));
+    subirHistorial();
+    return r;
+  }
+  let subiendo = false;
+  async function subirHistorial() {
+    if (subiendo || !navigator.onLine || !CFG.API_URL || !token) return;
+    const h = leer('historial') || [], pend = h.filter(r => !r.subido).slice(0, 20);
+    if (!pend.length) return;
+    subiendo = true;
+    try {
+      const r = await api('guardarReportes', { token, reportes: pend });
+      const ok = new Set(r.guardados);
+      const h2 = (leer('historial') || []).map(x => ok.has(x.id) ? Object.assign(x, { subido: true }) : x);
+      guardar('historial', h2);
+    } catch (e) { /* se reintenta luego */ } finally { subiendo = false; }
+  }
+  function enviarWhatsApp(apartado, tipo, texto) {
+    registrarEnvio(apartado, tipo, texto);
+    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+  }
+  async function copiarTexto(t) {
+    try { await navigator.clipboard.writeText(t); toast('Texto copiado.'); }
+    catch (e) { toast('No se pudo copiar.'); }
+  }
+
+  function campo(id, etq, dentro, ayuda, opcional) { return fila(id, etq, dentro, ayuda, opcional); }
+  const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  const num = id => Math.max(0, parseInt(val(id), 10) || 0);
+  const seg = (nombre, ops, actual) => '<div class="seg" data-seg="' + nombre + '">' + ops.map(o => '<button type="button" data-v="' + o[0] + '" class="' + (actual === o[0] ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
+  function enlazarSeg(raiz, alCambiar) {
+    raiz.querySelectorAll('[data-seg]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => {
+      s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); alCambiar(s.dataset.seg, b.dataset.v);
+    }));
+  }
+  const vistaPrevia = (id, titulo) => '<div class="sec-title">' + (titulo || 'Vista previa del mensaje') + '</div><div class="vista" id="' + id + '"></div>';
+  const estado = ok => '<span class="tag ' + (ok ? 'ok' : 'pend') + '">' + (ok ? 'Enviado' : 'Pendiente') + '</span>';
+
+  // ---------- Menú de Terminales ----------
+  V.terminales = function () {
+    const t = turno(), v = t.vehiculos, pend = v.filter(x => !x.enviado).length;
+    app.innerHTML = top('Terminales', 'Reportes', 'reportes') + '<main>' +
+      '<div class="card"><div class="u-head"><div><b>Turno de hoy</b><div class="u-sub">' + esc(t.dia) + (t.inicio ? ' · ' + esc(t.inicio.hIni) + ' a ' + esc(t.inicio.hFin) + ' horas' : '') + '</div></div>' + estado(!!t.inicio) + '</div></div>' +
+      tarjetaMenu('ter-inicio', 'reloj', 'Reporte de inicio', t.inicio ? 'Enviado. Puedes revisarlo o corregirlo.' : 'Horas, personal a cargo y apoyo') +
+      tarjetaMenu('ter-vehiculos', 'bus', 'Vehículos del turno', v.length + ' registrados' + (pend ? ' · ' + pend + ' pendientes de enviar' : '')) +
+      tarjetaMenu('ter-termino', 'ok', 'Reporte de término', t.partes.length ? 'Partes enviadas: ' + t.partes.sort().join(', ') + ' de 3' : 'Tres partes con los totales ya sumados') +
+      '<p class="ayuda" style="text-align:center">Los datos del turno se borran al terminar el turno o a las 23:59. El historial se conserva.</p></main>' + nav('inicio');
+  };
+
+  // ---------- Reporte de inicio ----------
+  function textoInicio(d) {
+    let n = 2;
+    const inc = ['1. El operativo comenzó a las ' + d.hIni + ' horas, en Terminales Varios -Tumbes.',
+      '2. ' + (d.pnp > 0 ? 'Se cuenta con apoyo Policial de ' + p2(d.pnp) + ' efectivos.' : 'No se cuenta con apoyo Policial.')]
+      .concat(d.insts.map(i => (++n) + '. Se cuenta con el apoyo de ' + i.n + ' con ' + p2(i.c) + ' personal.'));
+    return '*UD-TUMBES INFORMA*\n*INICIO DEL OPERATIVO DE FISCALIZACION AL TRANSPORTE TERRESTRE DE PERSONAS EN TERMINALES HABILITADOS*\n\n' +
+      '*Fecha:* ' + d.fecha + '\n*Inicio:* ' + d.hIni + ' horas\n*Término:* ' + d.hFin + ' horas\n*Lugar:* Terminales Varios\n*Ciudad:* Tumbes\n\n' +
+      '*Responsable del operativo:*\n. Insp. ' + d.resp.nombre + '\n  Cell Inst: ' + d.resp.tel + '\n\n' +
+      '*Personal Operativo*\n' + [d.resp.nombre].concat(d.personal.map(x => x.nombre)).map(x => '. Insp. ' + x).join('\n') + '\n\n' +
+      '*Incidencias al inicio del operativo:*\n' + inc.join('\n');
+  }
+  V['ter-inicio'] = function () {
+    const t = turno(), d0 = t.inicio || { hIni: '', hFin: '', pnp: 0, insts: [], personal: [] };
+    const yoSU = usuario.su;
+    const pintar = () => {
+      const lista = (leer('inspectores') || []).filter(i => i.su !== yoSU).sort(porApellido);
+      const marcados = new Set(d0.personal.map(x => x.su));
+      document.getElementById('personal').innerHTML = lista.length ? lista.map(i =>
+        '<label class="check fila-check"><input type="checkbox" data-su="' + esc(i.su) + '"' + (marcados.has(i.su) ? ' checked' : '') + '> ' + esc(i.apellidos + ', ' + i.nombres) + '</label>').join('')
+        : '<p class="ayuda">' + (navigator.onLine ? 'Aún no hay otros inspectores habilitados.' : 'Sin señal: la lista se descargará cuando tengas internet.') + '</p>';
+      document.getElementById('personal').querySelectorAll('input').forEach(c => c.onchange = act);
+    };
+    app.innerHTML = top('Reporte de inicio', 'Terminales', 'terminales') + '<main>' +
+      '<div class="card"><h2>Datos del operativo</h2>' +
+      campo('tFecha', 'Fecha', '<input id="tFecha" readonly value="' + esc(t.dia) + '">', null, true) +
+      '<div class="dos"><div>' + campo('tIni', 'Hora de inicio', '<input id="tIni" type="time" value="' + esc(d0.hIni) + '">') + '</div><div>' + campo('tFin', 'Hora de término', '<input id="tFin" type="time" value="' + esc(d0.hFin) + '">') + '</div></div>' +
+      '<div class="aviso info" style="margin:14px 0 0">Responsable: <b>' + esc(nombreCompleto(usuario)) + '</b><br>Cell Inst: ' + esc(usuario.telefono) + '</div></div>' +
+      '<div class="card"><h2>Personal a cargo</h2><p>Elige a los inspectores que van contigo. Si no hay ninguno, deja todo sin marcar.</p><div id="personal"></div></div>' +
+      '<div class="card"><h2>Apoyo</h2>' + campo('tPnp', 'Efectivos policiales (0 si no hay)', '<input id="tPnp" type="number" min="0" inputmode="numeric" value="' + (d0.pnp || 0) + '">') +
+      '<label>Otras instituciones</label><div id="insts"></div><button class="btn sec" id="bInst">+ Agregar institución</button></div>' +
+      vistaPrevia('vp') + '<button class="btn ok" id="bEnviar">Enviar por WhatsApp</button><button class="btn sec" id="bCopiar">Copiar texto</button></main>' + nav('inicio');
+    const insts = document.getElementById('insts');
+    const filaInst = (n, c) => { const d = document.createElement('div'); d.className = 'dos inst'; d.innerHTML = '<div class="campo"><input class="in" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">×</button>'; d.querySelector('.quitar').onclick = () => { d.remove(); act(); }; insts.appendChild(d); };
+    d0.insts.forEach(i => filaInst(i.n, i.c));
+    document.getElementById('bInst').onclick = () => { filaInst('', 1); act(); };
+    const datos = () => {
+      const lista = leer('inspectores') || [];
+      const personal = [...document.querySelectorAll('#personal input:checked')].map(c => lista.find(i => i.su === c.dataset.su)).filter(Boolean)
+        .sort(porApellido).map(i => ({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }));
+      return { fecha: t.dia, hIni: val('tIni'), hFin: val('tFin'), pnp: num('tPnp'), personal,
+        insts: [...document.querySelectorAll('.inst')].map(r => ({ n: r.querySelector('.in').value.trim(), c: Math.max(0, parseInt(r.querySelector('.ic').value, 10) || 0) })).filter(x => x.n),
+        resp: { su: usuario.su, nombre: nombreCompleto(usuario), tel: usuario.telefono } };
+    };
+    const act = () => { const d = datos(); document.getElementById('vp').innerHTML = wsp(textoInicio(Object.assign({}, d, { hIni: d.hIni || '--:--', hFin: d.hFin || '--:--' }))); };
+    app.querySelector('main').addEventListener('input', act);
+    pintar(); act();
+    if (!(leer('inspectores') || []).length || navigator.onLine) bajarBases().then(() => { if (document.getElementById('personal')) { d0.personal = datos().personal; pintar(); act(); } });
+    const validar = () => { const d = datos(); campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) throw new Error('Completa las horas.'); return d; };
+    document.getElementById('bCopiar').onclick = () => copiarTexto(textoInicio(datos()));
+    document.getElementById('bEnviar').onclick = () => { try { const d = validar(); const tt = turno(); tt.inicio = d; guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte de inicio', textoInicio(d)); } catch (e) { toast(e.message); } };
+  };
+
+  // ---------- Vehículos del turno ----------
+  V['ter-vehiculos'] = function () {
+    const t = turno(), v = t.vehiculos;
+    app.innerHTML = top('Vehículos del turno', 'Terminales', 'terminales') + '<main>' +
+      (!t.inicio ? '<div class="aviso pend">Aún no envías el reporte de inicio de este turno.</div>' : '') +
+      '<button class="btn" data-ir="ter-vehiculo">' + ico('persona_mas') + 'Registrar nuevo vehículo</button>' +
+      (v.length ? v.slice().reverse().map(x => '<a class="card menu" href="#ter-vehiculo/' + esc(x.id) + '"><span class="ico">' + ico('bus', 26) + '</span><span class="txt"><b>' + esc(x.placa) + ' · ' + (x.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + '</b><span>' + esc(x.razon) + '<br>' + esc(x.hora) + ' horas · ' + esc(x.ruta) + ' · ' + (x.acta === 'control' ? 'Acta de control' : 'Acta conforme') + '</span></span>' +
+        '<span class="tag ' + (x.enviado ? 'ok' : 'pend') + '">' + (x.enviado ? 'Reportado' : 'Pendiente') + '</span></a>').join('')
+        : '<div class="card" style="text-align:center"><p>Todavía no registras vehículos en este turno.</p></div>') + '</main>' + nav('inicio');
+  };
+
+  // ---------- Registro de un vehículo ----------
+  function textoVehiculo(d) {
+    const g = x => x || '-';
+    if (d.tipo === 'EMBARQUE') return '*UD TUMBES INFORMA*\n*REPORTE DE FISCALIZACIÓN EN TERMINALES*\n\n*EMPRESA:* ' + g(d.razon) + '\n*PLACA:* ' + g(d.placa) + '\n*HORA:* ' + g(d.hora) + ' horas\n*FECHA DE SALIDA:* ' + d.fecha + '\n\n' +
+      d.conductores.map((c, i) => '*CONDUCTOR ' + p2(i + 1) + ':* ' + g(c.n) + '\n*N.° DE LICENCIA:* ' + g(c.l)).join('\n\n') +
+      '\n\n*RUTA:* ' + g(d.ruta) + '\n\n*LUGAR DE INTERVENCIÓN:* ' + g(d.dir) + '\n*N.° DE PASAJEROS:* ' + d.pasajeros + '\n\n*OBSERVACIÓN:* EMBARQUE' + d.obs.map((o, i) => '\n' + (i + 1) + '. ' + o).join('');
+    return '*UD TUMBES INFORMA*\n*REPORTE DE FISCALIZACIÓN DE TERMINALES:*\n\n*EMPRESA:* ' + g(d.razon) + '\n*PLACA:* ' + g(d.placa) + '\n*HORA:* ' + g(d.hora) + ' horas\n*FECHA DE LLEGADA:* ' + d.fecha + '\n\n*RUTA:* ' + g(d.ruta) + '\n\n*LUGAR DE INTERVENCIÓN:* ' + g(d.dir) + '\n\n*N° PASAJEROS:* ' + d.pasajeros + '\n\n*OBSERVACIÓN:* DESEMBARQUE';
+  }
+  V['ter-vehiculo'] = function (id) {
+    const t = turno(), previo = id ? t.vehiculos.find(x => x.id === id) : null;
+    if (id && !previo) return ir('ter-vehiculos');
+    const d0 = previo || { acta: 'conforme', tipo: '', razon: '', ruc: '', placa: '', hActa: '', hora: '', fecha: t.dia, conductores: [{ n: '', l: '' }], ruta: '', dir: '', pasajeros: '', codigo: '', obs: [] };
+    let acta = d0.acta, tipo = d0.tipo, horaManual = !!previo;
+    const fechaISO = f => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+    app.innerHTML = top(previo ? 'Vehículo ' + d0.placa : 'Registrar vehículo', 'Terminales', 'ter-vehiculos') + '<main>' +
+      '<div class="aviso info">Por ahora los datos se escriben a mano. La lectura del acta por foto o PDF llega en la siguiente entrega.</div>' +
+      '<div class="card"><h2>Tipo</h2><label>Acta</label>' + seg('acta', [['conforme', 'Acta conforme'], ['control', 'Acta de control']], acta) +
+      '<label>Operación</label>' + seg('tipo', [['EMBARQUE', 'Embarque'], ['DESEMBARQUE', 'Desembarque']], tipo) +
+      '<div id="codBox">' + campo('vCod', 'Código de la infracción', '<input id="vCod" placeholder="Ejemplo: C.4c 42.1.11" value="' + esc(d0.codigo) + '">') + '</div></div>' +
+      '<div class="card"><h2>Vehículo y empresa</h2>' +
+      campo('vRuc', 'RUC', '<input id="vRuc" inputmode="numeric" maxlength="11" placeholder="11 dígitos" value="' + esc(d0.ruc) + '">') +
+      campo('vRazon', 'Raz. Soc./Nombre (como figura en el acta)', '<input id="vRazon" value="' + esc(d0.razon) + '">') +
+      campo('vPlaca', 'Placa', '<input id="vPlaca" style="text-transform:uppercase" maxlength="8" value="' + esc(d0.placa) + '">') +
+      campo('vDir', 'Lugar de intervención', '<input id="vDir" placeholder="Dirección del terminal" value="' + esc(d0.dir) + '">', 'Se guarda para este RUC y se llenará sola la próxima vez.') + '</div>' +
+      '<div class="card"><h2>Viaje</h2><div id="horaBox"></div>' +
+      campo('vFecha', '', '<input id="vFecha" type="date" value="' + fechaISO(d0.fecha) + '">') +
+      campo('vRuta', 'Ruta', '<select id="vRuta"></select>') +
+      campo('vPas', 'N.° de pasajeros', '<input id="vPas" type="number" min="0" inputmode="numeric" value="' + esc(d0.pasajeros) + '">') + '</div>' +
+      '<div class="card" id="condBox"><h2>Conductores</h2><div id="conds"></div><button class="btn sec" id="bCond">+ Agregar conductor</button>' +
+      campo('vObs', 'Observaciones adicionales (opcional, una por línea)', '<textarea id="vObs" rows="3">' + esc(d0.obs.join('\n')) + '</textarea>', null, true) + '</div>' +
+      vistaPrevia('vp') + '<button class="btn ok" id="bEnviar">Guardar y enviar por WhatsApp</button><button class="btn sec" id="bGuardar">Guardar sin enviar</button><button class="btn sec" id="bCopiar">Copiar texto</button>' +
+      (previo ? '<button class="btn peligro" id="bBorrar">Borrar vehículo</button>' : '') + '</main>' + nav('inicio');
+
+    const conds = document.getElementById('conds');
+    const filaCond = c => { const d = document.createElement('div'); d.className = 'cond'; d.innerHTML = '<div class="campo"><input class="cn" placeholder="Nombre del conductor" value="' + esc(c.n) + '"></div><div class="dos"><div class="campo"><input class="cl" placeholder="N.° de licencia" value="' + esc(c.l) + '"></div><button class="quitar" aria-label="Quitar">×</button></div>'; d.querySelector('.quitar').onclick = () => { if (conds.children.length > 1) { d.remove(); act(); } }; conds.appendChild(d); };
+    d0.conductores.forEach(filaCond);
+    document.getElementById('bCond').onclick = () => { filaCond({ n: '', l: '' }); act(); };
+
+    const pintarTipo = () => {
+      const rutaAct = val('vRuta') || d0.ruta;
+      const lista = RUTAS.filter(r => tipo === 'EMBARQUE' ? /^Tumbes /.test(r) : tipo === 'DESEMBARQUE' ? / Tumbes$/.test(r) : true);
+      document.getElementById('vRuta').innerHTML = '<option value="">Elige la ruta</option>' + lista.map(r => '<option' + (r === rutaAct ? ' selected' : '') + '>' + r + '</option>').join('');
+      const emb = tipo === 'EMBARQUE';
+      document.querySelector('label[for="vFecha"]').textContent = emb ? 'Fecha de salida' : 'Fecha de llegada';
+      document.getElementById('horaBox').innerHTML = !tipo ? '<div class="aviso pend" style="margin:0">Elige embarque o desembarque.</div>' : emb
+        ? campo('vHActa', 'Hora de término del acta', '<input id="vHActa" type="time" value="' + esc(d0.hActa) + '">') + campo('vHora', 'Hora del reporte', '<input id="vHora" type="time" value="' + esc(d0.hora) + '">', 'Se redondea a la media hora. Puedes cambiarla.')
+        : campo('vHora', 'Hora de inicio del acta', '<input id="vHora" type="time" value="' + esc(d0.hora) + '">');
+      document.getElementById('condBox').classList.toggle('oculto', !emb);
+      const ha = document.getElementById('vHActa');
+      if (ha) ha.oninput = () => { if (!horaManual) { document.getElementById('vHora').value = redondeaMedia(ha.value); act(); } };
+      const hr = document.getElementById('vHora'); if (hr && emb) hr.addEventListener('input', () => { horaManual = true; });
+      document.getElementById('codBox').classList.toggle('oculto', acta !== 'control');
+    };
+    const datos = () => {
+      const f = val('vFecha'), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f);
+      const emb = tipo === 'EMBARQUE';
+      return { id: previo ? previo.id : nid(), acta, tipo, ruc: val('vRuc').replace(/\D/g, ''), razon: val('vRazon').replace(/\s+/g, ' '), placa: val('vPlaca').toUpperCase().replace(/\s+/g, ''),
+        hActa: emb ? val('vHActa') : '', hora: val('vHora'), fecha: m ? m[3] + '/' + m[2] + '/' + m[1] : t.dia, ruta: val('vRuta'), dir: val('vDir'), pasajeros: val('vPas') === '' ? '' : num('vPas'),
+        codigo: acta === 'control' ? val('vCod') : '', conductores: emb ? [...conds.querySelectorAll('.cond')].map(c => ({ n: c.querySelector('.cn').value.trim(), l: c.querySelector('.cl').value.trim() })) : [],
+        obs: emb ? val('vObs').split('\n').map(s => s.trim()).filter(Boolean) : [], enviado: previo ? previo.enviado : false };
+    };
+    const act = () => { document.getElementById('vp').innerHTML = tipo ? wsp(textoVehiculo(datos())) : '<span class="ayuda">Elige embarque o desembarque para ver el reporte.</span>'; };
+    document.getElementById('vRuc').addEventListener('input', e => {
+      const r = e.target.value.replace(/\D/g, ''), emp = (leer('empresas') || {})[r];
+      if (r.length === 11 && emp) {
+        if (!val('vRazon')) document.getElementById('vRazon').value = emp.razon || '';
+        if (!val('vDir')) document.getElementById('vDir').value = emp.direccion || '';
+        act();
+      }
+    });
+    enlazarSeg(app, (n, v) => { if (n === 'acta') acta = v; else { d0.ruta = val('vRuta'); d0.hora = val('vHora'); d0.hActa = val('vHActa'); tipo = v; } pintarTipo(); act(); });
+    app.querySelector('main').addEventListener('input', act); app.querySelector('main').addEventListener('change', act);
+    pintarTipo(); act();
+    if (navigator.onLine) bajarBases();
+
+    const validar = () => {
+      const d = datos(); let ok = true;
+      const c = (id, mal, msg) => { campoErr(id, mal ? msg : ''); if (mal) ok = false; };
+      if (!d.tipo) { toast('Elige embarque o desembarque.'); throw new Error('Elige embarque o desembarque.'); }
+      c('vRuc', !/^\d{11}$/.test(d.ruc), 'El RUC debe tener 11 dígitos.');
+      c('vRazon', !d.razon, 'Escribe la razón social.');
+      c('vPlaca', !/^[A-Z0-9-]{5,8}$/.test(d.placa), 'Revisa la placa.');
+      c('vDir', !d.dir, 'Escribe el lugar de intervención.');
+      c('vHora', !d.hora, 'Escribe la hora.');
+      c('vRuta', !d.ruta, 'Elige la ruta.');
+      c('vPas', d.pasajeros === '', 'Escribe la cantidad de pasajeros.');
+      if (d.acta === 'control') c('vCod', !d.codigo, 'Escribe el código de la infracción.');
+      if (d.tipo === 'EMBARQUE' && !d.conductores.some(x => x.n)) { ok = false; toast('Escribe al menos un conductor.'); }
+      if (!ok) throw new Error('Revisa los campos marcados en rojo.');
+      return d;
+    };
+    const guardarV = enviado => {
+      const d = validar(); if (enviado) d.enviado = true;
+      const tt = turno(), i = tt.vehiculos.findIndex(x => x.id === d.id);
+      // posible duplicado: misma placa y misma hora en el turno
+      if (tt.vehiculos.some(x => x.id !== d.id && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: ya registraste esta placa a la misma hora.');
+      if (i >= 0) tt.vehiculos[i] = d; else tt.vehiculos.push(d);
+      guardarTurno(tt);
+      const emp = leer('empresas') || {}, e0 = emp[d.ruc];
+      if (!e0 || e0.razon !== d.razon || e0.direccion !== d.dir) {
+        emp[d.ruc] = { razon: d.razon, direccion: d.dir }; guardar('empresas', emp);
+        if (navigator.onLine && CFG.API_URL) api('guardarEmpresa', { token, ruc: d.ruc, razon: d.razon, direccion: d.dir }).catch(() => {});
+      }
+      return d;
+    };
+    document.getElementById('bCopiar').onclick = () => { if (!tipo) return toast('Elige embarque o desembarque.'); copiarTexto(textoVehiculo(datos())); };
+    document.getElementById('bGuardar').onclick = () => { try { guardarV(false); toast('Vehículo guardado como pendiente.'); ir('ter-vehiculos'); } catch (e) { if (!/Elige/.test(e.message)) toast(e.message); } };
+    document.getElementById('bEnviar').onclick = () => { try { const d = guardarV(true); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + d.placa, textoVehiculo(d)); ir('ter-vehiculos'); } catch (e) { if (!/Elige/.test(e.message)) toast(e.message); } };
+    const bb = document.getElementById('bBorrar');
+    if (bb) bb.onclick = () => ventana('<h3>¿Borrar este vehículo?</h3><p class="ayuda">Se quitará del turno y no se sumará en el término. Lo que ya enviaste queda en el historial.</p><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Borrar</button></div>', v => {
+      v.querySelector('#bSi').onclick = () => { const tt = turno(); tt.vehiculos = tt.vehiculos.filter(x => x.id !== previo.id); guardarTurno(tt); v.remove(); toast('Vehículo borrado.'); ir('ter-vehiculos'); };
+    });
+  };
+
+  // ---------- Reporte de término ----------
+  function textosTermino(ini, v, o) {
+    const IC = v.filter(x => x.acta !== 'control').length, AC = v.filter(x => x.acta === 'control').length, TI = IC + AC;
+    const empresas = [...new Set(v.map(x => x.razon))].sort((a, b) => a.localeCompare(b, 'es'));
+    const rutas = {}; v.forEach(x => { rutas[x.ruta] = (rutas[x.ruta] || 0) + 1; });
+    const emb = v.filter(x => x.tipo === 'EMBARQUE');
+    const pasTot = v.reduce((s, x) => s + (Number(x.pasajeros) || 0), 0), pasEmb = emb.reduce((s, x) => s + (Number(x.pasajeros) || 0), 0);
+    const dest = {}; emb.forEach(x => { const d = (x.ruta || '').split(' - ')[1]; if (d) dest[d] = (dest[d] || 0) + 1; });
+    const region = (Object.entries(dest).sort((a, b) => b[1] - a[1])[0] || [])[0] || '--';
+    const cods = v.filter(x => x.acta === 'control' && x.codigo).map((x, i) => (i + 1) + '. ' + x.codigo);
+    const insts = ini.insts.map(i => i.n + ' (' + p2(i.c) + ')').concat(o.instNueva ? [o.instNueva] : []);
+    const r = o.todoReg ? [IC, 0, 0] : [o.r1, o.r2, o.r3];
+    const resp = ini.resp, personal = [resp.nombre].concat(ini.personal.map(x => x.nombre));
+    const p1 = '*UD TUMBES INFORMA*\n*TÉRMINO DE OPERATIVO DE FISCALIZACIÓN AL TRANSPORTE TERRESTRE DE PERSONAS EN TERMINALES Y ESTACIONES DE RUTA*\n\n' +
+      '*Fecha:* ' + ini.fecha + '\n*Inicio:* ' + ini.hIni + ' horas\n*Término:* ' + o.hFin + ' horas\n*Ciudad:* Tumbes\n\n' +
+      '*Nombre de terminales:*\n' + (empresas.map((e, i) => '(' + (i + 1) + ') E.T. ' + e).join('\n') || '--') + '\n\n' +
+      '*Responsable del operativo:*\n. Insp. ' + resp.nombre + '\n  Cell Inst: ' + resp.tel + '\n\n' +
+      '*Inspectores:*\n' + personal.map(n => '. ' + n + ' (Insp.)').join('\n') + '\n\n' +
+      '*Resultados:*\n*Interv. Conformes (IC):* ' + p2(IC) + '\n*IC TTP Regular:* ' + p2(IC) + '\n*Actas de Control (AC):* ' + p2(AC) + '\n*AC TTP Regular:* ' + p2(AC) + '\n*Constancia de Ocurrencia (CO):* 00\n*Total Intervenciones (TI): ' + p2(TI) + '*\n\n' +
+      '*Cantidad de Pasajeros:* ' + pasTot + '\n\n*Rutas fiscalizadas*\n' + (Object.entries(rutas).map(([k, n]) => ' ' + k + ': ' + p2(n)).join('\n') || ' --') + '\n\n' +
+      '*Región más solicitada:* ' + region + '\n*Códigos y cantidades de faltas detectadas:* ' + (cods.length ? '\n' + cods.join('\n') : '--') + '\n*De Instituciones participantes:* ' + (insts.join(', ') || '--') + '\n\n' +
+      '*- Incidencias durante el operativo:*\n1. Sobre puntualidad de inspectores: Todo el personal operativo se constituyó a la hora indicada.\n2. Sobre hora inicio del operativo: El operativo se inicio a las ' + ini.hIni + ' horas.\n3. Sobre hora término del operativo: El operativo termino a las ' + o.hFin + ' horas.\n4. Sobre agresiones verbales: No hubieron agresiones verbales.\n5. Sobre agresiones físicas: No hubieron agresiones físicas.\n6. Sobre otras instituciones: ' + (insts.join(', ') || 'Ninguna') + '\n7. Se utilizó impresora Rongta para fiscalización.\n8. Otras incidencias:\n   .' + CELULAR + o.extra.map(e => '\n   .' + e).join('') + '\n\n' +
+      '*- Incidencias sobre no Siscott móvil:*\n*1. Cant. IC registradas y almacenadas en App:* ' + p2(r[0]) + '\n*2. Cant. IC NO registradas x falla de App:* ' + p2(r[1]) + '\n*3. Cant. IC NO registradas x falta de celulares:* ' + p2(r[2]);
+    const p2t = '*UD TUMBES - REPORTE DE SITUACIÓN DE TERMINALES HABILITADOS PRIVADOS*\n\n*FECHA: ' + ini.fecha + '*\n\n' +
+      (empresas.map(e => { const ve = v.filter(x => x.razon === e), rr = {}; ve.forEach(x => { rr[x.ruta] = (rr[x.ruta] || 0) + 1; }); return '*Terminal E.T* ' + e + '\n*Situación:* Abierto\n*Rutas:*\n' + Object.entries(rr).map(([k, n]) => k + ': ' + p2(n)).join('\n') + '\n*Cantidad de Vehículos:* ' + p2(ve.length); }).join('\n\n') || '--') +
+      '\n\n*Observación:*\n' + (o.accidente ? (o.accTxt || '-') : 'No se reportaron accidentes de transito según Unidad de Carreteras Tumbes.');
+    const hacia = emb.filter(x => x.ruta === 'Tumbes - Lima').length;
+    const p3 = '*UD TUMBES - REPORTE DE FISCALIZACIÓN DE TERMINALES TERRESTRES*\n*FECHA:* ' + ini.fecha + '\n\nCANTIDAD DE TERMINALES CON PRESENCIA SUTRAN: *' + p2(empresas.length) + '*\nCANTIDAD DE EMBARQUES: *' + p2(emb.length) + '*\nCANTIDAD DE PASAJEROS EMBARCADOS: *' + p2(pasEmb) + '*\nCANTIDAD DE VIAJES HACIA LIMA: *' + p2(hacia) + '*\nCANTIDAD DE VIAJES A OTRA REGIÓN: *' + p2(emb.length - hacia) + '*\nCANTIDAD DE VIAJES DENTRO DE LA MISMA REGIÓN: *00*\nCANTIDAD TOTAL DE VIAJES: *' + p2(emb.length) + '*';
+    return [p1, p2t, p3];
+  }
+  V['ter-termino'] = function () {
+    const t = turno(), v = t.vehiculos, ini = t.inicio;
+    if (!ini) {
+      app.innerHTML = top('Reporte de término', 'Terminales', 'terminales') + '<main><div class="card" style="text-align:center"><h2>Primero envía el reporte de inicio</h2><p>El término usa las horas y el personal del reporte de inicio.</p><button class="btn" data-ir="ter-inicio">Ir al reporte de inicio</button></div></main>' + nav('inicio');
+      return;
+    }
+    const pend = v.filter(x => !x.enviado).length, IC = v.filter(x => x.acta !== 'control').length, AC = v.length - IC;
+    const o0 = t.cierre || { hFin: ini.hFin, instNueva: '', extra: [], todoReg: true, r1: 0, r2: 0, r3: 0, accidente: false, accTxt: '' };
+    app.innerHTML = top('Reporte de término', 'Terminales', 'terminales') + '<main>' +
+      (pend ? '<div class="aviso pend">Tienes ' + pend + ' vehículo(s) pendiente(s) de enviar. Igual se suman en el término.</div>' : '') +
+      '<div class="card"><h2>Resumen del turno</h2><dl class="dl"><div><dt>Vehículos</dt><dd>' + v.length + '</dd></div><div><dt>Actas conformes</dt><dd>' + IC + '</dd></div><div><dt>Actas de control</dt><dd>' + AC + '</dd></div></dl>' +
+      campo('kFin', 'Hora de término (puedes cambiarla)', '<input id="kFin" type="time" value="' + esc(o0.hFin) + '">') + '</div>' +
+      '<div class="card"><h2>Preguntas finales</h2>' +
+      campo('kInst', '¿Llegó otra institución durante el operativo? (opcional)', '<input id="kInst" placeholder="Ejemplo: Fiscalía (02)" value="' + esc(o0.instNueva) + '">', null, true) +
+      campo('kExtra', 'Otras incidencias (opcional, una por línea)', '<textarea id="kExtra" rows="3">' + esc(o0.extra.join('\n')) + '</textarea>', 'El texto del celular institucional siempre va primero.', true) +
+      '<label class="check" style="margin-top:14px"><input type="checkbox" id="kTodo"' + (o0.todoReg ? ' checked' : '') + '> Todas las intervenciones quedaron registradas en Siscott móvil</label>' +
+      '<div id="kNo" class="tres"><div>' + campo('kR1', 'IC en App', '<input id="kR1" type="number" min="0" value="' + o0.r1 + '">', null, true) + '</div><div>' + campo('kR2', 'Falla de App', '<input id="kR2" type="number" min="0" value="' + o0.r2 + '">', null, true) + '</div><div>' + campo('kR3', 'Sin celular', '<input id="kR3" type="number" min="0" value="' + o0.r3 + '">', null, true) + '</div></div>' +
+      '<label class="check" style="margin-top:14px"><input type="checkbox" id="kAcc"' + (o0.accidente ? ' checked' : '') + '> Hubo accidentes de tránsito</label>' +
+      '<div id="kAccBox">' + campo('kAccTxt', 'Describe el accidente', '<textarea id="kAccTxt" rows="3">' + esc(o0.accTxt) + '</textarea>') + '</div></div>' +
+      [1, 2, 3].map(i => '<div class="card"><div class="u-head"><h2>Parte ' + i + '</h2>' + estado(t.partes.indexOf(i) >= 0) + '</div><div class="vista" id="vp' + i + '"></div><button class="btn ok" data-parte="' + i + '">Enviar parte ' + i + '</button><button class="btn sec" data-copiar="' + i + '">Copiar texto</button></div>').join('') +
+      '<button class="btn peligro" id="bCerrar">Terminar turno y borrar datos</button></main>' + nav('inicio');
+    const opciones = () => ({ hFin: val('kFin') || ini.hFin, instNueva: val('kInst'), extra: val('kExtra').split('\n').map(s => s.trim()).filter(Boolean),
+      todoReg: document.getElementById('kTodo').checked, r1: num('kR1'), r2: num('kR2'), r3: num('kR3'), accidente: document.getElementById('kAcc').checked, accTxt: val('kAccTxt') });
+    const act = () => {
+      const o = opciones();
+      document.getElementById('kNo').classList.toggle('oculto', o.todoReg);
+      document.getElementById('kAccBox').classList.toggle('oculto', !o.accidente);
+      const g = textosTermino(ini, v, o); [1, 2, 3].forEach(i => { document.getElementById('vp' + i).innerHTML = wsp(g[i - 1]); });
+      const tt = turno(); tt.cierre = o; guardarTurno(tt);
+    };
+    app.querySelector('main').addEventListener('input', act); app.querySelector('main').addEventListener('change', act); act();
+    app.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiarTexto(textosTermino(ini, v, opciones())[b.dataset.copiar - 1]));
+    app.querySelectorAll('[data-parte]').forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.parte), tt = turno();
+      if (tt.partes.indexOf(i) < 0) tt.partes.push(i); guardarTurno(tt);
+      enviarWhatsApp('Terminales', 'Reporte de término · parte ' + i, textosTermino(ini, v, opciones())[i - 1]);
+      b.closest('.card').querySelector('.tag').outerHTML = estado(true);
+    });
+    document.getElementById('bCerrar').onclick = () => {
+      const faltan = [1, 2, 3].filter(i => turno().partes.indexOf(i) < 0);
+      ventana('<h3>¿Terminar el turno?</h3><p class="ayuda">' + (faltan.length ? '<b>Aún no envías la parte ' + faltan.join(' y ') + '.</b> ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.</p><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Terminar</button></div>', w => {
+        w.querySelector('#bSi').onclick = () => { guardar('ter_turno', null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('terminales'); };
+      });
+    };
+  };
+
+  // ---------- Historial ----------
+  V.historial = async function (id) {
+    const pintar = () => {
+      const h = leer('historial') || [];
+      if (id) {
+        const r = h.find(x => x.id === id);
+        if (!r) return ir('historial');
+        app.innerHTML = top(r.tipo, r.apartado + ' · ' + r.fecha + ' · ' + r.hora + ' horas', 'historial') + '<main><div class="aviso info">Solo lectura. Este reporte no se puede cambiar.</div><div class="vista">' + wsp(r.texto) + '</div><button class="btn" id="bCopiar">Copiar texto</button></main>' + nav('historial');
+        document.getElementById('bCopiar').onclick = () => copiarTexto(r.texto);
+        return;
+      }
+      const pend = h.filter(x => !x.subido).length;
+      let dia = '';
+      app.innerHTML = top('Historial de reportes', 'Registro inalterable') + '<main>' +
+        (pend ? '<div class="aviso pend">' + pend + ' reporte(s) se subirán a la hoja cuando tengas señal.</div>' : '') +
+        (h.length ? h.map(r => (r.fecha !== dia ? '<div class="sec-title">' + esc(dia = r.fecha) + '</div>' : '') +
+          '<a class="card menu" href="#historial/' + esc(r.id) + '"><span class="ico">' + ico('reporte', 24) + '</span><span class="txt"><b style="font-size:16px">' + esc(r.tipo) + '</b><span>' + esc(r.apartado) + ' · ' + esc(r.hora) + ' horas</span></span><span class="flecha">' + ico('flecha') + '</span></a>').join('')
+          : '<div class="card" style="text-align:center"><div class="logo" style="background:var(--primary-container);color:var(--primary)">' + ico('historial', 36) + '</div><h2>Aún no hay reportes</h2><p>Aquí verás, solo para leer, cada reporte que envíes por WhatsApp.</p></div>') +
+        '</main>' + nav('historial');
+    };
+    pintar();
+    if (!id && navigator.onLine && CFG.API_URL) {
+      await subirHistorial();
+      try {
+        const r = await api('misReportes', { token });
+        const local = leer('historial') || [], ids = new Set(local.map(x => x.id));
+        const unidos = local.concat(r.reportes.filter(x => !ids.has(x.id)).map(x => Object.assign(x, { subido: true })));
+        const clave = x => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.fecha) || []; return (m[3] || '') + (m[2] || '') + (m[1] || '') + x.hora; };
+        unidos.sort((a, b) => clave(b).localeCompare(clave(a)));
+        guardar('historial', unidos.slice(0, 500));
+        if (location.hash === '#historial') pintar();
+      } catch (e) { /* se queda con lo guardado */ }
+    }
+  };
+
   // ---------- Navegación ----------
   function destino() {
     if (!token || !usuario) return 'ingreso';
@@ -363,7 +738,7 @@
   document.addEventListener('input', e => { const c = e.target.closest('.campo'); if (c && c.classList.contains('err') && e.target.id) campoErr(e.target.id, ''); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir); } });
   const red = () => document.querySelectorAll('[data-red]').forEach(p => { p.textContent = navigator.onLine ? 'En línea' : 'Sin señal'; p.classList.toggle('off', !navigator.onLine); });
-  addEventListener('online', () => { red(); refrescar(); }); addEventListener('offline', red);
+  addEventListener('online', () => { red(); refrescar(); subirHistorial(); }); addEventListener('offline', red);
   addEventListener('hashchange', render);
 
   // Al abrir: la sesión sigue abierta; se actualizan los datos si hay señal.
@@ -381,4 +756,5 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   render();
   refrescar();
+  subirHistorial();
 })();

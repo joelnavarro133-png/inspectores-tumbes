@@ -35,3 +35,14 @@ Después, regístrate tú primero con **Crear usuario** usando el código SU que
 ## Si cambias algo del servidor más adelante
 
 Cada vez que yo te pase una versión nueva de `Code.gs`, pégala, conserva tus valores de `CONFIG` y ve a **Implementar → Administrar implementaciones → Editar (lápiz) → Versión: Nueva versión → Implementar**. Así la dirección no cambia.
+
+## Actualizar el servidor (cuando la app trae funciones nuevas)
+
+Hazlo cada vez que te avise que hay un Code.gs nuevo. La dirección /exec no cambia.
+
+1. Abre tu hoja de cálculo y entra a **Extensiones > Apps Script**.
+2. Copia tus dos valores de `CONFIG` (correo y código SU) en un lugar aparte.
+3. Borra todo el código y pega el nuevo `Code.gs`. Vuelve a escribir tus dos valores en `CONFIG`.
+4. Guarda con el ícono del disquete.
+5. Arriba, elige la función **configurar** y presiona **Ejecutar**. Crea las pestañas nuevas.
+6. Ve a **Implementar > Gestionar implementaciones**, toca el lápiz, en **Versión** elige **Nueva versión** y presiona **Implementar**.

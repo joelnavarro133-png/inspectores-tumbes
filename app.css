@@ -118,3 +118,19 @@ label .req { color: var(--error); }
 .resaltado { border: 2px solid var(--primary); }
 .cargando { text-align: center; color: var(--muted); padding: 30px 0; }
 .top.alto { display: block; position: static; }
+
+/* Etapa 2: reportes */
+textarea { font: inherit; width: 100%; border: 0; background: transparent; padding: 12px 14px; outline: none; font-size: 16px; resize: vertical; }
+.campo textarea { flex: 1; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.dos.inst, .cond .dos { grid-template-columns: 1fr 110px 44px; margin-bottom: 8px; align-items: center; }
+.cond .dos { grid-template-columns: 1fr 44px; margin-top: 8px; }
+.cond { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px dashed var(--outline-variant); }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.quitar { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--outline-variant); background: #fff; color: var(--error); font-size: 22px; cursor: pointer; }
+.seg { display: flex; gap: 6px; background: #ECEEF3; padding: 4px; border-radius: 14px; }
+.seg button { flex: 1; min-height: 46px; border: 0; border-radius: 11px; background: transparent; font-weight: 600; color: var(--muted); cursor: pointer; }
+.seg button.on { background: var(--primary); color: #fff; }
+.vista { background: #E7F7E1; border: 1px solid #C9E8BD; border-radius: 14px; padding: 14px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 20px; margin-bottom: 12px; }
+.fila-check { margin: 0; padding: 12px 0; border-top: 1px solid #EEF1F6; font-weight: 500; }
+.fila-check:first-child { border-top: 0; }

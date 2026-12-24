@@ -15,6 +15,10 @@ const HOJA_USUARIOS = 'Usuarios';
 const HOJA_SESIONES = 'Sesiones';
 const COL_U = ['su', 'nombres', 'apellidos', 'telefono', 'cargo', 'sede', 'correo', 'metodo', 'hash', 'salt', 'estado', 'rol', 'creado', 'actualizado'];
 const COL_S = ['token', 'su', 'creado', 'ultimoUso'];
+const HOJA_EMPRESAS = 'Empresas';
+const COL_E = ['ruc', 'razon', 'direccion', 'actualizado', 'por'];
+const HOJA_HISTORIAL = 'Historial';
+const COL_H = ['id', 'su', 'inspector', 'fecha', 'hora', 'apartado', 'tipo', 'texto', 'guardado'];
 const CARGOS = ['Inspector', 'Jefe de grupo'];
 const SEDES = ['Tumbes', 'Piura', 'Lima', 'Tacna'];
 const ITERACIONES = 500;
@@ -22,11 +26,8 @@ const ITERACIONES = 500;
 /** Ejecútala una vez desde el editor: crea las pestañas y pide los permisos. */
 function configurar() {
   const ss = SpreadsheetApp.getActive();
-  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S]].forEach(function (par) {
-    let h = ss.getSheetByName(par[0]);
-    if (!h) h = ss.insertSheet(par[0]);
-    h.getRange(1, 1, 1, par[1].length).setValues([par[1]]).setFontWeight('bold');
-    h.setFrozenRows(1);
+  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H]].forEach(function (par) {
+    asegurarHoja(par[0], par[1]);
   });
   const h0 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (h0 && ss.getSheets().length > 2 && h0.getLastRow() === 0) ss.deleteSheet(h0);
@@ -121,6 +122,64 @@ const ACCIONES = {
     return { usuarios: todos(HOJA_USUARIOS).map(publico) };
   },
 
+  // ---------- Reportes ----------
+  datosTurno: function (p) {
+    habilitado(p.token);
+    const ins = todos(HOJA_USUARIOS).filter(function (u) { return u.estado === 'habilitado'; }).map(function (u) {
+      return { su: u.su, nombres: u.nombres, apellidos: u.apellidos, telefono: u.telefono };
+    });
+    asegurarHoja(HOJA_EMPRESAS, COL_E);
+    const emp = todos(HOJA_EMPRESAS).map(function (e) {
+      return { ruc: e.ruc, razon: e.razon, direccion: e.direccion };
+    });
+    return { inspectores: ins, empresas: emp };
+  },
+
+  guardarEmpresa: function (p) {
+    const u = habilitado(p.token);
+    const ruc = String(p.ruc || '').replace(/\D/g, '');
+    if (!/^\d{11}$/.test(ruc)) throw err('El RUC debe tener 11 dígitos.');
+    const h = asegurarHoja(HOJA_EMPRESAS, COL_E);
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const e = buscar(HOJA_EMPRESAS, 'ruc', ruc);
+      const fila = ["'" + ruc, limpio(p.razon), limpio(p.direccion), new Date(), "'" + u.su];
+      if (e) h.getRange(e._fila, 1, 1, fila.length).setValues([fila]); else h.appendRow(fila);
+    } finally { lock.releaseLock(); }
+    return {};
+  },
+
+  guardarReportes: function (p) {
+    const u = habilitado(p.token);
+    const h = asegurarHoja(HOJA_HISTORIAL, COL_H);
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    const guardados = [];
+    try {
+      const ya = {};
+      todos(HOJA_HISTORIAL).forEach(function (r) { ya[r.id] = true; });
+      (p.reportes || []).slice(0, 50).forEach(function (r) {
+        const id = String(r.id || '');
+        if (!id) return;
+        if (!ya[id]) {
+          h.appendRow([id, "'" + u.su, u.nombres + ' ' + u.apellidos, "'" + String(r.fecha || ''), "'" + String(r.hora || ''),
+            String(r.apartado || ''), String(r.tipo || ''), String(r.texto || '').slice(0, 45000), new Date()]);
+          ya[id] = true;
+        }
+        guardados.push(id);
+      });
+    } finally { lock.releaseLock(); }
+    return { guardados: guardados };
+  },
+
+  misReportes: function (p) {
+    const u = habilitado(p.token);
+    asegurarHoja(HOJA_HISTORIAL, COL_H);
+    const lista = todos(HOJA_HISTORIAL).filter(function (r) { return r.su === u.su; }).slice(-300).reverse().map(function (r) {
+      return { id: r.id, fecha: r.fecha, hora: r.hora, apartado: r.apartado, tipo: r.tipo, texto: r.texto };
+    });
+    return { reportes: lista };
+  },
+
   editarUsuario: function (p) {
     const adm = administrador(p.token);
     const u = buscar(HOJA_USUARIOS, 'su', normalizaSU(p.su));
@@ -204,6 +263,21 @@ function sesion(token) {
   if (!u) throw err('Sesión no válida. Vuelve a ingresar.');
   hoja(HOJA_SESIONES).getRange(s._fila, 4).setValue(new Date());
   return { s: s, u: u };
+}
+function habilitado(token) {
+  const u = sesion(token).u;
+  if (u.estado !== 'habilitado') throw err('Tu cuenta no está habilitada.');
+  return u;
+}
+function asegurarHoja(n, cols) {
+  const ss = SpreadsheetApp.getActive();
+  let h = ss.getSheetByName(n);
+  if (!h) {
+    h = ss.insertSheet(n);
+    h.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
+    h.setFrozenRows(1);
+  }
+  return h;
 }
 function administrador(token) {
   const u = sesion(token).u;
