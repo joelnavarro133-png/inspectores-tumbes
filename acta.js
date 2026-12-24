@@ -91,6 +91,11 @@
     const rz = /Raz\.?\s*Soc\.?\s*\/?\s*Nom(?:bre)?\.?\s*:?\s*\n?\s*([^\n]+)/i.exec(t);
     r.razon = rz && !/:/.test(rz[1]) ? rz[1].replace(/\s+/g, ' ').trim() : '';
     if (!r.razon) { const s = /^([^\n:]{3,}\b(?:S\.?A\.?C\.?|S\.?R\.?L\.?|E\.?I\.?R\.?L\.?|S\.?A\.?))\s*$/m.exec(t); if (s) { r.razon = s[1].trim(); r.dudoso.push('razon'); } }
+    // lugar de intervención (puede ocupar varias líneas)
+    const lu = /Lugar\s*de\s*Interv[a-z]*\.?\s*:?\s*([\s\S]*?)(?=\n[^\n]*(?:Fecha\s*y\s*hora|Raz\.?\s*Soc|Placa\s*:|RUC))/i.exec(t);
+    r.lugar = lu ? lu[1].replace(/\s*\n\s*/g, ' ').replace(/-\s+/g, '-').replace(/\s+/g, ' ').replace(/\s*Coordenadas[\s\S]*$/i, '').replace(/:$/, '').trim() : '';
+    if (r.lugar.length < 4 || r.lugar.length > 160) r.lugar = '';
+    if (r.lugar) r.dudoso.push('dir');
     // conductores con su licencia, en orden
     r.conductores = [];
     const reC = /Conductor\s*0?\d*\s*:?\s*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'-]{4,})\s*\n?(?:[^\n]*\n)?\s*N\s*[°º.o]?\s*Licencia\s*:?\s*\n?\s*([A-Z]\d{7,9})/gi;

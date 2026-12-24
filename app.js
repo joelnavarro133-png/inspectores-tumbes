@@ -536,7 +536,7 @@
     const emp = (leer('empresas') || {})[r.ruc] || {};
     return { acta: r.acta || 'conforme', tipo: r.tipo || '', razon: r.razon || '', ruc: r.ruc || '', placa: r.placa || '',
       hActa: r.horaFin || '', hora: emb ? redondeaMedia(r.horaFin || '') : (r.tipo ? r.horaIni || '' : ''), fecha: r.fecha || dia,
-      conductores: r.conductores && r.conductores.length ? r.conductores : [{ n: '', l: '' }], ruta: r.ruta || '', dir: emp.direccion || '',
+      conductores: r.conductores && r.conductores.length ? r.conductores : [{ n: '', l: '' }], ruta: r.ruta || '', dir: emp.direccion || r.lugar || '', dirDeActa: !emp.direccion && !!r.lugar,
       pasajeros: r.pasajeros === '' || r.pasajeros == null ? '' : r.pasajeros, codigo: r.codigo || '', obs: [], numActa: r.numero || '', horaIniActa: r.horaIni || '', horaFinActa: r.horaFin || '' };
   }
 
@@ -596,7 +596,7 @@
     if (!d.razon) f.add('razon');
     if (!/^[A-Z0-9-]{5,8}$/.test(d.placa || '')) f.add('placa');
     if (!d.dir) f.add('dir');
-    if (!d.hora) f.add('hora');
+    if (!d.hora && d.tipo) f.add('hora');
     if (!d.ruta) f.add('ruta');
     if (d.pasajeros === '' || d.pasajeros == null) f.add('pasajeros');
     if (d.acta === 'control' && !d.codigo) f.add('codigo');
@@ -609,7 +609,7 @@
     const f = faltantes(d);
     if (f.size) throw new Error('Completa los datos que dicen "Falta".');
     if (enviado) d.enviado = true;
-    const limpio = Object.assign({}, d); ['nuevo', 'modo', 'dudoso', 'revisados', 'editados', '_remota', '_su', '_nombre'].forEach(k => delete limpio[k]);
+    const limpio = Object.assign({}, d); ['nuevo', 'dirDeActa', 'modo', 'dudoso', 'revisados', 'editados', '_remota', '_su', '_nombre'].forEach(k => delete limpio[k]);
     limpio.origen = d.modo === 'manual' ? 'manual' : 'acta';
     const delGrupo = ((miGrupo() || {}).intervenciones || []).map(x => Object.assign({}, x.datos, { id: x.id }));
     if (delGrupo.some(x => x.id !== d.id && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: otro inspector del grupo ya registró esta placa a la misma hora.');
@@ -661,7 +661,7 @@
         const r = await leerArchivoActa(f); inp.value = '';
         if (archivoActaURL) URL.revokeObjectURL(archivoActaURL); archivoActaURL = URL.createObjectURL(f);
         const base = desdeActa(r, t.dia);
-        setBorrador(borradorNuevo(Object.assign(base, { modo, dudoso: r.dudoso.concat(base.tipo === 'EMBARQUE' && base.hora ? [] : []), aNombre: aNom, fechaCaptura: hoyTxt() })));
+        setBorrador(borradorNuevo(Object.assign(base, { modo, dudoso: r.dudoso.filter(k => k !== 'dir' || base.dirDeActa), aNombre: aNom, fechaCaptura: hoyTxt() })));
         ir('ter-revisar');
       });
     };
@@ -701,7 +701,9 @@
       (d.horaAprobada ? '<p class="hora-ok">Hora aprobada: ' + esc(d.hora) + ' horas</p>'
         : d.hora ? '<p class="hora-prop">Hora propuesta: ' + esc(d.hora) + ' horas</p><button class="btn ok" id="bAprobar">Aprobar ' + esc(d.hora) + ' horas</button><button class="btn sec" id="bOtraHora">Escribir otra hora</button>'
           : dato('hora', 'Hora del reporte', '') + '<button class="btn sec" id="bOtraHora">Escribir la hora</button>');
-    else horaHtml = dato('hora', 'Hora de inicio del acta', d.hora ? d.hora + ' horas' : '', true);
+    else if (d.tipo) horaHtml = dato('hora', 'Hora de inicio del acta', d.hora ? d.hora + ' horas' : '', true);
+    else horaHtml = ((d.horaIniActa || d.hActa) ? dato('hIniA', 'Hora de inicio del acta', d.horaIniActa ? d.horaIniActa + ' horas' : '', true) + dato('hFinA', 'Hora de término del acta', d.hActa ? d.hActa + ' horas' : '', true) : '') +
+      '<p class="ayuda">Elige Embarque o Desembarque en "Viaje" y la app calcula la hora del reporte.</p>';
     app.innerHTML = top(titulo, 'Terminales · ' + (d.nuevo ? 'Vehículo #' + p2(vivos(turno().vehiculos).length + 1) : 'Corregir'), d.nuevo ? 'ter-vehiculo' : (d._remota ? 'ter-grupo' : 'ter-vehiculos')) +
       '<div class="cab-ext">' + cab + '</div><main class="con-pie">' +
       (d.nuevo ? '<div class="aviso info chico">' + ico('escaner', 20) + (leido ? 'La app leyó estos datos. Revísalos antes de guardar.' : 'Revisa los datos antes de guardar.') + '</div>' : '') +
