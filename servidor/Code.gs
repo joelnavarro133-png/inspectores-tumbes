@@ -22,7 +22,7 @@ const COL_H = ['id', 'su', 'inspector', 'fecha', 'hora', 'apartado', 'tipo', 'te
 const HOJA_GRUPOS = 'Grupos';
 const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado'];
 const HOJA_MIEMBROS = 'Miembros';
-const COL_M = ['grupo', 'su', 'nombre', 'estado', 'pendientes', 'actualizado'];
+const COL_M = ['grupo', 'su', 'nombre', 'estado', 'pendientes', 'actualizado', 'recordar'];
 const HOJA_INTERV = 'Intervenciones';
 const COL_I = ['id', 'grupo', 'su', 'nombre', 'registradoPor', 'datos', 'borrado', 'actualizado'];
 const CARGOS = ['Inspector', 'Jefe de grupo'];
@@ -232,9 +232,26 @@ const ACCIONES = {
     prepararGrupos();
     const hoy = hoyLima();
     const m = miembroDe(u.su, hoy);
-    if (m && p.pendientes != null) escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { pendientes: Number(p.pendientes) || 0, actualizado: new Date() });
+    if (m && p.pendientes != null) {
+      const cambios = { pendientes: Number(p.pendientes) || 0, actualizado: new Date() };
+      if (!cambios.pendientes && p.porEnviar != null && !Number(p.porEnviar)) cambios.recordar = '';
+      escribirEn(HOJA_MIEMBROS, COL_M, m._fila, cambios);
+    }
     const g = grupoDe(u.su, hoy);
     return { grupo: g ? vistaGrupo(g, u.su) : null };
+  },
+
+  // El responsable pide a un inspector que envíe sus intervenciones pendientes
+  grupoRecordar: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const hoy = hoyLima(), g = grupoDe(u.su, hoy);
+    if (!g || g.responsable !== u.su) throw err('Solo el responsable del grupo puede enviar recordatorios.');
+    const su = normalizaSU(p.su);
+    const m = todos(HOJA_MIEMBROS).filter(function (x) { return x.grupo === g.id && x.su === su && x.estado !== 'quitado'; })[0];
+    if (!m) throw err('Ese inspector no está en tu grupo.');
+    escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { recordar: "'" + Utilities.formatDate(new Date(), 'America/Lima', 'HH:mm') });
+    return { ok: true };
   },
 
   grupoResponder: function (p) {
@@ -446,7 +463,7 @@ function vistaGrupo(g, su) {
   const miembros = todos(HOJA_MIEMBROS).filter(function (m) { return m.grupo === g.id && m.estado !== 'quitado'; }).map(function (m) {
     // un inspector "sin app" que ya fue habilitado pasa a invitado
     if (m.estado === 'sin_app') { const u = buscar(HOJA_USUARIOS, 'su', m.su); if (u && u.estado === 'habilitado') { escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: 'invitado' }); m.estado = 'invitado'; } }
-    return { su: m.su, nombre: m.nombre, estado: m.estado, pendientes: Number(m.pendientes) || 0 };
+    return { su: m.su, nombre: m.nombre, estado: m.estado, pendientes: Number(m.pendientes) || 0, recordar: m.recordar ? String(m.recordar) : '' };
   });
   const yo = miembros.filter(function (m) { return m.su === su; })[0];
   const ver = esResp || (g.verGrupo === 'si' && yo && yo.estado === 'en_grupo');
@@ -469,6 +486,9 @@ function asegurarHoja(n, cols) {
     h = ss.insertSheet(n);
     h.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
     h.setFrozenRows(1);
+  } else if (h.getLastColumn() < cols.length) {
+    // hoja creada con una versión anterior: se agregan las columnas nuevas
+    h.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
   }
   return h;
 }

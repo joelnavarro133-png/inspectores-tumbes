@@ -28,6 +28,22 @@
     clave: 'M12.65 10A6 6 0 1 0 12.65 14H17v4h4v-4h2v-4H12.65zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z',
     llave: 'M21 10h-8.35A5.99 5.99 0 0 0 1 12a6 6 0 0 0 11.65 2H13l2 2 2-2 2 2 4-4.04L21 10zM7 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6z',
     persona_mas: 'M15 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+    alerta: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+    bandera: 'M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z',
+    basura: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+    campana: 'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',
+    compartir: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 0 0 21 5a3 3 0 1 0-5.91.7L8.04 9.81A2.99 2.99 0 0 0 3 12a3 3 0 0 0 5.04 2.19l7.12 4.16c-.05.21-.08.43-.08.65A2.92 2.92 0 1 0 18 16.08z',
+    doblecheck: 'M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41 6 19l1.41-1.41L1.83 12 .41 13.41z',
+    editar: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+    enviar: 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z',
+    escaner: 'M4 4h4V2H4a2 2 0 0 0-2 2v4h2V4zm0 12H2v4a2 2 0 0 0 2 2h4v-2H4v-4zm16 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zm0-18h-4v2h4v4h2V4a2 2 0 0 0-2-2zM5 11h14v2H5z',
+    foco: 'M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2z',
+    mas_circulo: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z',
+    ojo: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+    quitar_persona: 'M15 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-9-2H1v2h5v-2zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+    camara: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z',
+    subir: 'M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z',
+    lupa: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
     ok: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'
   };
   const ico = (n, t) => '<svg viewBox="0 0 24 24" width="' + (t || 24) + '" height="' + (t || 24) + '" fill="currentColor" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
@@ -436,31 +452,24 @@
             tt.vehiculos = tt.vehiculos.filter(x => !(x.borrado && x.sync)); guardarTurno(tt);
           }
         }
-        const r = await api('grupoEstado', { token, pendientes: turno().vehiculos.filter(x => !x.sync).length });
+        const t1 = turno();
+        const r = await api('grupoEstado', { token, pendientes: t1.vehiculos.filter(x => !x.sync).length, porEnviar: vivos(t1.vehiculos).filter(x => !x.enviado).length });
         guardar('ter_grupo', r.grupo);
+        // Correcciones del responsable a mis intervenciones: se copian a mi celular
+        if (r.grupo && r.grupo.miEstado === 'en_grupo') {
+          const tt = turno(); let cambio = false;
+          tt.vehiculos.forEach((x, i) => {
+            const srv = (r.grupo.intervenciones || []).find(y => y.id === x.id && y.su === usuario.su);
+            if (!x.sync || !srv || !srv.datos) return;
+            const nuevo = Object.assign({}, srv.datos, { sync: true, enviado: !!(x.enviado || srv.datos.enviado) });
+            if (JSON.stringify(nuevo) !== JSON.stringify(x)) { tt.vehiculos[i] = nuevo; cambio = true; }
+          });
+          if (cambio) guardarTurno(tt);
+        }
         return r.grupo;
       } catch (e) { return miGrupo(); } finally { sincronizando = null; }
     })();
     return sincronizando;
-  }
-  let invitacionAbierta = false;
-  function revisarInvitacion() {
-    const g = miGrupo();
-    if (!g || g.miEstado !== 'invitado' || invitacionAbierta || document.querySelector('.velo')) return;
-    invitacionAbierta = true;
-    ventana('<h3>Grupo operativo</h3><p style="font-size:16px;margin:10px 0 4px"><b>' + esc(g.nombreResponsable) + '</b> te agregó a su grupo operativo de Terminales hoy. ¿Aceptas?</p>' +
-      '<p class="ayuda">Si aceptas, solo registrarás tus intervenciones; el reporte de inicio y el de término los hace el responsable. Igual envías tu reporte por vehículo al WhatsApp.</p>' +
-      '<div class="btn-row"><button class="btn sec" id="gNo">No, trabajo solo</button><button class="btn ok" id="gSi">Aceptar</button></div>', v => {
-      const responder = acepta => conCarga(v.querySelector(acepta ? '#gSi' : '#gNo'), async () => {
-        const r = await api('grupoResponder', { token, grupo: g.id, acepta });
-        guardar('ter_grupo', r.grupo); v.remove(); invitacionAbierta = false;
-        toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
-        if (/^#(terminales|ter-)/.test(location.hash)) ir('terminales');
-      });
-      v.querySelector('#gSi').onclick = () => responder(true);
-      v.querySelector('#gNo').onclick = () => responder(false);
-      v.addEventListener('click', e => { if (e.target === v) invitacionAbierta = false; });
-    });
   }
   // Intervenciones del personal que llegaron a la app del responsable (sin las propias)
   function intervsGrupo() {
@@ -470,92 +479,10 @@
   }
   const vivos = v => v.filter(x => !x.borrado);
 
-  V['ter-grupo'] = function () {
-    const g = miGrupo();
-    if (!g || (!g.soyResponsable && !(g.miEstado === 'en_grupo' && g.verGrupo))) return ir('terminales');
-    const pintar = () => {
-      const g2 = miGrupo() || g, resp = g2.soyResponsable;
-      const ins = leer('inspectores') || [];
-      const tel = su => (ins.find(i => i.su === su) || {}).telefono;
-      const intervs = g2.intervenciones || [];
-      const faltan = g2.miembros.reduce((s, m) => s + (m.pendientes || 0), 0);
-      const porPersona = su => intervs.filter(i => i.su === su);
-      app.innerHTML = top(resp ? 'Mi grupo' : 'Intervenciones del grupo', 'Terminales · ' + g2.fecha, 'terminales') + '<main>' +
-        (resp ? (faltan ? '<div class="aviso pend">Faltan sincronizar ' + faltan + ' intervención(es) de tu personal. Llegarán cuando tengan señal.</div>' : '') +
-          '<div class="card"><h2>Personal</h2>' + (g2.miembros.length ? g2.miembros.map(m => '<div class="u-head" style="padding:10px 0;border-top:1px solid #EEF1F6"><div><b>' + esc(m.nombre) + '</b><div class="u-sub">' + esc(m.su) + ' · ' + porPersona(m.su).length + ' intervención(es)' + (m.pendientes ? ' · ' + m.pendientes + ' por sincronizar' : '') + '</div>' +
-            (m.estado === 'sin_app' ? '<button class="link" data-invitar="' + esc(m.su) + '">Invitar a la app por WhatsApp</button>' : tel(m.su) ? '<button class="link" data-recordar="' + esc(m.su) + '">Recordar enviar pendientes</button>' : '') +
-            '</div><span class="tag ' + (ESTADO_M[m.estado] || ['off', m.estado])[0] + '">' + (ESTADO_M[m.estado] || ['', m.estado])[1] + '</span></div>').join('') : '<p>Aún no agregas personal.</p>') +
-          '<button class="btn sec" id="gEditar">' + ico('persona_mas') + 'Agregar o quitar personal</button></div>' +
-          '<label class="card check"><input type="checkbox" id="gVer"' + (g2.verGrupo ? ' checked' : '') + '> Mi personal puede ver las intervenciones de todo el grupo</label>' : '') +
-        '<div class="sec-title">Intervenciones del personal (' + intervs.filter(i => i.su !== usuario.su || !resp).length + ')</div>' +
-        (intervs.length ? intervs.map(i => { const d = i.datos || {}; return (resp ? '<a class="card menu" href="#ter-vehiculo/g:' + esc(i.id) + '">' : '<div class="card menu">') +
-          '<span class="ico">' + ico('bus', 26) + '</span><span class="txt"><b>' + esc(d.placa) + ' · ' + (d.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + '</b><span>' + esc(i.nombre) + (i.registradoPor && i.registradoPor !== i.su ? ' (registrado por el responsable)' : '') + '<br>' + esc(d.hora) + ' horas · ' + esc(d.ruta) + ' · ' + (d.acta === 'control' ? 'Acta de control' : 'Acta conforme') + '</span></span>' +
-          '<span class="tag ' + (d.enviado ? 'ok' : 'pend') + '">' + (d.enviado ? 'Enviado' : 'Pendiente') + '</span>' + (resp ? '</a>' : '</div>'); }).join('')
-          : '<div class="card" style="text-align:center"><p>Todavía no llegan intervenciones.</p></div>') +
-        '<button class="btn sec" id="gAct">Actualizar</button></main>' + nav('inicio');
-      document.getElementById('gAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncGrupo(); pintar(); });
-      if (!resp) return;
-      document.getElementById('gVer').onchange = e => conCarga(document.getElementById('gAct'), async () => { const r = await api('grupoVer', { token, ver: e.target.checked }); guardar('ter_grupo', r.grupo); });
-      app.querySelectorAll('[data-recordar]').forEach(b => b.onclick = () => {
-        const m = g2.miembros.find(x => x.su === b.dataset.recordar);
-        window.open('https://wa.me/51' + tel(m.su) + '?text=' + encodeURIComponent('Hola ' + m.nombre.split(' ')[0] + ', tienes intervenciones pendientes de enviar en InspectApp. Ábrela con señal para que lleguen al grupo.'), '_blank');
-      });
-      app.querySelectorAll('[data-invitar]').forEach(b => b.onclick = () => {
-        const m = g2.miembros.find(x => x.su === b.dataset.invitar);
-        window.open('https://wa.me/?text=' + encodeURIComponent('Hola ' + m.nombre.split(' ')[0] + ', te invito a usar InspectApp para registrar tus intervenciones en Terminales. Entra aquí y toca "Crear usuario": ' + (CFG.APP_URL || location.href.split('#')[0])), '_blank');
-      });
-      document.getElementById('gEditar').onclick = () => editarPersonal(g2, pintar);
-    };
-    pintar();
-    syncGrupo().then(() => { if (location.hash === '#ter-grupo') pintar(); });
-  };
-  function editarPersonal(g, alTerminar) {
-    const ins = (leer('inspectores') || []).filter(i => i.su !== usuario.su).sort(porApellido);
-    const actuales = new Set(g.miembros.map(m => m.su));
-    const sinApp = g.miembros.filter(m => !ins.some(i => i.su === m.su));
-    ventana('<h3>Personal a cargo</h3><div id="ePers">' + ins.map(i => '<label class="check fila-check"><input type="checkbox" data-su="' + esc(i.su) + '" data-n="' + esc(i.nombres + ' ' + i.apellidos) + '"' + (actuales.has(i.su) ? ' checked' : '') + '> ' + esc(i.apellidos + ', ' + i.nombres) + '</label>').join('') +
-      sinApp.map(m => '<label class="check fila-check"><input type="checkbox" data-su="' + esc(m.su) + '" data-n="' + esc(m.nombre) + '" checked> ' + esc(m.nombre) + ' (sin app)</label>').join('') + '</div>' +
-      '<label>Inspector sin app (opcional)</label><div class="dos"><div class="campo"><input id="eNom" placeholder="Nombre completo"></div><div class="campo"><span class="pre">SU</span><input id="eSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div></div>' +
-      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="eOk">Guardar</button></div>', v => {
-      v.querySelector('#eOk').onclick = e => conCarga(e.currentTarget, async () => {
-        const lista = [...v.querySelectorAll('#ePers input:checked')].map(c => ({ su: c.dataset.su, nombre: c.dataset.n }));
-        const n = v.querySelector('#eNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#eSU').value.replace(/\D/g, '');
-        if (n || su) { if (!n || su.length !== 6) throw new Error('Para el inspector sin app escribe su nombre y los 6 dígitos de su código SU.'); lista.push({ su: 'SU' + su, nombre: n, sinApp: true }); }
-        const r = await api('grupoMiembros', { token, miembros: lista });
-        guardar('ter_grupo', r.grupo); avisosGrupo(r.avisos);
-        const t = turno(); if (t.inicio) { t.inicio.personal = lista.map(x => ({ su: x.su, nombre: x.nombre, sinApp: !!x.sinApp })).sort(porApellido2); guardarTurno(t); }
-        v.remove(); toast('Personal actualizado.'); alTerminar();
-      });
-    });
-  }
-  const porApellido2 = (a, b) => { const ap = x => (x.nombre || '').split(' ').slice(-2).join(' '); return ap(a).localeCompare(ap(b), 'es'); };
 
-  V.terminales = function () {
-    const t = turno(), v = vivos(t.vehiculos), pend = v.filter(x => !x.enviado).length, g = miGrupo();
-    const firma = JSON.stringify(g);
-    const luego = () => syncGrupo().then(g2 => { if (location.hash === '#terminales' && JSON.stringify(miGrupo()) !== firma) V.terminales(); else revisarInvitacion(); });
-    if (g && g.miEstado === 'en_grupo') {
-      const sinSync = v.filter(x => !x.sync).length;
-      app.innerHTML = top('Terminales', 'Reportes', 'reportes') + '<main>' +
-        '<div class="aviso info">Estás en el grupo operativo de <b>' + esc(g.nombreResponsable) + '</b> (responsable). Tus intervenciones llegan a su app y su término las suma.</div>' +
-        tarjetaMenu('ter-vehiculo', 'persona_mas', 'Registrar intervención', 'Sube el acta o escribe los datos') +
-        tarjetaMenu('ter-vehiculos', 'bus', 'Mis intervenciones', v.length + ' registradas' + (sinSync ? ' · ' + sinSync + ' por sincronizar' : ' · todas en la app del responsable')) +
-        (g.verGrupo ? tarjetaMenu('ter-grupo', 'lista', 'Intervenciones del grupo', 'Solo lectura') : '') +
-        '<p class="ayuda" style="text-align:center">El grupo termina cuando el responsable envía el término, o a las 23:59.</p></main>' + nav('inicio');
-      luego(); return;
-    }
-    const resp = g && g.soyResponsable;
-    app.innerHTML = top('Terminales', 'Reportes', 'reportes') + '<main>' +
-      '<div class="card"><div class="u-head"><div><b>Turno de hoy</b><div class="u-sub">' + esc(t.dia) + (t.inicio ? ' · ' + esc(t.inicio.hIni) + ' a ' + esc(t.inicio.hFin) + ' horas' : '') + '</div></div>' + estado(!!t.inicio) + '</div></div>' +
-      tarjetaMenu('ter-inicio', 'reloj', 'Reporte de inicio', t.inicio ? 'Enviado. Puedes revisarlo o corregirlo.' : 'Horas, personal a cargo y apoyo') +
-      tarjetaMenu('ter-vehiculos', 'bus', 'Vehículos del turno', v.length + ' registrados' + (pend ? ' · ' + pend + ' pendientes de enviar' : '')) +
-      (resp ? tarjetaMenu('ter-grupo', 'persona_mas', 'Mi grupo', g.miembros.length + ' en tu personal · ' + (g.intervenciones || []).filter(i => i.su !== usuario.su).length + ' intervenciones recibidas') : '') +
-      tarjetaMenu('ter-termino', 'ok', 'Reporte de término', t.partes.length ? 'Partes enviadas: ' + t.partes.sort().join(', ') + ' de 3' : 'Tres partes con los totales ya sumados') +
-      '<p class="ayuda" style="text-align:center">Los datos del turno se borran al terminar el turno o a las 23:59. El historial se conserva.</p></main>' + nav('inicio');
-    luego();
-  };
 
   // ---------- Reporte de inicio ----------
+  const porApellido2 = (a, b) => { const ap = x => (x.nombre || '').split(' ').slice(-2).join(' '); return ap(a).localeCompare(ap(b), 'es'); };
   function textoInicio(d) {
     let n = 2;
     const inc = ['1. El operativo comenzó a las ' + d.hIni + ' horas, en Terminales Varios -Tumbes.',
@@ -567,76 +494,6 @@
       '*Personal Operativo*\n' + [d.resp.nombre].concat(d.personal.map(x => x.nombre)).map(x => '. Insp. ' + x).join('\n') + '\n\n' +
       '*Incidencias al inicio del operativo:*\n' + inc.join('\n');
   }
-  V['ter-inicio'] = function () {
-    if (esMiembro()) return ir('terminales');
-    const t = turno(), d0 = t.inicio || { hIni: '', hFin: '', pnp: 0, insts: [], personal: [] };
-    const yoSU = usuario.su;
-    const pintar = () => {
-      const lista = (leer('inspectores') || []).filter(i => i.su !== yoSU).sort(porApellido);
-      const marcados = new Set(d0.personal.map(x => x.su));
-      const sinApp = d0.personal.filter(x => x.sinApp && !lista.some(i => i.su === x.su));
-      document.getElementById('personal').innerHTML = (lista.length ? lista.map(i =>
-        '<label class="check fila-check"><input type="checkbox" data-su="' + esc(i.su) + '"' + (marcados.has(i.su) ? ' checked' : '') + '> ' + esc(i.apellidos + ', ' + i.nombres) + '</label>').join('')
-        : '<p class="ayuda">' + (navigator.onLine ? 'Aún no hay otros inspectores habilitados.' : 'Sin señal: la lista se descargará cuando tengas internet.') + '</p>') +
-        sinApp.map(x => '<label class="check fila-check"><input type="checkbox" data-su="' + esc(x.su) + '" data-n="' + esc(x.nombre) + '" data-sinapp="1" checked> ' + esc(x.nombre) + ' (sin app)</label>').join('');
-      document.getElementById('personal').querySelectorAll('input').forEach(c => c.onchange = act);
-    };
-    app.innerHTML = top('Reporte de inicio', 'Terminales', 'terminales') + '<main>' +
-      '<div class="card"><h2>Datos del operativo</h2>' +
-      campo('tFecha', 'Fecha', '<input id="tFecha" readonly value="' + esc(t.dia) + '">', null, true) +
-      '<div class="dos"><div>' + campo('tIni', 'Hora de inicio', '<input id="tIni" type="time" value="' + esc(d0.hIni) + '">') + '</div><div>' + campo('tFin', 'Hora de término', '<input id="tFin" type="time" value="' + esc(d0.hFin) + '">') + '</div></div>' +
-      '<div class="aviso info" style="margin:14px 0 0">Responsable: <b>' + esc(nombreCompleto(usuario)) + '</b><br>Cell Inst: ' + esc(usuario.telefono) + '</div></div>' +
-      '<div class="card"><h2>Personal a cargo</h2><p>Elige a los inspectores que van contigo. Recibirán una invitación a tu grupo operativo y sus intervenciones llegarán a tu app.</p><div id="personal"></div>' +
-      '<label>¿Alguien de tu personal aún no tiene la app?</label><div class="dos"><div class="campo"><input id="sNom" placeholder="Nombre completo"></div><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div></div><button class="btn sec" id="bSinApp">+ Agregar inspector sin app</button></div>' +
-      '<div class="card"><h2>Apoyo</h2>' + campo('tPnp', 'Efectivos policiales (0 si no hay)', '<input id="tPnp" type="number" min="0" inputmode="numeric" value="' + (d0.pnp || 0) + '">') +
-      '<label>Otras instituciones</label><div id="insts"></div><button class="btn sec" id="bInst">+ Agregar institución</button></div>' +
-      vistaPrevia('vp') + '<button class="btn ok" id="bEnviar">Enviar por WhatsApp</button><button class="btn sec" id="bCopiar">Copiar texto</button></main>' + nav('inicio');
-    const insts = document.getElementById('insts');
-    const filaInst = (n, c) => { const d = document.createElement('div'); d.className = 'dos inst'; d.innerHTML = '<div class="campo"><input class="in" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">×</button>'; d.querySelector('.quitar').onclick = () => { d.remove(); act(); }; insts.appendChild(d); };
-    d0.insts.forEach(i => filaInst(i.n, i.c));
-    document.getElementById('bInst').onclick = () => { filaInst('', 1); act(); };
-    const datos = () => {
-      const lista = leer('inspectores') || [];
-      const personal = [...document.querySelectorAll('#personal input:checked')].map(c => { const i = lista.find(x => x.su === c.dataset.su); return i ? { su: i.su, nombre: i.nombres + ' ' + i.apellidos, ap: i.apellidos } : c.dataset.sinapp ? { su: c.dataset.su, nombre: c.dataset.n, sinApp: true, ap: c.dataset.n.split(' ').slice(-2).join(' ') } : null; }).filter(Boolean)
-        .sort((a, b) => a.ap.localeCompare(b.ap, 'es')).map(x => { const o = { su: x.su, nombre: x.nombre }; if (x.sinApp) o.sinApp = true; return o; });
-      return { fecha: t.dia, hIni: val('tIni'), hFin: val('tFin'), pnp: num('tPnp'), personal,
-        insts: [...document.querySelectorAll('.inst')].map(r => ({ n: r.querySelector('.in').value.trim(), c: Math.max(0, parseInt(r.querySelector('.ic').value, 10) || 0) })).filter(x => x.n),
-        resp: { su: usuario.su, nombre: nombreCompleto(usuario), tel: usuario.telefono } };
-    };
-    const act = () => { const d = datos(); document.getElementById('vp').innerHTML = wsp(textoInicio(Object.assign({}, d, { hIni: d.hIni || '--:--', hFin: d.hFin || '--:--' }))); };
-    app.querySelector('main').addEventListener('input', act);
-    pintar(); act();
-    document.getElementById('bSinApp').onclick = () => {
-      const n = val('sNom').replace(/\s+/g, ' '), su = val('sSU').replace(/\D/g, '');
-      if (!n || su.length !== 6) return toast('Escribe el nombre completo y los 6 dígitos del código SU.');
-      d0.personal = datos().personal.concat([{ su: 'SU' + su, nombre: n, sinApp: true }]);
-      document.getElementById('sNom').value = ''; document.getElementById('sSU').value = ''; pintar(); act();
-    };
-    if (!(leer('inspectores') || []).length || navigator.onLine) bajarBases().then(() => { if (document.getElementById('personal')) { d0.personal = datos().personal; pintar(); act(); } });    const validar = () => { const d = datos(); campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) throw new Error('Completa las horas.'); return d; };
-    document.getElementById('bCopiar').onclick = () => copiarTexto(textoInicio(datos()));
-    document.getElementById('bEnviar').onclick = () => {
-      try {
-        const d = validar(); const tt = turno(); tt.inicio = d;
-        const abrirGrupo = d.personal.length > 0 || esResponsable();
-        if (abrirGrupo) tt.grupoPendiente = true;
-        guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte de inicio', textoInicio(d));
-        if (abrirGrupo) syncGrupo();
-      } catch (e) { toast(e.message); }
-    };
-  };
-
-  // ---------- Vehículos del turno ----------
-  V['ter-vehiculos'] = function () {
-    const t = turno(), v = vivos(t.vehiculos), miem = esMiembro();
-    if (miem && v.some(x => !x.sync) && navigator.onLine) syncGrupo().then(() => { if (location.hash === '#ter-vehiculos' && !vivos(turno().vehiculos).some(x => !x.sync)) V['ter-vehiculos'](); });
-    app.innerHTML = top(miem ? 'Mis intervenciones' : 'Vehículos del turno', 'Terminales', 'terminales') + '<main>' +
-      (!t.inicio && !miem ? '<div class="aviso pend">Aún no envías el reporte de inicio de este turno.</div>' : '') +
-      (miem && v.some(x => !x.sync) ? '<div class="aviso pend">' + v.filter(x => !x.sync).length + ' intervención(es) llegarán a la app del responsable cuando tengas señal.</div>' : '') +
-      '<button class="btn" data-ir="ter-vehiculo">' + ico('persona_mas') + 'Registrar nuevo vehículo</button>' +
-      (v.length ? v.slice().reverse().map(x => '<a class="card menu" href="#ter-vehiculo/' + esc(x.id) + '"><span class="ico">' + ico('bus', 26) + '</span><span class="txt"><b>' + esc(x.placa) + ' · ' + (x.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + '</b><span>' + esc(x.razon) + (x.aNombre ? '<br>A nombre de ' + esc(x.aNombre.nombre) : '') + '<br>' + esc(x.hora) + ' horas · ' + esc(x.ruta) + ' · ' + (x.acta === 'control' ? 'Acta de control' : 'Acta conforme') + '</span></span>' +
-        '<span class="tag ' + (x.enviado ? 'ok' : 'pend') + '">' + (x.enviado ? 'Reportado' : 'Pendiente') + '</span></a>').join('')
-        : '<div class="card" style="text-align:center"><p>Todavía no registras vehículos en este turno.</p></div>') + '</main>' + nav('inicio');
-  };
 
   // ---------- Registro de un vehículo ----------
   function textoVehiculo(d) {
@@ -683,209 +540,6 @@
       pasajeros: r.pasajeros === '' || r.pasajeros == null ? '' : r.pasajeros, codigo: r.codigo || '', obs: [], numActa: r.numero || '', horaIniActa: r.horaIni || '', horaFinActa: r.horaFin || '' };
   }
 
-  V['ter-vehiculo'] = function (id) {
-    const t = turno(), remoto = id && id.indexOf('g:') === 0 ? (intervsGrupo().find(x => 'g:' + x.id === id) || null) : null;
-    const previo = remoto || (id ? vivos(t.vehiculos).find(x => x.id === id) : null);
-    if (id && !previo) return ir(remoto === null && id.indexOf('g:') === 0 ? 'ter-grupo' : 'ter-vehiculos');
-    const gr = miGrupo(), conSinApp = gr && gr.soyResponsable ? gr.miembros.filter(m => m.estado === 'sin_app') : [];
-    const leida = !id && actaLeida ? actaLeida : null; actaLeida = null;
-    const d0 = previo || (leida ? desdeActa(leida, t.dia) : null) || { acta: 'conforme', tipo: '', razon: '', ruc: '', placa: '', hActa: '', hora: '', fecha: t.dia, conductores: [{ n: '', l: '' }], ruta: '', dir: '', pasajeros: '', codigo: '', obs: [] };
-    let acta = d0.acta, tipo = d0.tipo, horaManual = !!previo;
-    const fechaISO = f => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
-    app.innerHTML = top(previo ? 'Vehículo ' + d0.placa : esMiembro() ? 'Registrar intervención' : 'Registrar vehículo', remoto ? 'Intervención de ' + remoto._nombre : 'Terminales', remoto ? 'ter-grupo' : 'ter-vehiculos') + '<main>' +
-      (remoto ? '<div class="aviso info">Registrada por ' + esc(remoto._nombre) + '. Como responsable puedes corregirla o borrarla; los cambios se guardan en el grupo.</div>' : '') +
-      (conSinApp.length && !remoto ? '<div class="card"><h2>¿A nombre de quién?</h2>' + campo('vANom', 'Intervención realizada por', '<select id="vANom"><option value="">Yo (' + esc(nombreCompleto(usuario)) + ')</option>' + conSinApp.map(m => '<option value="' + esc(m.su) + '"' + (d0.aNombre && d0.aNombre.su === m.su ? ' selected' : '') + '>' + esc(m.nombre) + ' (sin app)</option>').join('') + '</select>', 'Queda como "registrado por ti a nombre de" esa persona.', true) + '</div>' : '') +
-      (previo ? '' : leida ? '<div class="aviso ok">Acta ' + (leida.acta === 'control' ? 'de control' : 'conforme') + (leida.numero ? ' N° ' + esc(leida.numero) : '') + ' leída. Confirma lo marcado con <b>Revisar</b> y completa lo que dice <b>Falta</b> con el botón Editar de cada bloque.</div>' +
-        '<button class="btn sec" id="bOtraActa">Leer otra acta</button><input type="file" id="fActa" accept="image/*,application/pdf" hidden>'
-        : '<div class="card"><h2>Leer el acta</h2><p>Sube la captura o el PDF del acta y la app llenará los datos. Antes de guardar, tú los revisas.</p>' +
-          '<div class="aviso info" style="margin:10px 0 0;font-weight:400">Para que la lectura sea automática, escribe en la observación del acta: EMBARQUE · TUMBES - LIMA · 42 PASAJEROS.</div>' +
-          '<button class="btn" id="bLeerActa">' + ico('reporte') + 'Subir captura o PDF del acta</button><input type="file" id="fActa" accept="image/*,application/pdf" hidden>' +
-          '<p class="ayuda" style="text-align:center">O escribe los datos a mano aquí abajo.</p></div>') +
-      '<div id="bloques"></div><div id="formActa"><div class="card" id="c-tipo"><h2>Tipo</h2><label>Acta</label>' + seg('acta', [['conforme', 'Acta conforme'], ['control', 'Acta de control']], acta) +
-      '<label>Operación</label>' + seg('tipo', [['EMBARQUE', 'Embarque'], ['DESEMBARQUE', 'Desembarque']], tipo) +
-      '<div id="codBox">' + campo('vCod', 'Código de la infracción', '<input id="vCod" placeholder="Ejemplo: C.4c 42.1.11" value="' + esc(d0.codigo) + '">') + '</div></div>' +
-      '<div class="card" id="c-veh"><h2>Vehículo y empresa</h2>' +
-      campo('vRuc', 'RUC', '<input id="vRuc" inputmode="numeric" maxlength="11" placeholder="11 dígitos" value="' + esc(d0.ruc) + '">') +
-      campo('vRazon', 'Raz. Soc./Nombre (como figura en el acta)', '<input id="vRazon" value="' + esc(d0.razon) + '">') +
-      campo('vPlaca', 'Placa', '<input id="vPlaca" style="text-transform:uppercase" maxlength="8" value="' + esc(d0.placa) + '">') +
-      campo('vDir', 'Lugar de intervención', '<input id="vDir" placeholder="Dirección del terminal" value="' + esc(d0.dir) + '">', 'Se guarda para este RUC y se llenará sola la próxima vez.') + '</div>' +
-      '<div class="card" id="c-viaje"><h2>Viaje y hora</h2><div id="horaBox"></div>' +
-      campo('vFecha', '', '<input id="vFecha" type="date" value="' + fechaISO(d0.fecha) + '">') +
-      campo('vRuta', 'Ruta', '<select id="vRuta"></select>') +
-      campo('vPas', 'N.° de pasajeros', '<input id="vPas" type="number" min="0" inputmode="numeric" value="' + esc(d0.pasajeros) + '">') + '</div>' +
-      '<div class="card" id="condBox"><h2>Conductores</h2><div id="conds"></div><button class="btn sec" id="bCond">+ Agregar conductor</button>' +
-      campo('vObs', 'Observaciones adicionales (opcional, una por línea)', '<textarea id="vObs" rows="3">' + esc(d0.obs.join('\n')) + '</textarea>', null, true) + '</div></div>' +
-      vistaPrevia('vp') + '<button class="btn ok" id="bEnviar">Guardar y enviar por WhatsApp</button><button class="btn sec" id="bGuardar">Guardar sin enviar</button><button class="btn sec" id="bCopiar">Copiar texto</button>' +
-      (previo ? '<button class="btn peligro" id="bBorrar">Borrar vehículo</button>' : '') + '</main>' + nav('inicio');
-
-    const conds = document.getElementById('conds');
-    const filaCond = c => { const d = document.createElement('div'); d.className = 'cond'; d.innerHTML = '<div class="campo"><input class="cn" placeholder="Nombre del conductor" value="' + esc(c.n) + '"></div><div class="dos"><div class="campo"><input class="cl" placeholder="N.° de licencia" value="' + esc(c.l) + '"></div><button class="quitar" aria-label="Quitar">×</button></div>'; d.querySelector('.quitar').onclick = () => { if (conds.children.length > 1) { d.remove(); act(); } }; conds.appendChild(d); };
-    d0.conductores.forEach(filaCond);
-    document.getElementById('bCond').onclick = () => { filaCond({ n: '', l: '' }); act(); };
-
-    const pintarTipo = () => {
-      const rutaAct = val('vRuta') || d0.ruta;
-      const lista = RUTAS.filter(r => tipo === 'EMBARQUE' ? /^Tumbes /.test(r) : tipo === 'DESEMBARQUE' ? / Tumbes$/.test(r) : true);
-      document.getElementById('vRuta').innerHTML = '<option value="">Elige la ruta</option>' + lista.map(r => '<option' + (r === rutaAct ? ' selected' : '') + '>' + r + '</option>').join('');
-      const emb = tipo === 'EMBARQUE';
-      document.querySelector('label[for="vFecha"]').textContent = emb ? 'Fecha de salida' : 'Fecha de llegada';
-      document.getElementById('horaBox').innerHTML = !tipo ? '<div class="aviso pend" style="margin:0">Elige embarque o desembarque.</div>' : emb
-        ? campo('vHActa', 'Hora de término del acta', '<input id="vHActa" type="time" value="' + esc(d0.hActa) + '">') + campo('vHora', 'Hora del reporte', '<input id="vHora" type="time" value="' + esc(d0.hora) + '">', 'Se redondea a la media hora. Puedes cambiarla.')
-        : campo('vHora', 'Hora de inicio del acta', '<input id="vHora" type="time" value="' + esc(d0.hora) + '">');
-      document.getElementById('condBox').classList.toggle('oculto', !emb);
-      const ha = document.getElementById('vHActa');
-      if (ha) ha.oninput = () => { if (!horaManual) { document.getElementById('vHora').value = redondeaMedia(ha.value); act(); } };
-      const hr = document.getElementById('vHora'); if (hr && emb) hr.addEventListener('input', () => { horaManual = true; });
-      document.getElementById('codBox').classList.toggle('oculto', acta !== 'control');
-    };
-    const datos = () => {
-      const f = val('vFecha'), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f);
-      const emb = tipo === 'EMBARQUE';
-      return { id: previo ? previo.id : nid(), acta, tipo, ruc: val('vRuc').replace(/\D/g, ''), razon: val('vRazon').replace(/\s+/g, ' '), placa: val('vPlaca').toUpperCase().replace(/\s+/g, ''),
-        hActa: emb ? val('vHActa') : '', hora: val('vHora'), fecha: m ? m[3] + '/' + m[2] + '/' + m[1] : t.dia, ruta: val('vRuta'), dir: val('vDir'), pasajeros: val('vPas') === '' ? '' : num('vPas'),
-        codigo: acta === 'control' ? val('vCod') : '', conductores: emb ? [...conds.querySelectorAll('.cond')].map(c => ({ n: c.querySelector('.cn').value.trim(), l: c.querySelector('.cl').value.trim() })) : [],
-        obs: emb ? val('vObs').split('\n').map(s => s.trim()).filter(Boolean) : [], enviado: previo ? previo.enviado : false,
-        numActa: d0.numActa || '', origen: d0.numActa ? 'acta' : (previo && previo.origen) || 'manual',
-        aNombre: (() => { const su = val('vANom'); const m = su && conSinApp.find(x => x.su === su); return m ? { su: m.su, nombre: m.nombre } : (previo && previo.aNombre) || null; })() };
-    };
-    const act = () => { document.getElementById('vp').innerHTML = tipo ? wsp(textoVehiculo(datos())) : '<span class="ayuda">Elige embarque o desembarque para ver el reporte.</span>'; };
-    document.getElementById('vRuc').addEventListener('input', e => {
-      const r = e.target.value.replace(/\D/g, ''), emp = (leer('empresas') || {})[r];
-      if (r.length === 11 && emp) {
-        if (!val('vRazon')) document.getElementById('vRazon').value = emp.razon || '';
-        if (!val('vDir')) document.getElementById('vDir').value = emp.direccion || '';
-        act();
-      }
-    });
-    enlazarSeg(app, (n, v) => { document.querySelector('[data-seg="' + n + '"]').classList.remove('err', 'duda'); if (n === 'acta') acta = v; else { d0.ruta = val('vRuta'); d0.hora = val('vHora'); d0.hActa = val('vHActa'); tipo = v; } pintarTipo(); act(); });
-    app.querySelector('main').addEventListener('input', act); app.querySelector('main').addEventListener('change', act);
-    pintarTipo(); act();
-    if (navigator.onLine) bajarBases();
-    const fA = document.getElementById('fActa');
-    if (fA) {
-      const abrir = () => fA.click();
-      const b1 = document.getElementById('bLeerActa') || document.getElementById('bOtraActa'); b1.onclick = abrir;
-      fA.onchange = () => { const f = fA.files[0]; if (!f) return; conCarga(b1, async () => { actaLeida = await leerArchivoActa(f); fA.value = ''; render(); }); };
-    }
-    if (leida) {
-      const marca = (idc, cls) => { const e = document.getElementById(idc); const c = e && e.closest('.campo'); if (c) c.classList.add(cls); };
-      const mapa = { razon: 'vRazon', ruta: 'vRuta', pasajeros: 'vPas', tipo: null, conductores: null };
-      leida.dudoso.forEach(k => { if (mapa[k]) marca(mapa[k], 'duda'); });
-      if (leida.dudoso.indexOf('tipo') >= 0) document.querySelector('[data-seg="tipo"]').classList.add('duda');
-      if (leida.dudoso.indexOf('conductores') >= 0) conds.querySelectorAll('.campo').forEach(c => c.classList.add('duda'));
-      if (tipo === 'EMBARQUE' && d0.hora) marca('vHora', 'duda');
-      [['vRuc', d0.ruc], ['vRazon', d0.razon], ['vPlaca', d0.placa], ['vDir', d0.dir], ['vHora', d0.hora], ['vRuta', d0.ruta], ['vPas', d0.pasajeros === '' ? '' : 1]].forEach(([k, v]) => { if (!v) marca(k, 'err'); });
-      if (acta === 'control' && !d0.codigo) marca('vCod', 'err');
-      if (!tipo) document.querySelector('[data-seg="tipo"]').classList.add('err');
-      if (!d0.dir && d0.ruc) campoErr('vDir', 'Primera vez con este RUC: escribe la dirección del terminal. Se recordará.');
-      app.querySelector('main').addEventListener('input', e => { const c = e.target.closest('.campo'); if (c) c.classList.remove('duda'); });
-      document.getElementById('formActa').classList.add('oculto');
-    }
-
-    // ---- Revisión del acta leída: bloques de solo lectura con botón Editar (diseño aprobado) ----
-    const editados = new Set();
-    function pintarBloques() {
-      const caja = document.getElementById('bloques'); if (!caja) return;
-      const d = datos(), dud = new Set(leida.dudoso);
-      const fila = (etq, v, duda) => '<div><dt>' + etq + '</dt><dd>' + (v === '' || v == null ? '<span class="tag err">Falta</span>' : esc(v) + (duda ? ' <span class="tag pend">Revisar</span>' : '')) + '</dd></div>';
-      const bloque = (id, titulo, filas) => '<div class="card bloque" data-b="' + id + '"><div class="u-head"><h2>' + titulo + '</h2><button class="btn-mini" data-editar-b="' + id + '">Editar</button></div>' +
-        (editados.has(id) ? '<span class="tag info">Editado a mano</span>' : '') + '<dl class="dl">' + filas + '</dl></div>';
-      const ed = k => dud.has(k) && !editadoCampo.has(k);
-      const emb = d.tipo === 'EMBARQUE';
-      let html = bloque('c-tipo', 'Tipo de acta', fila('Acta', d.acta === 'control' ? 'Acta de control' : 'Acta conforme') + (d.numActa ? fila('N° de acta', d.numActa) : '') +
-        fila('Operación', d.tipo ? (emb ? 'Embarque' : 'Desembarque') : '', ed('tipo')) + (d.acta === 'control' ? fila('Código', d.codigo) : ''));
-      html += bloque('c-veh', 'Vehículo y empresa', fila('Placa', d.placa) + fila('Raz. Soc./Nombre', d.razon, ed('razon')) + fila('RUC', d.ruc) + fila('Lugar de intervención', d.dir));
-      html += bloque('c-viaje', 'Viaje y hora', fila(emb ? 'Fecha de salida' : 'Fecha de llegada', d.fecha) +
-        (emb ? fila('Hora fin del acta', d.hActa) + fila('Hora del reporte', d.hora, !editadoCampo.has('hora')) : fila('Hora ini. del acta', d.hora)) +
-        fila('Ruta', d.ruta, ed('ruta')) + fila('N.° de pasajeros', d.pasajeros === '' ? '' : String(d.pasajeros), ed('pasajeros')));
-      if (emb) html += bloque('condBox', 'Conductores', d.conductores.map((c, i) => fila('Conductor ' + p2(i + 1), c.n, ed('conductores')) + fila('N.° de licencia', c.l)).join('') + (d.obs.length ? fila('Observaciones adicionales', d.obs.join(' · ')) : ''));
-      caja.innerHTML = html;
-      if (emb && !editadoCampo.has('hora') && d.hora) caja.querySelector('[data-b="c-viaje"] dl').insertAdjacentHTML('afterend', '<div class="aviso pend" style="margin:10px 0 0">La hora fin del acta (' + esc(d.hActa) + ') se redondeó a <b>' + esc(d.hora) + '</b>. <button class="link" id="bAprobarHora">Aprobar</button> o tócala en Editar para cambiarla.</div>');
-      const ah = document.getElementById('bAprobarHora'); if (ah) ah.onclick = () => { editadoCampo.add('hora'); pintarBloques(); };
-      caja.querySelectorAll('[data-editar-b]').forEach(b => b.onclick = () => editarBloque(b.dataset.editarB));
-    }
-    const editadoCampo = new Set();
-    function editarBloque(id) {
-      const card = document.getElementById(id), lugar = card.parentNode, sig = card.nextSibling;
-      const velo = document.createElement('div'); velo.className = 'velo';
-      velo.innerHTML = '<div class="hoja" role="dialog"><div id="slot"></div><button class="btn" id="bListo">Listo</button></div>';
-      document.body.appendChild(velo); velo.querySelector('#slot').appendChild(card);
-      const antes = JSON.stringify(datos());
-      velo.querySelector('#bListo').onclick = () => {
-        lugar.insertBefore(card, sig); velo.remove();
-        const despues = datos(), a = JSON.parse(antes);
-        if (JSON.stringify(despues) !== antes) {
-          editados.add(id);
-          ['tipo', 'razon', 'ruta', 'pasajeros', 'hora'].forEach(k => { if (String(a[k]) !== String(despues[k])) editadoCampo.add(k); });
-          if (JSON.stringify(a.conductores) !== JSON.stringify(despues.conductores)) editadoCampo.add('conductores');
-        }
-        // abrir y cerrar un bloque cuenta como revisado
-        ({ 'c-tipo': ['tipo'], 'c-veh': ['razon'], 'c-viaje': ['ruta', 'pasajeros', 'hora'], condBox: ['conductores'] }[id] || []).forEach(k => editadoCampo.add(k));
-        pintarBloques(); act();
-      };
-    }
-
-    if (leida) pintarBloques();
-
-    const validar = () => {
-      const d = datos(); let ok = true;
-      const c = (id, mal, msg) => { campoErr(id, mal ? msg : ''); if (mal) ok = false; };
-      if (!d.tipo) { toast('Elige embarque o desembarque.'); throw new Error('Elige embarque o desembarque.'); }
-      c('vRuc', !/^\d{11}$/.test(d.ruc), 'El RUC debe tener 11 dígitos.');
-      c('vRazon', !d.razon, 'Escribe la razón social.');
-      c('vPlaca', !/^[A-Z0-9-]{5,8}$/.test(d.placa), 'Revisa la placa.');
-      c('vDir', !d.dir, 'Escribe el lugar de intervención.');
-      c('vHora', !d.hora, 'Escribe la hora.');
-      c('vRuta', !d.ruta, 'Elige la ruta.');
-      c('vPas', d.pasajeros === '', 'Escribe la cantidad de pasajeros.');
-      if (d.acta === 'control') c('vCod', !d.codigo, 'Escribe el código de la infracción.');
-      if (d.tipo === 'EMBARQUE' && !d.conductores.some(x => x.n)) { ok = false; toast('Escribe al menos un conductor.'); }
-      if (!ok && leida) { pintarBloques(); throw new Error('Completa lo que dice "Falta" con el botón Editar.'); }
-      if (!ok) throw new Error('Revisa los campos marcados en rojo.');
-      return d;
-    };
-    const guardarV = enviado => {
-      const d = validar(); if (enviado) d.enviado = true;
-      const tt = turno(), i = tt.vehiculos.findIndex(x => x.id === d.id);
-      const delGrupo = intervsGrupo().concat(((miGrupo() || {}).intervenciones || []).map(x => Object.assign({}, x.datos, { id: x.id })));
-      if (delGrupo.some(x => x.id !== d.id && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: otro inspector del grupo ya registró esta placa a la misma hora. Revisa que no sea un duplicado.');
-      if (remoto) {
-        if (!navigator.onLine) throw new Error('Necesitas señal para corregir la intervención de tu personal.');
-        d._remoto = true; return d;
-      }
-      if (esMiembro()) d.sync = false;
-      // posible duplicado: misma placa y misma hora en el turno
-      if (d.numActa && tt.vehiculos.some(x => x.id !== d.id && x.numActa === d.numActa)) throw new Error('Esta acta (N° ' + d.numActa + ') ya está registrada en el turno.');
-      if (tt.vehiculos.some(x => x.id !== d.id && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: ya registraste esta placa a la misma hora.');
-      if (i >= 0) tt.vehiculos[i] = d; else tt.vehiculos.push(d);
-      guardarTurno(tt);
-      const emp = leer('empresas') || {}, e0 = emp[d.ruc];
-      if (!e0 || e0.razon !== d.razon || e0.direccion !== d.dir) {
-        emp[d.ruc] = { razon: d.razon, direccion: d.dir }; guardar('empresas', emp);
-        if (navigator.onLine && CFG.API_URL) api('guardarEmpresa', { token, ruc: d.ruc, razon: d.razon, direccion: d.dir }).catch(() => {});
-      }
-      return d;
-    };
-    document.getElementById('bCopiar').onclick = () => { if (!tipo) return toast('Elige embarque o desembarque.'); copiarTexto(textoVehiculo(datos())); };
-    const guardarRemoto = async (d, borrar) => {
-      const g = miGrupo(), limpio = Object.assign({}, d); delete limpio._remoto;
-      await api('intervGuardar', { token, intervenciones: [{ id: remoto.id, grupo: g.id, su: remoto._su, nombre: remoto._nombre, datos: limpio, borrado: !!borrar }] });
-      await syncGrupo();
-    };
-    const despues = () => { if (esMiembro()) syncGrupo(); ir(remoto ? 'ter-grupo' : 'ter-vehiculos'); };
-    document.getElementById('bGuardar').onclick = e => { try { const d = guardarV(false); if (d._remoto) return conCarga(e.currentTarget, async () => { await guardarRemoto(d); toast('Intervención corregida.'); ir('ter-grupo'); }); toast(esMiembro() ? 'Guardada. Llegará a la app del responsable.' : 'Vehículo guardado como pendiente.'); despues(); } catch (er) { if (!/Elige/.test(er.message)) toast(er.message); } };
-    document.getElementById('bEnviar').onclick = e => { try { const d = guardarV(true); if (d._remoto) { delete d._remoto; return conCarga(e.currentTarget, async () => { await guardarRemoto(d); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + d.placa, textoVehiculo(d)); ir('ter-grupo'); }); } enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + d.placa, textoVehiculo(d)); despues(); } catch (er) { if (!/Elige/.test(er.message)) toast(er.message); } };
-    const bb = document.getElementById('bBorrar');
-    if (bb) bb.onclick = () => ventana('<h3>¿Borrar este vehículo?</h3><p class="ayuda">Se quitará del turno y no se sumará en el término. Lo que ya enviaste queda en el historial.</p><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Borrar</button></div>', v => {
-      v.querySelector('#bSi').onclick = e => {
-        if (remoto) return conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Necesitas señal.'); await guardarRemoto(previo, true); v.remove(); toast('Intervención borrada.'); ir('ter-grupo'); });
-        const tt = turno();
-        if (esMiembro()) { const x = tt.vehiculos.find(y => y.id === previo.id); x.borrado = true; x.sync = false; }
-        else tt.vehiculos = tt.vehiculos.filter(x => x.id !== previo.id);
-        guardarTurno(tt); v.remove(); toast('Vehículo borrado.'); despues();
-      };
-    });
-  };
 
   // ---------- Reporte de término ----------
   function textosTermino(ini, v, o) {
@@ -918,57 +572,672 @@
     const p3 = '*UD TUMBES - REPORTE DE FISCALIZACIÓN DE TERMINALES TERRESTRES*\n*FECHA:* ' + ini.fecha + '\n\nCANTIDAD DE TERMINALES CON PRESENCIA SUTRAN: *' + p2(empresas.length) + '*\nCANTIDAD DE EMBARQUES: *' + p2(emb.length) + '*\nCANTIDAD DE PASAJEROS EMBARCADOS: *' + p2(pasEmb) + '*\nCANTIDAD DE VIAJES HACIA LIMA: *' + p2(hacia) + '*\nCANTIDAD DE VIAJES A OTRA REGIÓN: *' + p2(emb.length - hacia) + '*\nCANTIDAD DE VIAJES DENTRO DE LA MISMA REGIÓN: *00*\nCANTIDAD TOTAL DE VIAJES: *' + p2(emb.length) + '*';
     return [p1, p2t, p3];
   }
+
+  // ======================================================================
+  // ---------- Pantallas de Terminales según el diseño de Stitch ----------
+  // ======================================================================
+  const pie = (html, sobreNav) => '<div class="pie' + (sobreNav ? ' sobre-nav' : '') + '"><div class="pie-in">' + html + '</div></div>';
+  const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+  const fechaLarga = f => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f || ''); if (!m) return f || ''; const d = new Date(+m[3], +m[2] - 1, +m[1]); return DIAS[d.getDay()] + ' ' + +m[1] + ' ' + MESES[+m[2] - 1] + ' ' + m[3]; };
+  const rutaBonita = r => (r || '').replace(' - ', ' — ');
+
+  // ---- Borrador del vehículo que se está registrando o corrigiendo ----
+  let borradorV = JSON.parse(sessionStorage.getItem('ia_borradorV') || 'null');
+  let archivoActaURL = null;
+  const setBorrador = d => { borradorV = d; d ? sessionStorage.setItem('ia_borradorV', JSON.stringify(d)) : sessionStorage.removeItem('ia_borradorV'); };
+  function borradorNuevo(extra) {
+    return Object.assign({ id: nid(), modo: 'manual', acta: 'conforme', tipo: '', razon: '', ruc: '', placa: '', hActa: '', hora: '', horaAprobada: false, fecha: turno().dia,
+      conductores: [{ n: '', l: '' }], ruta: '', dir: '', pasajeros: '', codigo: '', obs: [], numActa: '', dudoso: [], revisados: [], editados: [], enviado: false, aNombre: null, nuevo: true }, extra || {});
+  }
+  function faltantes(d) {
+    const f = new Set(), emb = d.tipo === 'EMBARQUE';
+    if (!d.tipo) f.add('tipo');
+    if (!/^\d{11}$/.test(d.ruc || '')) f.add('ruc');
+    if (!d.razon) f.add('razon');
+    if (!/^[A-Z0-9-]{5,8}$/.test(d.placa || '')) f.add('placa');
+    if (!d.dir) f.add('dir');
+    if (!d.hora) f.add('hora');
+    if (!d.ruta) f.add('ruta');
+    if (d.pasajeros === '' || d.pasajeros == null) f.add('pasajeros');
+    if (d.acta === 'control' && !d.codigo) f.add('codigo');
+    if (emb && !d.conductores.some(c => c.n)) f.add('conductores');
+    return f;
+  }
+  // Guarda el vehículo en el turno (o en el grupo si es de otro inspector). Devuelve el vehículo guardado.
+  async function guardarVehiculo(d0, enviado) {
+    const d = JSON.parse(JSON.stringify(d0));
+    const f = faltantes(d);
+    if (f.size) throw new Error('Completa los datos que dicen "Falta".');
+    if (enviado) d.enviado = true;
+    const limpio = Object.assign({}, d); ['nuevo', 'modo', 'dudoso', 'revisados', 'editados', '_remota', '_su', '_nombre'].forEach(k => delete limpio[k]);
+    limpio.origen = d.modo === 'manual' ? 'manual' : 'acta';
+    const delGrupo = ((miGrupo() || {}).intervenciones || []).map(x => Object.assign({}, x.datos, { id: x.id }));
+    if (delGrupo.some(x => x.id !== d.id && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: otro inspector del grupo ya registró esta placa a la misma hora.');
+    if (d._remota) {
+      if (!navigator.onLine) throw new Error('Necesitas señal para corregir la intervención de tu personal.');
+      await api('intervGuardar', { token, intervenciones: [{ id: d.id, grupo: miGrupo().id, su: d._su, nombre: d._nombre, datos: limpio, borrado: false }] });
+      await syncGrupo(); return limpio;
+    }
+    const tt = turno(), i = tt.vehiculos.findIndex(x => x.id === d.id);
+    if (d.numActa && tt.vehiculos.some(x => x.id !== d.id && !x.borrado && x.numActa === d.numActa)) throw new Error('Esta acta (N° ' + d.numActa + ') ya está registrada en el turno.');
+    if (tt.vehiculos.some(x => x.id !== d.id && !x.borrado && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: ya registraste esta placa a la misma hora.');
+    if (esMiembro()) limpio.sync = false;
+    if (i >= 0) tt.vehiculos[i] = limpio; else tt.vehiculos.push(limpio);
+    guardarTurno(tt);
+    const emp = leer('empresas') || {}, e0 = emp[d.ruc];
+    if (!e0 || e0.razon !== d.razon || e0.direccion !== d.dir) {
+      emp[d.ruc] = { razon: d.razon, direccion: d.dir }; guardar('empresas', emp);
+      if (navigator.onLine && CFG.API_URL) api('guardarEmpresa', { token, ruc: d.ruc, razon: d.razon, direccion: d.dir }).catch(() => {});
+    }
+    if (esMiembro()) syncGrupo();
+    return limpio;
+  }
+  function cargarVehiculo(id) {
+    if (id.indexOf('g:') === 0) {
+      const x = intervsGrupo().find(i => 'g:' + i.id === id); if (!x) return null;
+      return Object.assign(borradorNuevo(), JSON.parse(JSON.stringify(x)), { nuevo: false, modo: x.origen === 'acta' ? 'acta' : 'manual', horaAprobada: true, dudoso: [], revisados: [], editados: [] });
+    }
+    const x = vivos(turno().vehiculos).find(v => v.id === id); if (!x) return null;
+    return Object.assign(borradorNuevo(), JSON.parse(JSON.stringify(x)), { nuevo: false, modo: x.origen === 'acta' ? 'acta' : 'manual', horaAprobada: true, dudoso: [], revisados: [], editados: [] });
+  }
+
+  // ---------- 1. Reporte por vehículo: cómo ingresar los datos ----------
+  V['ter-vehiculo'] = function (id) {
+    if (id) { const d = cargarVehiculo(id); if (!d) return ir('ter-vehiculos'); setBorrador(d); return ir(d.modo === 'manual' ? 'ter-manual' : 'ter-revisar'); }
+    const t = turno(), n = vivos(t.vehiculos).length + 1;
+    const aNom = borradorV && borradorV.nuevo && borradorV.aNombre ? borradorV.aNombre : null;
+    const opcion = (idb, cls, icono, titulo, sub) => '<button type="button" id="' + idb + '" class="opcion ' + cls + '"><span class="oi">' + ico(icono, 28) + '</span><span class="ot"><b>' + titulo + '</b><small>' + sub + '</small></span><span class="of">' + ico('flecha') + '</span></button>';
+    app.innerHTML = top('Reporte por vehículo', 'Terminales · Vehículo #' + p2(n), esMiembro() ? 'terminales' : 'ter-vehiculos') + '<main>' +
+      (aNom ? '<div class="aviso info">Registrarás esta intervención a nombre de <b>' + esc(aNom.nombre) + '</b>.</div>' : '') +
+      '<section class="card"><h2>¿Cómo deseas ingresar los datos?</h2><p>Elige si vas a subir el acta o si llenarás los datos manualmente.</p><div class="opciones">' +
+      opcion('mFoto', 'llena', 'camara', 'Tomar foto del acta', 'Lectura automática de datos') +
+      opcion('mPdf', 'borde', 'subir', 'Subir PDF del acta', 'Cargar documento digital') +
+      opcion('mManual', 'suave2', 'editar', 'Ingresar datos manualmente', 'Llenar campos sin subir acta') +
+      '</div><input id="fCam" type="file" accept="image/*" capture="environment" hidden><input id="fPdf" type="file" accept="application/pdf,image/*" hidden></section></main>' + nav('inicio');
+    const conArchivo = (inp, modo) => inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const b = document.getElementById(modo === 'foto' ? 'mFoto' : 'mPdf');
+      conCarga(b, async () => {
+        const r = await leerArchivoActa(f); inp.value = '';
+        if (archivoActaURL) URL.revokeObjectURL(archivoActaURL); archivoActaURL = URL.createObjectURL(f);
+        const base = desdeActa(r, t.dia);
+        setBorrador(borradorNuevo(Object.assign(base, { modo, dudoso: r.dudoso.concat(base.tipo === 'EMBARQUE' && base.hora ? [] : []), aNombre: aNom, fechaCaptura: hoyTxt() })));
+        ir('ter-revisar');
+      });
+    };
+    conArchivo(document.getElementById('fCam'), 'foto'); conArchivo(document.getElementById('fPdf'), 'pdf');
+    document.getElementById('mFoto').onclick = () => document.getElementById('fCam').click();
+    document.getElementById('mPdf').onclick = () => document.getElementById('fPdf').click();
+    document.getElementById('mManual').onclick = () => { setBorrador(borradorNuevo({ aNombre: aNom })); ir('ter-manual'); };
+    // Hoja inferior de recomendación (una vez por turno)
+    const tt = turno();
+    if (!tt.avisoActa) {
+      const v = document.createElement('div'); v.className = 'velo';
+      v.innerHTML = '<div class="hoja"><div class="asa"></div><div class="u-head"><h3>' + ico('foco', 22) + ' Antes de registrar el acta</h3><button class="cerrar" id="aX" aria-label="Cerrar">×</button></div>' +
+        '<p class="ayuda" style="font-size:15px;line-height:24px">Se recomienda que en la observación del Acta Conforme se ingrese la palabra <b>EMBARQUE</b> o <b>DESEMBARQUE</b>, la ruta <b>(TUMBES - LIMA)</b> y la <b>cantidad de pasajeros</b>, con la finalidad que la app pueda cargar los datos de manera automática.</p>' +
+        '<div class="ejemplo"><small>Ejemplo en observación del acta:</small><b>EMBARQUE · TUMBES - LIMA · 42 PASAJEROS</b></div><button class="btn" id="aOk">Entendido</button></div>';
+      document.body.appendChild(v);
+      const cerrar = () => { v.remove(); const t2 = turno(); t2.avisoActa = true; guardarTurno(t2); };
+      v.querySelector('#aOk').onclick = cerrar; v.querySelector('#aX').onclick = cerrar;
+    }
+  };
+
+  // ---------- 2. Revisa los datos del acta (bloques con Editar) ----------
+  V['ter-revisar'] = function () {
+    const d = borradorV; if (!d) return ir('ter-vehiculo');
+    const f = faltantes(d), rev = new Set(d.revisados), dud = new Set(d.dudoso.filter(k => !rev.has(k))), emb = d.tipo === 'EMBARQUE';
+    const dato = (k, etq, v, linea) => '<div class="dato' + (linea ? ' linea' : '') + (f.has(k) ? ' falta' : dud.has(k) ? ' duda' : '') + '"><div class="de"><small>' + etq + '</small>' +
+      (f.has(k) ? '<em>Falta este dato</em>' : dud.has(k) ? '<em>Revisa este dato</em>' : '') + '</div><b>' + (v === '' || v == null ? '—' : esc(v)) + '</b></div>';
+    const bloque = (id, titulo, cuerpo) => '<section class="card bloque"><div class="u-head"><h2>' + titulo + '</h2><button class="btn-mini" data-editar="' + id + '">' + ico('editar', 18) + 'Editar</button></div>' +
+      (d.editados.indexOf(id) >= 0 ? '<span class="tag info" style="margin-bottom:8px">Editado a mano</span>' : '') + cuerpo + '</section>';
+    const leido = d.modo !== 'manual' && d.nuevo;
+    const titulo = d.nuevo ? 'Revisa los datos del acta' : 'Vehículo ' + (d.placa || '');
+    let cab;
+    if (d.nuevo) cab = '<div class="captura"><div class="doc">' + ico('reporte', 26) + '<small>' + esc(d.fechaCaptura || d.fecha) + '</small></div><div class="cb"><b>Acta capturada</b>' +
+      (archivoActaURL ? '<button class="pill" id="bVerActa">Ver acta completa</button>' : '') + '<button class="pill sec" id="bOtraVez">' + (d.modo === 'foto' ? 'Volver a tomar foto' : 'Subir otro archivo') + '</button></div></div>';
+    else cab = '<div class="captura"><div class="doc">' + ico('bus', 26) + '</div><div class="cb"><b>' + (d._remota ? 'Intervención de ' + esc(d._nombre) : 'Vehículo registrado') + '</b><span class="tag ' + (d.enviado ? 'ok' : 'pend') + '">' + (d.enviado ? 'Reportado' : 'Pendiente') + '</span></div></div>';
+    let horaHtml;
+    if (emb) horaHtml = '<p class="ayuda" style="margin:0">Hora de término del acta: ' + esc(d.hActa || '—') + (d.hActa ? ' horas' : '') + '</p>' +
+      (d.horaAprobada ? '<p class="hora-ok">Hora aprobada: ' + esc(d.hora) + ' horas</p>'
+        : d.hora ? '<p class="hora-prop">Hora propuesta: ' + esc(d.hora) + ' horas</p><button class="btn ok" id="bAprobar">Aprobar ' + esc(d.hora) + ' horas</button><button class="btn sec" id="bOtraHora">Escribir otra hora</button>'
+          : dato('hora', 'Hora del reporte', '') + '<button class="btn sec" id="bOtraHora">Escribir la hora</button>');
+    else horaHtml = dato('hora', 'Hora de inicio del acta', d.hora ? d.hora + ' horas' : '', true);
+    app.innerHTML = top(titulo, 'Terminales · ' + (d.nuevo ? 'Vehículo #' + p2(vivos(turno().vehiculos).length + 1) : 'Corregir'), d.nuevo ? 'ter-vehiculo' : (d._remota ? 'ter-grupo' : 'ter-vehiculos')) +
+      '<div class="cab-ext">' + cab + '</div><main class="con-pie">' +
+      (d.nuevo ? '<div class="aviso info chico">' + ico('escaner', 20) + (leido ? 'La app leyó estos datos. Revísalos antes de guardar.' : 'Revisa los datos antes de guardar.') + '</div>' : '') +
+      (d.aNombre ? '<div class="aviso info chico">A nombre de <b>' + esc(d.aNombre.nombre) + '</b> (registrado por ti).</div>' : '') +
+      bloque('b-tipo', 'Tipo de acta', '<div class="dato linea"><b>' + (d.acta === 'control' ? 'Acta de control' : 'Acta conforme') + '</b>' + (leido ? '<span class="tag ok">Leído del acta</span>' : '') + '</div>' +
+        (d.numActa ? dato('num', 'N° de acta', d.numActa, true) : '') + (d.acta === 'control' ? dato('codigo', 'Código de la infracción', d.codigo, true) : '')) +
+      bloque('b-veh', 'Vehículo y empresa', dato('placa', 'Placa', d.placa) + dato('razon', 'Razón social (según acta)', d.razon) + dato('ruc', 'RUC', d.ruc) + dato('dir', 'Lugar de intervención', d.dir)) +
+      bloque('b-viaje', 'Viaje', dato('tipo', 'Tipo', d.tipo ? (emb ? 'Embarque' : 'Desembarque') : '', true) + dato('fecha', emb ? 'Fecha de salida' : 'Fecha de llegada', d.fecha, true) +
+        dato('ruta', 'Ruta', d.ruta, true) + dato('pasajeros', 'Pasajeros', d.pasajeros === '' ? '' : String(d.pasajeros), true)) +
+      '<section class="card bloque' + (emb && !d.horaAprobada ? ' destacado' : '') + '"><div class="u-head"><h2>Hora</h2><button class="btn-mini" data-editar="b-hora">' + ico('editar', 18) + 'Editar</button></div>' + horaHtml + '</section>' +
+      (emb ? bloque('b-cond', 'Conductores', d.conductores.map((c, i) => dato('conductores', 'Conductor ' + p2(i + 1), c.n) + dato('lic', 'N.° de licencia', c.l)).join('') +
+        (d.obs.length ? dato('obs', 'Observaciones adicionales', d.obs.map((o, i) => (i + 1) + '. ' + o).join('  ')) : '')) : '') +
+      (!d.nuevo ? '<button class="btn peligro" id="bBorrar">Borrar ' + (d._remota ? 'intervención' : 'vehículo') + '</button>' : '') +
+      '</main>' + pie('<button class="btn sec" id="bVista">Vista previa</button><button class="btn" id="bGuardar">Guardar vehículo</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s);
+    if ($('bVerActa')) $('bVerActa').onclick = () => window.open(archivoActaURL, '_blank');
+    if ($('bOtraVez')) $('bOtraVez').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
+    if ($('bAprobar')) $('bAprobar').onclick = () => { d.horaAprobada = true; d.revisados.push('hora'); setBorrador(d); V['ter-revisar'](); };
+    if ($('bOtraHora')) $('bOtraHora').onclick = () => editarBloque('b-hora');
+    app.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarBloque(b.dataset.editar));
+    $('bVista').onclick = () => ir('ter-vista/vehiculo');
+    $('bGuardar').onclick = e => conCarga(e.currentTarget, async () => {
+      if (emb && !d.horaAprobada && d.hora) { d.horaAprobada = true; }
+      const g = await guardarVehiculo(d, false); d.nuevo = false; d.id = g.id; setBorrador(d);
+      toast(d._remota ? 'Intervención corregida.' : 'Vehículo guardado. Revisa la vista previa y envíalo.'); ir('ter-vista/vehiculo');
+    });
+    if ($('bBorrar')) $('bBorrar').onclick = () => borrarVehiculo(d);
+  };
+  function borrarVehiculo(d) {
+    ventana('<h3>¿Borrar ' + (d._remota ? 'esta intervención' : 'este vehículo') + '?</h3><p class="ayuda">No se sumará en el término. Lo que ya se envió queda en el historial.</p><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Borrar</button></div>', v => {
+      v.querySelector('#bSi').onclick = e => conCarga(e.currentTarget, async () => {
+        if (d._remota) {
+          if (!navigator.onLine) throw new Error('Necesitas señal.');
+          await api('intervGuardar', { token, intervenciones: [{ id: d.id, grupo: miGrupo().id, su: d._su, nombre: d._nombre, datos: d, borrado: true }] });
+          await syncGrupo(); v.remove(); setBorrador(null); toast('Intervención borrada.'); return ir('ter-grupo');
+        }
+        const tt = turno();
+        if (esMiembro()) { const x = tt.vehiculos.find(y => y.id === d.id); if (x) { x.borrado = true; x.sync = false; } }
+        else tt.vehiculos = tt.vehiculos.filter(x => x.id !== d.id);
+        guardarTurno(tt); if (esMiembro()) syncGrupo();
+        v.remove(); setBorrador(null); toast('Vehículo borrado.'); ir(esMiembro() ? 'terminales' : 'ter-vehiculos');
+      });
+    });
+  }
+  // Ventana emergente para escribir a mano los datos de un bloque
+  function editarBloque(id) {
+    const d = borradorV, emb = d.tipo === 'EMBARQUE';
+    const inp = (k, etq, v, extra) => campo('e_' + k, etq, '<input id="e_' + k + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>', null, true);
+    const rutas = tipo => RUTAS.filter(r => tipo === 'EMBARQUE' ? /^Tumbes /.test(r) : tipo === 'DESEMBARQUE' ? / Tumbes$/.test(r) : true);
+    const fISO = f => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+    let html = '';
+    if (id === 'b-tipo') html = '<label>Tipo de acta</label>' + seg('e_acta', [['conforme', 'Acta conforme'], ['control', 'Acta de control']], d.acta) + inp('numActa', 'N° de acta', d.numActa, 'inputmode="numeric"') +
+      '<div id="e_codBox"' + (d.acta === 'control' ? '' : ' class="oculto"') + '>' + inp('codigo', 'Código de la infracción', d.codigo, 'placeholder="Ejemplo: C.4c 42.1.11"') + '</div>';
+    if (id === 'b-veh') html = inp('placa', 'Placa', d.placa, 'maxlength="8" style="text-transform:uppercase"') + inp('razon', 'Razón social (según acta)', d.razon) + inp('ruc', 'RUC', d.ruc, 'inputmode="numeric" maxlength="11"') +
+      inp('dir', 'Lugar de intervención', d.dir, 'placeholder="Dirección del terminal"') + '<p class="ayuda">La dirección se guarda para este RUC.</p>';
+    if (id === 'b-viaje') html = '<label>Tipo</label>' + seg('e_tipo', [['EMBARQUE', 'Embarque'], ['DESEMBARQUE', 'Desembarque']], d.tipo) +
+      campo('e_fecha', 'Fecha', '<input id="e_fecha" type="date" value="' + fISO(d.fecha) + '">', null, true) +
+      campo('e_ruta', 'Ruta', '<select id="e_ruta"></select>', null, true) + inp('pasajeros', 'Pasajeros', d.pasajeros, 'type="number" min="0" inputmode="numeric"');
+    if (id === 'b-hora') html = emb ? campo('e_hActa', 'Hora de término del acta', '<input id="e_hActa" type="time" value="' + esc(d.hActa) + '">', null, true) + campo('e_hora', 'Hora del reporte', '<input id="e_hora" type="time" value="' + esc(d.hora) + '">', 'Formato 24 horas. Al cambiar la hora del acta se propone la media hora más cercana.', true)
+      : campo('e_hora', 'Hora de inicio del acta', '<input id="e_hora" type="time" value="' + esc(d.hora) + '">', null, true);
+    if (id === 'b-cond') html = '<div id="e_conds"></div><button class="btn sec" id="e_mas">+ Agregar conductor</button>' + campo('e_obs', 'Observaciones adicionales (opcional, una por línea)', '<textarea id="e_obs" rows="3">' + esc(d.obs.join('\n')) + '</textarea>', null, true);
+    const titulos = { 'b-tipo': 'Tipo de acta', 'b-veh': 'Vehículo y empresa', 'b-viaje': 'Viaje', 'b-hora': 'Hora', 'b-cond': 'Conductores' };
+    ventana('<h3>' + titulos[id] + '</h3>' + html + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="e_ok">Guardar</button></div>', v => {
+      const q = s => v.querySelector('#' + s);
+      let acta = d.acta, tipo = d.tipo;
+      enlazarSeg(v, (n, x) => { if (n === 'e_acta') { acta = x; q('e_codBox').classList.toggle('oculto', x !== 'control'); } else { tipo = x; pintaRutas(); } });
+      const pintaRutas = () => { const s = q('e_ruta'); if (!s) return; const act = s.value || d.ruta; s.innerHTML = '<option value="">Elige la ruta</option>' + rutas(tipo).map(r => '<option' + (r === act ? ' selected' : '') + '>' + r + '</option>').join(''); };
+      pintaRutas();
+      if (q('e_hActa')) q('e_hActa').oninput = () => { q('e_hora').value = redondeaMedia(q('e_hActa').value); };
+      if (q('e_ruc')) q('e_ruc').oninput = () => { const r = q('e_ruc').value.replace(/\D/g, ''), emp = (leer('empresas') || {})[r]; if (r.length === 11 && emp) { if (!q('e_razon').value) q('e_razon').value = emp.razon || ''; if (!q('e_dir').value) q('e_dir').value = emp.direccion || ''; } };
+      const conds = q('e_conds');
+      const filaC = c => { const x = document.createElement('div'); x.className = 'cond'; x.innerHTML = '<div class="campo"><input class="cn" placeholder="Nombre del conductor" value="' + esc(c.n) + '"></div><div class="dos"><div class="campo"><input class="cl" placeholder="N.° de licencia" value="' + esc(c.l) + '"></div><button class="quitar" aria-label="Quitar">×</button></div>'; x.querySelector('.quitar').onclick = () => { if (conds.children.length > 1) x.remove(); }; conds.appendChild(x); };
+      if (conds) { d.conductores.forEach(filaC); q('e_mas').onclick = () => filaC({ n: '', l: '' }); }
+      q('e_ok').onclick = () => {
+        const val2 = s => q(s) ? q(s).value.trim() : null;
+        const antes = JSON.stringify(d);
+        if (id === 'b-tipo') { d.acta = acta; d.numActa = val2('e_numActa') || ''; d.codigo = acta === 'control' ? (val2('e_codigo') || '').replace(/\s+/g, ' ') : ''; }
+        if (id === 'b-veh') { d.placa = (val2('e_placa') || '').toUpperCase().replace(/\s+/g, ''); d.razon = (val2('e_razon') || '').replace(/\s+/g, ' '); d.ruc = (val2('e_ruc') || '').replace(/\D/g, ''); d.dir = val2('e_dir') || ''; }
+        if (id === 'b-viaje') {
+          const cambioTipo = tipo !== d.tipo; d.tipo = tipo; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val2('e_fecha') || ''); if (m) d.fecha = m[3] + '/' + m[2] + '/' + m[1];
+          d.ruta = val2('e_ruta') || ''; const p = val2('e_pasajeros'); d.pasajeros = p === '' ? '' : Math.max(0, parseInt(p, 10) || 0);
+          if (cambioTipo) { d.hora = tipo === 'EMBARQUE' ? redondeaMedia(d.hActa || d.horaFinActa || '') : (d.horaIniActa || ''); d.horaAprobada = tipo !== 'EMBARQUE'; }
+        }
+        if (id === 'b-hora') { if (q('e_hActa')) d.hActa = val2('e_hActa'); d.hora = val2('e_hora') || ''; d.horaAprobada = !!d.hora; }
+        if (id === 'b-cond') { d.conductores = [...conds.querySelectorAll('.cond')].map(c => ({ n: c.querySelector('.cn').value.trim().replace(/\s+/g, ' '), l: c.querySelector('.cl').value.trim().toUpperCase() })); if (!d.conductores.length) d.conductores = [{ n: '', l: '' }]; d.obs = (val2('e_obs') || '').split('\n').map(s => s.trim()).filter(Boolean); }
+        ({ 'b-tipo': ['tipo'], 'b-veh': ['razon', 'placa'], 'b-viaje': ['tipo', 'ruta', 'pasajeros'], 'b-hora': ['hora'], 'b-cond': ['conductores'] }[id]).forEach(k => d.revisados.push(k));
+        if (JSON.stringify(d) !== antes && d.editados.indexOf(id) < 0) d.editados.push(id);
+        setBorrador(d); v.remove(); render();
+      };
+    });
+  }
+
+  // ---------- Ingreso manual (sin acta) ----------
+  V['ter-manual'] = function () {
+    const d = borradorV; if (!d) return ir('ter-vehiculo');
+    const emb = d.tipo === 'EMBARQUE', f = faltantes(d), mostrarF = d._intento;
+    const err = k => mostrarF && f.has(k) ? ' err' : '';
+    const inp = (k, etq, v, extra) => '<label for="m_' + k + '">' + etq + '</label><div class="campo' + err(k) + '"><input id="m_' + k + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '></div>';
+    const rutas = RUTAS.filter(r => emb ? /^Tumbes /.test(r) : d.tipo === 'DESEMBARQUE' ? / Tumbes$/.test(r) : true);
+    const fISO = x => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+    const empAuto = (leer('empresas') || {})[d.ruc];
+    app.innerHTML = top('Reporte por vehículo', 'Terminales · ' + (d.nuevo ? 'Vehículo #' + p2(vivos(turno().vehiculos).length + 1) : 'Corregir ' + d.placa), d.nuevo ? 'ter-vehiculo' : (d._remota ? 'ter-grupo' : 'ter-vehiculos')) + '<main class="con-pie">' +
+      '<div class="card fila-modo"><span class="tag info">Modo: Ingreso manual</span>' + (d.nuevo ? '<button class="btn-mini" id="mCambiar">Cambiar método</button>' : '') + '</div>' +
+      (d.aNombre ? '<div class="aviso info chico">A nombre de <b>' + esc(d.aNombre.nombre) + '</b> (registrado por ti).</div>' : '') +
+      '<section class="card"><div class="u-head"><h2>1. Tipo de movimiento</h2>' + (d.tipo ? '<span class="tag info">' + (emb ? 'Embarque' : 'Desembarque') + '</span>' : '') + '</div>' +
+      '<div class="dos-btn' + (mostrarF && f.has('tipo') ? ' err' : '') + '"><button class="mov' + (emb ? ' on' : '') + '" data-mov="EMBARQUE">EMBARQUE</button><button class="mov' + (d.tipo === 'DESEMBARQUE' ? ' on' : '') + '" data-mov="DESEMBARQUE">DESEMBARQUE</button></div></section>' +
+      '<section class="card"><h2>2. Datos del acta y vehículo</h2><label>Tipo de acta</label><div class="dos-btn"><button class="act' + (d.acta !== 'control' ? ' on-ok' : '') + '" data-act="conforme">Conforme</button><button class="act' + (d.acta === 'control' ? ' on-err' : '') + '" data-act="control">De control</button></div>' +
+      (d.acta === 'control' ? inp('codigo', 'Código de infracción', d.codigo, 'placeholder="Ejemplo: C.4c 42.1.11"') : '') +
+      inp('placa', 'Placa', d.placa, 'maxlength="8" style="text-transform:uppercase" placeholder="Ej. ABC123"') + inp('razon', 'Razón social', d.razon, 'placeholder="Nombre de la empresa"') +
+      '<div class="dos"><div>' + inp('ruc', 'RUC', d.ruc, 'inputmode="numeric" maxlength="11" placeholder="20XXXXXXXXX"') + '</div><div><label for="m_fecha">' + (emb ? 'Fecha de salida' : 'Fecha de llegada') + '</label><div class="campo"><input id="m_fecha" type="date" value="' + fISO(d.fecha) + '"></div></div></div>' +
+      (emb ? '<label>Conductores y licencias</label><div id="m_conds"></div><button class="btn sec" id="m_mas">+ Agregar conductor</button>' : '') + '</section>' +
+      '<section class="card"><h2>3. Ruta y pasajeros</h2><div class="dos"><div><label for="m_ruta">Ruta</label><div class="campo' + err('ruta') + '"><select id="m_ruta"><option value="">Elige la ruta</option>' + rutas.map(r => '<option' + (r === d.ruta ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></div></div><div>' +
+      inp('pasajeros', emb ? 'Pasajeros embarcados' : d.tipo === 'DESEMBARQUE' ? 'Pasajeros desembarcados' : 'Pasajeros', d.pasajeros, 'type="number" min="0" inputmode="numeric"') + '</div></div>' +
+      inp('dir', 'Dirección automática según RUC', d.dir, 'placeholder="' + (empAuto ? '' : 'Primera vez con este RUC: escríbela') + '"') + '</section>' +
+      (emb ? '<section class="card"><div class="u-head"><div><h2>Hora de salida propuesta</h2><small class="' + (d.horaAprobada ? 'txt-ok' : 'ayuda') + '">' + (d.horaAprobada ? 'Hora aprobada (' + esc(d.hora) + ' horas)' : 'Pendiente de confirmar') + '</small></div><span class="hora-grande">' + esc(d.hora || '--:--') + '</span></div>' +
+        '<label for="m_hActa">Hora de término del acta</label><div class="campo"><input id="m_hActa" type="time" value="' + esc(d.hActa) + '"></div>' +
+        '<div class="dos"><button class="btn ok" id="m_aprobar">Aprobar</button><button class="btn sec" id="m_cambiar">Cambiar</button></div>' +
+        '<label for="m_obs">Observaciones (opcional, una por línea)</label><div class="campo"><textarea id="m_obs" rows="2" placeholder="Sin novedades en el embarque...">' + esc(d.obs.join('\n')) + '</textarea></div></section>'
+        : d.tipo === 'DESEMBARQUE' ? '<section class="card"><h2>Hora de llegada</h2>' + '<label for="m_hora">Hora de inicio del acta</label><div class="campo' + err('hora') + '"><input id="m_hora" type="time" value="' + esc(d.hora) + '"></div></section>' : '') +
+      '<button class="link" id="m_guardar" style="width:100%">Guardar sin enviar</button>' +
+      (!d.nuevo ? '<button class="btn peligro" id="m_borrar">Borrar vehículo</button>' : '') +
+      '</main>' + pie('<button class="btn sec" id="bVista">' + ico('ojo', 20) + 'Vista previa</button><button class="btn ok" id="bEnviarV">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s);
+    const leerForm = () => {
+      const g = s => $(s) ? $(s).value.trim() : null;
+      if ($('m_codigo')) d.codigo = g('m_codigo').replace(/\s+/g, ' ');
+      d.placa = g('m_placa').toUpperCase().replace(/\s+/g, ''); d.razon = g('m_razon').replace(/\s+/g, ' '); d.ruc = g('m_ruc').replace(/\D/g, '');
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(g('m_fecha') || ''); if (m) d.fecha = m[3] + '/' + m[2] + '/' + m[1];
+      d.ruta = g('m_ruta') || ''; const p = g('m_pasajeros'); d.pasajeros = p === '' ? '' : Math.max(0, parseInt(p, 10) || 0); d.dir = g('m_dir');
+      if ($('m_hActa')) { const h = g('m_hActa'); if (h !== d.hActa) { d.hActa = h; if (!d.horaManual) { d.hora = redondeaMedia(h); d.horaAprobada = false; } } }
+      if ($('m_hora')) d.hora = g('m_hora');
+      if ($('m_obs')) d.obs = g('m_obs').split('\n').map(s => s.trim()).filter(Boolean);
+      if ($('m_conds')) d.conductores = [...$('m_conds').querySelectorAll('.cond')].map(c => ({ n: c.querySelector('.cn').value.trim().replace(/\s+/g, ' '), l: c.querySelector('.cl').value.trim().toUpperCase() }));
+      setBorrador(d);
+    };
+    if ($('m_conds')) {
+      const conds = $('m_conds');
+      const filaC = c => { const x = document.createElement('div'); x.className = 'cond'; x.innerHTML = '<div class="campo' + (mostrarF && f.has('conductores') && !c.n ? ' err' : '') + '"><input class="cn" placeholder="Nombre completo del conductor" value="' + esc(c.n) + '"></div><div class="dos"><div class="campo"><input class="cl" placeholder="N.° de licencia" value="' + esc(c.l) + '"></div><button class="quitar" aria-label="Quitar">×</button></div>'; x.querySelector('.quitar').onclick = () => { if (conds.children.length > 1) { x.remove(); leerForm(); } }; conds.appendChild(x); };
+      d.conductores.forEach(filaC); $('m_mas').onclick = () => { filaC({ n: '', l: '' }); };
+    }
+    if (mostrarF) ['codigo', 'placa', 'razon', 'ruc', 'pasajeros', 'dir', 'hora'].forEach(k => { const e = $('m_' + k); if (e && f.has(k)) e.closest('.campo').classList.add('err'); });
+    app.querySelector('main').addEventListener('input', leerForm); app.querySelector('main').addEventListener('change', leerForm);
+    $('m_ruc').addEventListener('input', () => { const emp = (leer('empresas') || {})[d.ruc]; if (d.ruc.length === 11 && emp) { if (!d.razon) $('m_razon').value = emp.razon || ''; if (!d.dir) $('m_dir').value = emp.direccion || ''; leerForm(); } });
+    app.querySelectorAll('[data-mov]').forEach(b => b.onclick = () => { leerForm(); if (d.tipo !== b.dataset.mov) { d.tipo = b.dataset.mov; d.ruta = ''; d.hora = d.tipo === 'EMBARQUE' ? redondeaMedia(d.hActa) : ''; d.horaAprobada = false; } setBorrador(d); V['ter-manual'](); });
+    app.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { leerForm(); d.acta = b.dataset.act; setBorrador(d); V['ter-manual'](); });
+    if ($('mCambiar')) $('mCambiar').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
+    if ($('m_aprobar')) $('m_aprobar').onclick = () => { leerForm(); if (!d.hora) return toast('Escribe primero la hora de término del acta.'); d.horaAprobada = true; setBorrador(d); V['ter-manual'](); };
+    if ($('m_cambiar')) $('m_cambiar').onclick = () => { leerForm(); ventanaHora(d.hora, h => { d.hora = h; d.horaAprobada = true; d.horaManual = true; setBorrador(d); V['ter-manual'](); }); };
+    const intento = () => { d._intento = true; setBorrador(d); };
+    $('bVista').onclick = () => { leerForm(); ir('ter-vista/vehiculo'); };
+    $('bEnviarV').onclick = e => conCarga(e.currentTarget, async () => {
+      leerForm(); if (faltantes(d).size) { intento(); V['ter-manual'](); throw new Error('Completa los campos marcados en rojo.'); }
+      if (d.tipo === 'EMBARQUE' && !d.horaAprobada) d.horaAprobada = true;
+      const g = await guardarVehiculo(d, true); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + g.placa, textoVehiculo(g)); setBorrador(null); ir(d._remota ? 'ter-grupo' : esMiembro() ? 'terminales' : 'ter-vehiculos');
+    });
+    $('m_guardar').onclick = e => conCarga(e.currentTarget, async () => {
+      leerForm(); if (faltantes(d).size) { intento(); V['ter-manual'](); throw new Error('Completa los campos marcados en rojo.'); }
+      await guardarVehiculo(d, false); setBorrador(null); toast('Vehículo guardado como pendiente.'); ir(d._remota ? 'ter-grupo' : esMiembro() ? 'terminales' : 'ter-vehiculos');
+    });
+    if ($('m_borrar')) $('m_borrar').onclick = () => borrarVehiculo(d);
+  };
+  // Ventana para escribir la hora a mano (HH : MM, formato 24 horas)
+  function ventanaHora(actual, alAplicar) {
+    const [h, m] = (actual || '').split(':');
+    ventana('<h3>Ingresar hora manualmente</h3><p class="ayuda">Formato 24 horas (ej. 14:30 horas)</p><div class="hhmm"><div><label>Hora</label><input id="hh" type="number" min="0" max="23" inputmode="numeric" value="' + (h || '') + '"></div><span>:</span><div><label>Minutos</label><input id="mm" type="number" min="0" max="59" inputmode="numeric" value="' + (m || '') + '"></div></div>' +
+      '<button class="btn suave" id="hAhora">Usar hora actual</button><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="hOk">Aplicar hora</button></div>', v => {
+      v.querySelector('#hAhora').onclick = () => { const n = new Date(); v.querySelector('#hh').value = pad(n.getHours()); v.querySelector('#mm').value = pad(n.getMinutes()); };
+      v.querySelector('#hOk').onclick = () => { const hh = Math.min(23, Math.max(0, parseInt(v.querySelector('#hh').value, 10) || 0)), mm = Math.min(59, Math.max(0, parseInt(v.querySelector('#mm').value, 10) || 0)); v.remove(); alAplicar(pad(hh) + ':' + pad(mm)); };
+    });
+  }
+
+  // ---------- 3. Vista previa ----------
+  V['ter-vista'] = function (cual) {
+    const t = turno(), miem = esMiembro();
+    cual = cual || 'vehiculo';
+    let texto = '', enviar = null, nota = '';
+    if (cual === 'inicial') {
+      if (t.inicio) { texto = textoInicio(t.inicio); enviar = () => { enviarInicio(); ir('terminales'); }; }
+      else nota = 'Aún no registras el reporte inicial de este turno.';
+    } else if (cual === 'vehiculo') {
+      const d = borradorV || vivos(t.vehiculos).slice(-1)[0];
+      if (d && d.tipo) {
+        texto = textoVehiculo(d);
+        enviar = async () => { const g = await guardarVehiculo(d, true); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + g.placa, textoVehiculo(g)); const remota = d._remota; setBorrador(null); ir(remota ? 'ter-grupo' : miem ? 'terminales' : 'ter-vehiculos'); };
+      } else nota = d ? 'Elige embarque o desembarque para ver el reporte.' : 'Aún no registras vehículos.';
+    } else {
+      const parte = Number((cual.split('-')[1]) || 1);
+      if (t.inicio && !miem) {
+        const g = textosTermino(t.inicio, vivos(t.vehiculos).concat(intervsGrupo()), cierreDe(t));
+        texto = g[parte - 1];
+        enviar = () => { const tt = turno(); if (tt.partes.indexOf(parte) < 0) tt.partes.push(parte); guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte de término · parte ' + parte, texto); V['ter-vista'](cual); };
+      } else nota = miem ? 'El término lo envía el responsable del grupo.' : 'El término se arma después del reporte inicial.';
+    }
+    const tab = (k, n) => '<button class="' + (cual.indexOf(k) === 0 ? 'on' : '') + '" data-tab="' + k + '">' + n + '</button>';
+    const parteAct = cual.indexOf('termino') === 0 ? Number(cual.split('-')[1] || 1) : 0;
+    app.innerHTML = top('Vista previa', 'Listo para enviar', 'BACK') + '<main class="con-pie">' +
+      '<div class="tabs3">' + tab('inicial', 'Inicial') + tab('vehiculo', 'Vehículo') + tab('termino', 'Término') + '</div>' +
+      (parteAct ? '<div class="filtros" style="justify-content:center">' + [1, 2, 3].map(i => '<button data-parte="' + i + '" class="' + (parteAct === i ? 'on' : '') + '">Parte ' + i + (t.partes.indexOf(i) >= 0 ? ' ✓' : '') + '</button>').join('') + '</div>' : '') +
+      (texto ? '<div class="burbuja">' + wsp(texto) + '<span class="hora-b">' + horaTxt() + ' horas ' + ico('doblecheck', 16) + '</span></div><button class="link" id="bCopiar" style="width:100%">Copiar texto</button>' : '<div class="card" style="text-align:center"><p>' + esc(nota) + '</p></div>') +
+      '</main>' + (enviar ? pie('<button class="btn ok" id="bWsp">' + ico('enviar', 20) + 'Enviar por WhatsApp</button>') : '');
+    const back = app.querySelector('[data-ir="BACK"]'); if (back) { back.removeAttribute('data-ir'); back.onclick = () => history.back(); }
+    const pill = app.querySelector('.top .red'); if (pill) { pill.textContent = 'WhatsApp'; pill.removeAttribute('data-red'); pill.className = 'red'; }
+    app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { location.replace('#ter-vista/' + (b.dataset.tab === 'termino' ? 'termino-1' : b.dataset.tab)); });
+    app.querySelectorAll('[data-parte]').forEach(b => b.onclick = () => location.replace('#ter-vista/termino-' + b.dataset.parte));
+    if (texto) document.getElementById('bCopiar').onclick = () => copiarTexto(texto);
+    if (enviar) document.getElementById('bWsp').onclick = e => conCarga(e.currentTarget, async () => { await enviar(); });
+  };
+
+  // ---------- 4. Vehículos del turno ----------
+  V['ter-vehiculos'] = function () {
+    if (esMiembro()) return ir('terminales');
+    const t = turno(), v = vivos(t.vehiculos), rep = v.filter(x => x.enviado).length;
+    const orden = v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora)));
+    app.innerHTML = top('Vehículos del turno', 'Terminales · ' + fechaLarga(t.dia), 'terminales') + '<main class="con-pie">' +
+      (!t.inicio ? '<div class="aviso pend">Aún no envías el reporte inicial de este turno.</div>' : '') +
+      '<div class="dos"><div class="kpi3"><div><small>Reportados</small><b class="c-ok">' + p2(rep) + '</b></div><span class="kico ok">' + ico('ok', 28) + '</span></div>' +
+      '<div class="kpi3"><div><small>Pendientes</small><b class="c-pend">' + p2(v.length - rep) + '</b></div><span class="kico pend">' + ico('reloj', 28) + '</span></div></div>' +
+      (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt"><b class="placa">' + esc(x.placa) + '</b><span class="tag ' + (x.enviado ? 'ok' : 'pend') + '">' + (x.enviado ? 'Reportado' : 'Pendiente') + '</span></div>' +
+        '<div class="vemp">' + esc(x.razon) + '</div><small>' + (x.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + ' · ' + esc(rutaBonita(x.ruta)) + ' · ' + esc(x.pasajeros) + ' pax · ' + esc(x.hora) + ' horas' + (x.acta === 'control' ? ' · Acta de control' : '') + (x.aNombre ? '<br>A nombre de ' + esc(x.aNombre.nombre) : '') + '</small><span class="vf">' + ico('flecha') + '</span></a>').join('')
+        : '<div class="card" style="text-align:center"><p>Todavía no registras vehículos en este turno.</p></div>') +
+      '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio');
+    const pill = app.querySelector('.top .red'); if (pill) { pill.textContent = p2(v.length) + ' registros'; pill.removeAttribute('data-red'); pill.className = 'red info'; }
+    document.getElementById('bNuevo').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
+  };
+
+  // ---------- 5. Mi grupo (responsable) ----------
+  let grupoAbierto = {};
+  V['ter-grupo'] = function () {
+    const g = miGrupo();
+    if (!g || !g.soyResponsable) return ir('terminales');
+    const t = turno(), intervs = g.intervenciones || [], propias = vivos(t.vehiculos);
+    const ins = leer('inspectores') || [], tel = su => (ins.find(i => i.su === su) || {}).telefono;
+    const deOtros = intervs.filter(i => i.su !== usuario.su && !propias.some(p => p.id === i.id));
+    const todas = propias.map(x => ({ id: x.id, su: x.aNombre ? x.aNombre.su : usuario.su, datos: x, local: true })).concat(deOtros);
+    const env = todas.filter(i => i.datos.enviado).length;
+    const pax = todas.reduce((s, i) => s + (Number(i.datos.pasajeros) || 0), 0);
+    const faltan = g.miembros.reduce((s, m) => s + (m.pendientes || 0), 0);
+    // posibles duplicados: misma placa a la misma hora
+    const ignorar = new Set(leer('dup_ok') || []), dups = [];
+    todas.forEach((a, i) => todas.slice(i + 1).forEach(b => { const k = [a.id, b.id].sort().join('|'); if (a.datos.placa === b.datos.placa && a.datos.hora === b.datos.hora && !ignorar.has(k)) dups.push({ a, b, k }); }));
+    const nombreDe = su => su === usuario.su ? nombreCompleto(usuario) : ((g.miembros.find(m => m.su === su) || {}).nombre || su);
+    const itemInterv = i => { const d = i.datos; const reg = i.registradoPor && i.registradoPor !== i.su ? '<p class="regpor">Registrado por ' + esc(g.nombreResponsable) + ' a nombre de ' + esc(nombreDe(i.su)) + '</p>' : (i.local && d.aNombre ? '<p class="regpor">Registrado por ti a nombre de ' + esc(d.aNombre.nombre) + '</p>' : '');
+      return '<div class="interv"><div class="vt"><b class="placa">' + esc(d.placa) + '</b><span class="tag ' + (d.enviado ? 'ok' : 'pend') + '">' + (d.enviado ? 'Enviado' : 'Pendiente') + '</span></div><small>' + esc(rutaBonita(d.ruta)) + ' · ' + esc(d.pasajeros) + ' pasajeros · ' + esc(d.hora) + ' horas</small>' + reg +
+        '<div class="dos"><button class="btn-mini" data-corregir="' + esc(i.local ? i.id : 'g:' + i.id) + '">' + ico('editar', 16) + 'Corregir</button><button class="btn-mini rojo" data-borrar="' + esc(i.local ? i.id : 'g:' + i.id) + '">' + ico('basura', 16) + 'Borrar</button></div></div>'; };
+    const persona = (su, nombre, estado, esResp) => {
+      const suyas = todas.filter(i => i.su === su), envs = suyas.filter(i => i.datos.enviado).length, m = g.miembros.find(x => x.su === su) || {};
+      const pend = suyas.length - envs + (m.pendientes || 0), abierto = !!grupoAbierto[su];
+      const tg = esResp ? ['ok', 'En el grupo'] : (ESTADO_M[estado] || ['off', estado]);
+      let cuerpo = '';
+      if (abierto) {
+        if (!esResp && (estado === 'en_grupo' || estado === 'invitado')) cuerpo += '<div class="dos"><button class="btn naranja" data-recordar="' + esc(su) + '">' + ico('campana', 18) + 'Recordar</button><button class="btn sec rojo-t" data-quitar="' + esc(su) + '">' + ico('quitar_persona', 18) + 'Quitar del grupo</button></div>';
+        if (estado === 'sin_app') cuerpo += '<button class="btn" data-anombre="' + esc(su) + '">' + ico('mas_circulo', 20) + 'Registrar a su nombre</button><button class="btn verde-t sec" data-invitar="' + esc(su) + '">' + ico('compartir', 18) + 'Invitar a la app</button><button class="btn sec rojo-t" data-quitar="' + esc(su) + '">' + ico('quitar_persona', 18) + 'Quitar del grupo</button>';
+        if (estado === 'rechazo') cuerpo += '<p class="ayuda">Rechazó la invitación: trabaja solo, con sus propios reportes.</p><button class="btn sec rojo-t" data-quitar="' + esc(su) + '">' + ico('quitar_persona', 18) + 'Quitar del grupo</button>';
+        if (esResp) cuerpo += '<button class="btn sec" data-ir="ter-vehiculos">Ver mis vehículos</button>';
+        else cuerpo += suyas.map(itemInterv).join('');
+      }
+      return '<div class="card persona"><button class="ph" data-abrir="' + esc(su) + '"><div><b>' + esc(nombre) + (esResp ? ' (Responsable)' : '') + '</b><small>Código ' + esc(su) + '</small><small>Intervenciones ' + p2(suyas.length) + ' · Enviadas ' + p2(envs) + ' · Pendientes ' + p2(pend) + '</small></div>' +
+        '<div class="pd"><span class="tag ' + tg[0] + '">' + tg[1] + '</span><span class="chev' + (abierto ? ' arriba' : '') + '">' + ico('flecha') + '</span></div></button>' + cuerpo + '</div>';
+    };
+    app.innerHTML = '<header class="top"><button class="back" data-ir="terminales" aria-label="Volver">' + ico('atras') + '</button><div class="tt"><h1>Terminales · Mi grupo</h1><small>Turno ' + esc(t.inicio ? t.inicio.hIni + ' horas a ' + t.inicio.hFin + ' horas' : g.fecha) + '</small></div></header><main>' +
+      '<section class="card"><div class="u-head"><h2>Resumen del grupo</h2><small class="ayuda">' + esc(g.fecha) + '</small></div><div class="grid2">' +
+      '<div class="kpi4"><small>Intervenciones del grupo</small><b>' + p2(todas.length) + '</b></div><div class="kpi4"><small>Pasajeros</small><b>' + pax + '</b></div>' +
+      '<div class="kpi4 ok"><small>Enviadas</small><b>' + p2(env) + '</b></div><div class="kpi4 pend"><small>Pendientes</small><b>' + p2(todas.length - env + faltan) + '</b></div></div>' +
+      (faltan ? '<p class="ayuda" style="margin-top:10px">' + faltan + ' intervención(es) de tu personal aún no llegan: se sincronizan cuando tengan señal.</p>' : '') + '</section>' +
+      '<label class="card interruptor"><span>Mi personal puede ver las intervenciones del grupo</span><input type="checkbox" id="gVer"' + (g.verGrupo ? ' checked' : '') + '><i></i></label>' +
+      dups.map(x => '<section class="card dup"><b>' + ico('alerta', 20) + ' Posible duplicado</b><p class="ayuda">La placa ' + esc(x.a.datos.placa) + ' fue registrada dos veces a las ' + esc(x.a.datos.hora) + ' horas (' + esc(nombreDe(x.a.su)) + ' y ' + esc(nombreDe(x.b.su)) + ').</p><div class="dos"><button class="btn-mini" data-mantener="' + esc(x.k) + '">Mantener ambas</button><button class="btn-mini lleno-rojo" data-borrar="' + esc(x.b.local ? x.b.id : 'g:' + x.b.id) + '">Borrar una</button></div></section>').join('') +
+      '<div class="sec-title">Personal del operativo</div>' +
+      persona(usuario.su, nombreCompleto(usuario), 'en_grupo', true) + g.miembros.map(m => persona(m.su, m.nombre, m.estado, false)).join('') +
+      '<button class="btn sec" id="gAgregar">' + ico('persona_mas', 20) + 'Agregar personal</button>' +
+      '<section class="card"><button class="btn ok" data-ir="ter-termino">' + ico('bandera', 20) + 'Ir al reporte de término</button><p class="ayuda" style="text-align:center">El término suma las intervenciones de todo el grupo.</p></section>' +
+      '<button class="link" id="gAct" style="width:100%">Actualizar</button></main>' + nav('inicio');
+    const q = s => app.querySelectorAll(s);
+    q('[data-abrir]').forEach(b => b.onclick = () => { grupoAbierto[b.dataset.abrir] = !grupoAbierto[b.dataset.abrir]; V['ter-grupo'](); });
+    document.getElementById('gVer').onchange = e => conCarga(document.getElementById('gAct'), async () => { const r = await api('grupoVer', { token, ver: e.target.checked }); guardar('ter_grupo', r.grupo); });
+    document.getElementById('gAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncGrupo(); V['ter-grupo'](); });
+    document.getElementById('gAgregar').onclick = () => editarPersonal(g, () => V['ter-grupo']());
+    q('[data-recordar]').forEach(b => b.onclick = () => conCarga(b, async () => { await api('grupoRecordar', { token, su: b.dataset.recordar }); toast('Le aparecerá el recordatorio al abrir la app.'); const tl = tel(b.dataset.recordar); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, tienes intervenciones pendientes de enviar en InspectApp. Ábrela con señal para que lleguen al grupo.'), '_blank'); }));
+    q('[data-quitar]').forEach(b => b.onclick = () => { const m = g.miembros.find(x => x.su === b.dataset.quitar); ventana('<h3>¿Quitar a ' + esc(m.nombre) + ' del grupo?</h3><p class="ayuda">Sus intervenciones ya registradas se mantienen en el término.</p><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="qSi">Quitar</button></div>', v => {
+      v.querySelector('#qSi').onclick = e => conCarga(e.currentTarget, async () => { const lista = g.miembros.filter(x => x.su !== m.su).map(x => ({ su: x.su, nombre: x.nombre })); const r = await api('grupoMiembros', { token, miembros: lista }); guardar('ter_grupo', r.grupo); const tt = turno(); if (tt.inicio) { tt.inicio.personal = tt.inicio.personal.filter(x => x.su !== m.su); guardarTurno(tt); } v.remove(); V['ter-grupo'](); });
+    }); });
+    q('[data-invitar]').forEach(b => b.onclick = () => { const m = g.miembros.find(x => x.su === b.dataset.invitar); window.open('https://wa.me/?text=' + encodeURIComponent('Hola ' + m.nombre.split(' ')[0] + ', te invito a usar InspectApp para registrar tus intervenciones en Terminales. Entra aquí y toca "Crear usuario": ' + location.href.split('#')[0]), '_blank'); });
+    q('[data-anombre]').forEach(b => b.onclick = () => { const m = g.miembros.find(x => x.su === b.dataset.anombre); setBorrador(borradorNuevo({ aNombre: { su: m.su, nombre: m.nombre } })); ir('ter-vehiculo'); });
+    q('[data-corregir]').forEach(b => b.onclick = () => ir('ter-vehiculo/' + b.dataset.corregir));
+    q('[data-borrar]').forEach(b => b.onclick = () => { const d = cargarVehiculo(b.dataset.borrar); if (d) borrarVehiculo(d); });
+    q('[data-mantener]').forEach(b => b.onclick = () => { const s = leer('dup_ok') || []; s.push(b.dataset.mantener); guardar('dup_ok', s); V['ter-grupo'](); });
+    syncGrupo().then(() => { if (location.hash === '#ter-grupo' && JSON.stringify(miGrupo()) !== JSON.stringify(g)) V['ter-grupo'](); });
+  };
+  function editarPersonal(g, alTerminar) {
+    const ins = (leer('inspectores') || []).filter(i => i.su !== usuario.su).sort(porApellido);
+    const actuales = new Set(g.miembros.map(m => m.su));
+    const sinApp = g.miembros.filter(m => !ins.some(i => i.su === m.su));
+    ventana('<h3>Personal a cargo</h3><div id="ePers">' + ins.map(i => '<label class="check fila-check"><input type="checkbox" data-su="' + esc(i.su) + '" data-n="' + esc(i.nombres + ' ' + i.apellidos) + '"' + (actuales.has(i.su) ? ' checked' : '') + '> ' + esc(i.apellidos + ', ' + i.nombres) + '</label>').join('') +
+      sinApp.map(m => '<label class="check fila-check"><input type="checkbox" data-su="' + esc(m.su) + '" data-n="' + esc(m.nombre) + '" checked> ' + esc(m.nombre) + ' (sin app)</label>').join('') + '</div>' +
+      '<label>Inspector sin app (opcional)</label><div class="dos"><div class="campo"><input id="eNom" placeholder="Nombre completo"></div><div class="campo"><span class="pre">SU</span><input id="eSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div></div>' +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="eOk">Guardar</button></div>', v => {
+      v.querySelector('#eOk').onclick = e => conCarga(e.currentTarget, async () => {
+        const lista = [...v.querySelectorAll('#ePers input:checked')].map(c => ({ su: c.dataset.su, nombre: c.dataset.n }));
+        const n = v.querySelector('#eNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#eSU').value.replace(/\D/g, '');
+        if (n || su) { if (!n || su.length !== 6) throw new Error('Para el inspector sin app escribe su nombre y los 6 dígitos de su código SU.'); lista.push({ su: 'SU' + su, nombre: n, sinApp: true }); }
+        const r = await api('grupoMiembros', { token, miembros: lista });
+        guardar('ter_grupo', r.grupo); avisosGrupo(r.avisos);
+        const t = turno(); if (t.inicio) { t.inicio.personal = lista.map(x => { const o = { su: x.su, nombre: x.nombre }; if (x.sinApp || !ins.some(i => i.su === x.su)) o.sinApp = true; return o; }); guardarTurno(t); }
+        v.remove(); toast('Personal actualizado.'); alTerminar();
+      });
+    });
+  }
+  const cierreDe = t => t.cierre || { hFin: t.inicio ? t.inicio.hFin : '', instNueva: '', extra: [], todoReg: true, r1: 0, r2: 0, r3: 0, accidente: false, accTxt: '', hayInst: false, hayObs: false };
+  const kpiTurno = v => ({ n: v.length, pax: v.reduce((s, x) => s + (Number(x.pasajeros) || 0), 0), emb: v.filter(x => x.tipo === 'EMBARQUE').length, des: v.filter(x => x.tipo === 'DESEMBARQUE').length });
+  const siNo = (id, txt, valor) => '<div class="sino"><span>' + txt + '</span><div class="seg chico" data-seg="' + id + '"><button type="button" data-v="si" class="' + (valor ? 'on' : '') + '">Sí</button><button type="button" data-v="no" class="' + (valor ? '' : 'on') + '">No</button></div></div>';
+
+  // ---------- Menú de Terminales ----------
+  V.terminales = function () {
+    const t = turno(), v = vivos(t.vehiculos), g = miGrupo();
+    const firma = JSON.stringify(g);
+    const luego = () => syncGrupo().then(() => { if (location.hash === '#terminales' && JSON.stringify(miGrupo()) !== firma) V.terminales(); else revisarInvitacion(); });
+    if (g && g.miEstado === 'en_grupo') { vistaMiembro(t, g); luego(); return; }
+    const resp = g && g.soyResponsable;
+    const todas = v.concat(intervsGrupo()), k = kpiTurno(todas), pend = v.filter(x => !x.enviado).length;
+    if (t.inicio && t.inicioEnviado == null) t.inicioEnviado = true; // turnos de la versión anterior
+    const tarjeta = (ruta, icono, titulo, tag, numero, sub, claseTag) => '<a class="card grande" href="#' + ruta + '"><div class="gt"><span class="gi">' + ico(icono, 26) + '</span><span class="tag ' + claseTag + '">' + tag + '</span></div>' +
+      '<div class="gb"><div><b>' + titulo + '</b><small>' + sub + '</small></div><span class="gn">' + numero + '</span></div></a>';
+    app.innerHTML = top('Terminales', 'Reportes · ' + fechaLarga(t.dia), 'reportes') + '<main>' +
+      '<section class="card resumen"><div class="u-head"><h2>Resumen del turno</h2><small class="ayuda">' + (t.inicio ? esc(t.inicio.hIni) + ' horas – ' + esc(t.inicio.hFin) + ' horas' : 'Sin iniciar') + '</small></div><div class="grid2">' +
+      '<div class="kpi4"><small>Intervenciones</small><b>' + p2(k.n) + '</b></div><div class="kpi4"><small>Pasajeros</small><b>' + k.pax + '</b></div>' +
+      '<div class="kpi4"><small>Embarques</small><b>' + p2(k.emb) + '</b></div><div class="kpi4"><small>Desembarques</small><b>' + p2(k.des) + '</b></div></div></section>' +
+      tarjeta('ter-inicio', 'reloj', 'Reporte inicial', t.inicioEnviado ? 'Enviado' : t.inicio ? 'Por enviar' : 'Pendiente', t.inicioEnviado ? '01' : '00', t.inicio ? 'Turno iniciado a las ' + esc(t.inicio.hIni) + ' horas' : 'Horas, personal a cargo y apoyo', t.inicioEnviado ? 'ok' : 'pend') +
+      tarjeta('ter-vehiculos', 'bus', 'Reporte por vehículo', pend ? pend + ' por enviar' : 'Activo', p2(v.length), 'Vehículos registrados hoy', pend ? 'pend' : 'info') +
+      tarjeta('ter-termino', 'bandera', 'Reporte de término', t.partes.length === 3 ? 'Enviado' : t.partes.length ? t.partes.length + ' de 3 partes' : 'Pendiente', p2(t.partes.length), 'Tres partes con los totales ya sumados', t.partes.length === 3 ? 'ok' : 'pend') +
+      (resp ? tarjeta('ter-grupo', 'persona_mas', 'Mi grupo', 'Responsable', p2(g.miembros.length), 'Personal en tu grupo · ' + intervsGrupo().length + ' intervenciones recibidas', 'info') : '') +
+      '<div class="aviso pend chico">' + ico('alerta', 20) + 'Los datos del turno se borran al terminar el turno o a las 23:59. El historial se conserva.</div></main>' + nav('inicio');
+    luego();
+  };
+
+  // ---------- Vista del inspector que está en un grupo ----------
+  let pestanaMiembro = 'mias';
+  function vistaMiembro(t, g) {
+    const v = vivos(t.vehiculos), env = v.filter(x => x.enviado).length, yo = (g.miembros || []).find(m => m.su === usuario.su) || {};
+    const sinSync = v.filter(x => !x.sync).length, pendEnv = v.length - env;
+    const tarjeta = (d, mia) => '<div class="card veh' + (d.enviado ? '' : ' pendiente') + '"><div class="vt"><b class="placa">' + esc(d.placa) + '</b><span class="tag ' + (d.enviado ? 'ok' : 'pend') + '">' + (d.enviado ? 'Enviado' : 'Pendiente de enviar') + '</span></div><div class="vemp">' + esc(d.razon) + '</div>' +
+      '<div class="grid2 mini"><div><small>Movimiento</small><b>' + (d.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + '</b></div><div><small>Hora</small><b>' + esc(d.hora) + ' horas</b></div><div><small>Ruta</small><b>' + esc(rutaBonita(d.ruta)) + '</b></div><div><small>Pasajeros</small><b>' + esc(d.pasajeros) + '</b></div></div>' +
+      (mia ? '<div class="dos"><button class="btn sec" data-ir="ter-vehiculo/' + esc(d.id) + '">' + ico('editar', 18) + 'Corregir</button>' + (d.enviado ? '' : '<button class="btn ok" data-enviar="' + esc(d.id) + '">' + ico('enviar', 18) + 'Enviar</button>') + '</div>' : '<small class="ayuda">De ' + esc(d._nombre || '') + '</small>') + '</div>';
+    const delGrupo = (g.intervenciones || []).filter(i => i.su !== usuario.su).map(i => Object.assign({}, i.datos, { _nombre: i.nombre }));
+    const pest = g.verGrupo ? pestanaMiembro : 'mias';
+    app.innerHTML = '<header class="top"><button class="back" data-ir="reportes" aria-label="Volver">' + ico('atras') + '</button><div class="tt"><h1>Terminales · Grupo operativo</h1><small>Responsable: ' + esc(g.nombreResponsable) + '</small></div>' + redPill() + '</header><main>' +
+      (yo.recordar && (pendEnv || sinSync || yo.pendientes) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda: tienes ' + Math.max(pendEnv, sinSync, yo.pendientes || 0) + ' intervención(es) pendiente(s) de enviar.</span></div>' : '') +
+      (g.verGrupo ? '<div class="tabs3 dos-t"><button class="' + (pest === 'mias' ? 'on' : '') + '" data-pest="mias">Mis intervenciones</button><button class="' + (pest === 'grupo' ? 'on' : '') + '" data-pest="grupo">Grupo</button></div>' : '') +
+      (pest === 'mias' ?
+        '<button class="btn" id="bReg">' + ico('mas_circulo', 22) + 'Registrar intervención</button>' +
+        '<section class="card"><div class="u-head"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2><small class="ayuda">' + esc(t.dia) + '</small></div><div class="dos">' +
+        '<div class="kpi4 ok"><small>Enviadas</small><b>' + p2(env) + '</b></div><div class="kpi4 pend"><small>Pendientes de enviar</small><b>' + p2(pendEnv) + '</b></div></div>' +
+        (sinSync ? '<p class="ayuda" style="margin-top:10px">' + sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.</p>' : '<p class="ayuda" style="margin-top:10px">Todas tus intervenciones ya están en la app del responsable.</p>') + '</section>' +
+        '<div class="sec-title">Mis registros del turno</div>' + (v.length ? v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora))).map(d => tarjeta(d, true)).join('') : '<div class="card" style="text-align:center"><p>Aún no registras intervenciones.</p></div>')
+        : '<div class="sec-title">Intervenciones del grupo (solo lectura)</div>' + (delGrupo.length ? delGrupo.map(d => tarjeta(d, false)).join('') : '<div class="card" style="text-align:center"><p>Aún no hay intervenciones de tus compañeros.</p></div>')) +
+      '<p class="ayuda" style="text-align:center">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p></main>' + nav('inicio');
+    app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { pestanaMiembro = b.dataset.pest; V.terminales(); });
+    const bReg = document.getElementById('bReg'); if (bReg) bReg.onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
+    app.querySelectorAll('[data-enviar]').forEach(b => b.onclick = () => {
+      const tt = turno(), x = tt.vehiculos.find(y => y.id === b.dataset.enviar); if (!x) return;
+      x.enviado = true; x.sync = false; guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + x.placa, textoVehiculo(x)); syncGrupo(); V.terminales();
+    });
+  }
+
+  // ---------- Invitación al grupo ----------
+  let invitacionAbierta = false;
+  function revisarInvitacion() {
+    const g = miGrupo();
+    if (!g || g.miEstado !== 'invitado' || invitacionAbierta || document.querySelector('.velo')) return;
+    invitacionAbierta = true;
+    ventana('<div class="invit"><span class="ii">' + ico('persona_mas', 34) + '</span><h3>Invitación a grupo operativo</h3><p><b>' + esc(g.nombreResponsable) + '</b> te agregó a su grupo operativo de Terminales hoy, ' + esc(g.fecha) + '.</p>' +
+      '<p class="ayuda">Si aceptas, solo registrarás tus intervenciones. El responsable envía los reportes de inicio y término.</p>' +
+      '<button class="btn ok" id="gSi">' + ico('ok', 20) + 'Aceptar</button><button class="btn sec" id="gNo">Rechazar</button><p class="ayuda">Si rechazas, trabajarás solo con tus propios reportes.</p></div>', v => {
+      const responder = acepta => conCarga(v.querySelector(acepta ? '#gSi' : '#gNo'), async () => {
+        const r = await api('grupoResponder', { token, grupo: g.id, acepta });
+        guardar('ter_grupo', r.grupo); v.remove(); invitacionAbierta = false;
+        toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
+        if (/^#(terminales|ter-)/.test(location.hash)) ir('terminales');
+      });
+      v.querySelector('#gSi').onclick = () => responder(true);
+      v.querySelector('#gNo').onclick = () => responder(false);
+      v.addEventListener('click', e => { if (e.target === v) invitacionAbierta = false; });
+    });
+  }
+
+  // ---------- Reporte inicial en 4 pasos ----------
+  V['ter-inicio'] = function (paso) {
+    if (esMiembro()) return ir('terminales');
+    const t = turno();
+    const d = t.inicioBorrador || (t.inicio ? JSON.parse(JSON.stringify(t.inicio)) : { fecha: t.dia, hIni: '', hFin: '', pnp: 0, hayPnp: false, insts: [], hayInst: false, personal: [] });
+    if (d.hayPnp == null) d.hayPnp = d.pnp > 0; if (d.hayInst == null) d.hayInst = d.insts.length > 0;
+    const guardarB = () => { const tt = turno(); tt.inicioBorrador = d; guardarTurno(tt); };
+    let p = Math.min(4, Math.max(1, Number(paso) || 1));
+    const g = miGrupo(), estadoDe = su => { const m = g && g.soyResponsable ? g.miembros.find(x => x.su === su) : null; return m ? m.estado : null; };
+    const titulos = ['Fecha y horario del turno', 'Personal a cargo', '¿Hay apoyo policial?', '¿Apoyan otras instituciones?'];
+    let cuerpo = '';
+    if (p === 1) cuerpo = '<p class="ayuda">La fecha se asigna automáticamente.</p><label>Fecha automática</label><div class="campo"><input id="tFecha" readonly value="' + esc(fechaLarga(t.dia)) + '"></div>' +
+      '<div class="dos"><div>' + campo('tIni', 'Hora de inicio', '<input id="tIni" type="time" value="' + esc(d.hIni) + '">') + '</div><div>' + campo('tFin', 'Hora de término', '<input id="tFin" type="time" value="' + esc(d.hFin) + '">') + '</div></div>' +
+      '<div class="aviso info chico" style="margin-top:14px">Responsable: <b>' + esc(nombreCompleto(usuario)) + '</b> · Cell Inst: ' + esc(usuario.telefono) + '</div>';
+    if (p === 2) cuerpo = '<p class="ayuda">Eres el responsable de este operativo. Agrega a tu personal: recibirán una invitación a tu grupo y sus intervenciones llegarán a tu app.</p>' +
+      '<div class="campo buscar">' + ico('lupa', 20) + '<input id="tBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="tRes" class="resultados"></div>' +
+      '<button class="btn sec" id="bSinApp">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button>' +
+      '<div class="u-head" style="margin-top:18px"><h3 style="margin:0">Personal agregado</h3><span class="tag info">' + p2(d.personal.length) + ' inspectores</span></div>' +
+      (d.personal.length ? d.personal.map(x => { const e = x.sinApp ? 'sin_app' : (estadoDe(x.su) || 'nuevo'); const tg = e === 'nuevo' ? ['info', 'Por invitar'] : (ESTADO_M[e] || ['off', e]);
+        return '<div class="persona-a"><div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small>' + (e === 'invitado' ? '<small>Tiene app, aún no acepta la invitación.</small>' : '') + '</div><div class="pd"><span class="tag ' + tg[0] + '">' + tg[1] + '</span>' +
+          (x.sinApp ? '<button class="btn-mini verde" data-inv="' + esc(x.su) + '">' + ico('compartir', 16) + 'Invitar a la app</button>' : '') + '<button class="quitar" data-quita="' + esc(x.su) + '" aria-label="Quitar">×</button></div></div>'; }).join('')
+        : '<p class="ayuda">Si trabajas solo, deja la lista vacía y sigue.</p>');
+    if (p === 3) cuerpo = '<p class="ayuda">Indica la cantidad de efectivos en el operativo.</p>' + seg('tPnpSN', [['si', 'Sí'], ['no', 'No']], d.hayPnp ? 'si' : 'no') +
+      '<div id="pnpBox"' + (d.hayPnp ? '' : ' class="oculto"') + '>' + campo('tPnp', 'Efectivos policiales', '<input id="tPnp" type="number" min="1" inputmode="numeric" value="' + (d.pnp || '') + '">') + '</div>';
+    if (p === 4) cuerpo = '<p class="ayuda">Escribe cada institución con la cantidad de personal.</p>' + seg('tInstSN', [['si', 'Sí'], ['no', 'No']], d.hayInst ? 'si' : 'no') +
+      '<div id="instBox"' + (d.hayInst ? '' : ' class="oculto"') + '><div id="insts"></div><button class="btn sec" id="bInst">+ Agregar institución</button></div>';
+    app.innerHTML = top('Reporte inicial', 'Terminales · Paso ' + p + ' de 4', p > 1 ? 'ter-inicio/' + (p - 1) : 'terminales') + '<main class="con-pie">' +
+      '<div class="pasos2"><small>Paso ' + p + ' de 4</small><div class="barra"><i style="width:' + (p * 25) + '%"></i></div></div>' +
+      '<section class="card"><h2>' + titulos[p - 1] + '</h2>' + cuerpo + '</section>' +
+      (t.inicioEnviado !== false && t.inicio ? '<div class="aviso info chico">Ya enviaste el reporte inicial. Si lo corriges, vuelve a enviarlo.</div>' : '') +
+      '</main>' + pie((p > 1 ? '<button class="btn sec" id="bAnt">Anterior</button>' : '') + '<button class="btn" id="bSig">' + (p < 4 ? 'Guardar y seguir' : 'Ver vista previa') + '</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s);
+    enlazarSeg(app, (n, x) => { if (n === 'tPnpSN') { d.hayPnp = x === 'si'; $('pnpBox').classList.toggle('oculto', !d.hayPnp); } if (n === 'tInstSN') { d.hayInst = x === 'si'; $('instBox').classList.toggle('oculto', !d.hayInst); if (d.hayInst && !$('insts').children.length) filaInst('', 1); } guardarB(); });
+    let filaInst = () => {};
+    if (p === 4) {
+      const insts = $('insts');
+      filaInst = (n, c) => { const r = document.createElement('div'); r.className = 'dos inst'; r.innerHTML = '<div class="campo"><input class="in" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">×</button>'; r.querySelector('.quitar').onclick = () => { r.remove(); leerP(); }; insts.appendChild(r); };
+      d.insts.forEach(i => filaInst(i.n, i.c)); $('bInst').onclick = () => filaInst('', 1);
+    }
+    const leerP = () => {
+      if (p === 1) { d.hIni = val('tIni'); d.hFin = val('tFin'); }
+      if (p === 3) d.pnp = d.hayPnp ? num('tPnp') : 0;
+      if (p === 4) d.insts = d.hayInst ? [...document.querySelectorAll('.inst')].map(r => ({ n: r.querySelector('.in').value.trim(), c: Math.max(0, parseInt(r.querySelector('.ic').value, 10) || 0) })).filter(x => x.n) : [];
+      guardarB();
+    };
+    app.querySelector('main').addEventListener('input', leerP);
+    if (p === 2) {
+      const pintarRes = () => {
+        const q = $('tBus').value.trim().toLowerCase(), ya = new Set(d.personal.map(x => x.su));
+        const lista = (leer('inspectores') || []).filter(i => i.su !== usuario.su && !ya.has(i.su)).sort(porApellido)
+          .filter(i => !q || (i.nombres + ' ' + i.apellidos + ' ' + i.su).toLowerCase().indexOf(q) >= 0);
+        $('tRes').innerHTML = lista.length ? lista.slice(0, q ? 20 : 8).map(i => '<button class="res" data-add="' + esc(i.su) + '"><span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>Código ' + esc(i.su) + '</small></span>' + ico('persona_mas', 20) + '</button>').join('')
+          : '<p class="ayuda">' + ((leer('inspectores') || []).length ? 'No hay más inspectores con ese nombre.' : navigator.onLine ? 'Cargando inspectores…' : 'Sin señal: la lista se descargará cuando tengas internet.') + '</p>';
+        $('tRes').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const i = (leer('inspectores') || []).find(x => x.su === b.dataset.add); d.personal.push({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }); d.personal.sort(porApellido2); guardarB(); V['ter-inicio'](2); });
+      };
+      $('tBus').oninput = pintarRes; pintarRes();
+      bajarBases().then(() => { if ($('tRes')) pintarRes(); });
+      app.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => { d.personal = d.personal.filter(x => x.su !== b.dataset.quita); guardarB(); V['ter-inicio'](2); });
+      app.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => { const x = d.personal.find(y => y.su === b.dataset.inv); window.open('https://wa.me/?text=' + encodeURIComponent('Hola ' + x.nombre.split(' ')[0] + ', te invito a usar InspectApp para registrar tus intervenciones en Terminales. Entra aquí y toca "Crear usuario": ' + location.href.split('#')[0]), '_blank'); });
+      $('bSinApp').onclick = () => ventana('<h3>Agregar inspector sin app</h3><p class="ayuda">Podrás registrar sus intervenciones a su nombre.</p>' + campo('sNom', 'Nombre completo', '<input id="sNom">') +
+        '<label for="sSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="sOk">Agregar</button></div>', v => {
+        v.querySelector('#sOk').onclick = () => {
+          const n = v.querySelector('#sNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#sSU').value.replace(/\D/g, '');
+          if (!n || su.length !== 6) return toast('Escribe el nombre completo y los 6 dígitos del código SU.');
+          if (d.personal.some(x => x.su === 'SU' + su)) return toast('Ese código ya está en tu personal.');
+          d.personal.push({ su: 'SU' + su, nombre: n, sinApp: true }); d.personal.sort(porApellido2); guardarB(); v.remove(); V['ter-inicio'](2);
+        };
+      });
+    }
+    if ($('bAnt')) $('bAnt').onclick = () => { leerP(); ir('ter-inicio/' + (p - 1)); };
+    $('bSig').onclick = () => {
+      leerP();
+      if (p === 1) { campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) return; }
+      if (p === 3 && d.hayPnp && !d.pnp) return campoErr('tPnp', 'Escribe cuántos efectivos hay.');
+      if (p < 4) return ir('ter-inicio/' + (p + 1));
+      if (d.hayInst && !d.insts.length) return toast('Escribe al menos una institución o marca "No".');
+      const tt = turno();
+      const fin = { fecha: tt.dia, hIni: d.hIni, hFin: d.hFin, pnp: d.hayPnp ? d.pnp : 0, insts: d.hayInst ? d.insts : [], personal: d.personal.map(x => { const o = { su: x.su, nombre: x.nombre }; if (x.sinApp) o.sinApp = true; return o; }),
+        resp: { su: usuario.su, nombre: nombreCompleto(usuario), tel: usuario.telefono } };
+      if (!fin.hIni || !fin.hFin) return ir('ter-inicio/1');
+      tt.inicio = fin; tt.inicioBorrador = null; tt.inicioEnviado = false; guardarTurno(tt);
+      ir('ter-vista/inicial');
+    };
+  };
+  function enviarInicio() {
+    const tt = turno(), d = tt.inicio; if (!d) return;
+    const abrirGrupo = d.personal.length > 0 || esResponsable();
+    if (abrirGrupo) tt.grupoPendiente = true;
+    tt.inicioEnviado = true; guardarTurno(tt);
+    enviarWhatsApp('Terminales', 'Reporte de inicio', textoInicio(d));
+    if (abrirGrupo) syncGrupo();
+  }
+
+  // ---------- Reporte de término ----------
   V['ter-termino'] = function () {
     if (esMiembro()) return ir('terminales');
     const t = turno(), g = miGrupo(), v = vivos(t.vehiculos).concat(intervsGrupo()), ini = t.inicio;
     if (!ini) {
-      app.innerHTML = top('Reporte de término', 'Terminales', 'terminales') + '<main><div class="card" style="text-align:center"><h2>Primero envía el reporte de inicio</h2><p>El término usa las horas y el personal del reporte de inicio.</p><button class="btn" data-ir="ter-inicio">Ir al reporte de inicio</button></div></main>' + nav('inicio');
+      app.innerHTML = top('Reporte de término', 'Terminales · Cierre', 'terminales') + '<main><div class="card" style="text-align:center"><h2>Primero haz el reporte inicial</h2><p>El término usa las horas y el personal del reporte inicial.</p><button class="btn" data-ir="ter-inicio">Ir al reporte inicial</button></div></main>' + nav('inicio');
       return;
     }
-    const pend = vivos(t.vehiculos).filter(x => !x.enviado).length, IC = v.filter(x => x.acta !== 'control').length, AC = v.length - IC;
+    const pend = vivos(t.vehiculos).filter(x => !x.enviado).length;
     const faltanG = g && g.soyResponsable ? g.miembros.reduce((s, m) => s + (m.pendientes || 0), 0) : 0;
     const invitados = g && g.soyResponsable ? g.miembros.filter(m => m.estado === 'invitado').length : 0;
-    if (g && g.soyResponsable && location.hash === '#ter-termino' && !V['ter-termino']._sync) { V['ter-termino']._sync = true; syncGrupo().then(() => { if (location.hash === '#ter-termino') V['ter-termino'](); V['ter-termino']._sync = false; }); }
-    const o0 = t.cierre || { hFin: ini.hFin, instNueva: '', extra: [], todoReg: true, r1: 0, r2: 0, r3: 0, accidente: false, accTxt: '' };
-    app.innerHTML = top('Reporte de término', 'Terminales', 'terminales') + '<main>' +
-      (pend ? '<div class="aviso pend">Tienes ' + pend + ' vehículo(s) pendiente(s) de enviar. Igual se suman en el término.</div>' : '') +
-      (faltanG ? '<div class="aviso pend">Faltan sincronizar ' + faltanG + ' intervención(es) de tu personal. Pídeles que abran la app con señal antes de enviar el término.</div>' : '') +
-      (invitados ? '<div class="aviso info">' + invitados + ' inspector(es) aún no aceptan la invitación a tu grupo.</div>' : '') +
-      (g && g.soyResponsable ? '<div class="aviso info">El término suma ' + vivos(t.vehiculos).length + ' tuyas y ' + intervsGrupo().length + ' de tu personal.</div>' : '') +
-      '<div class="card"><h2>Resumen del turno</h2><dl class="dl"><div><dt>Vehículos</dt><dd>' + v.length + '</dd></div><div><dt>Actas conformes</dt><dd>' + IC + '</dd></div><div><dt>Actas de control</dt><dd>' + AC + '</dd></div></dl>' +
-      campo('kFin', 'Hora de término (puedes cambiarla)', '<input id="kFin" type="time" value="' + esc(o0.hFin) + '">') + '</div>' +
-      '<div class="card"><h2>Preguntas finales</h2>' +
-      campo('kInst', '¿Llegó otra institución durante el operativo? (opcional)', '<input id="kInst" placeholder="Ejemplo: Fiscalía (02)" value="' + esc(o0.instNueva) + '">', null, true) +
-      campo('kExtra', 'Otras incidencias (opcional, una por línea)', '<textarea id="kExtra" rows="3">' + esc(o0.extra.join('\n')) + '</textarea>', 'El texto del celular institucional siempre va primero.', true) +
-      '<label class="check" style="margin-top:14px"><input type="checkbox" id="kTodo"' + (o0.todoReg ? ' checked' : '') + '> Todas las intervenciones quedaron registradas en Siscott móvil</label>' +
-      '<div id="kNo" class="tres"><div>' + campo('kR1', 'IC en App', '<input id="kR1" type="number" min="0" value="' + o0.r1 + '">', null, true) + '</div><div>' + campo('kR2', 'Falla de App', '<input id="kR2" type="number" min="0" value="' + o0.r2 + '">', null, true) + '</div><div>' + campo('kR3', 'Sin celular', '<input id="kR3" type="number" min="0" value="' + o0.r3 + '">', null, true) + '</div></div>' +
-      '<label class="check" style="margin-top:14px"><input type="checkbox" id="kAcc"' + (o0.accidente ? ' checked' : '') + '> Hubo accidentes de tránsito</label>' +
-      '<div id="kAccBox">' + campo('kAccTxt', 'Describe el accidente', '<textarea id="kAccTxt" rows="3">' + esc(o0.accTxt) + '</textarea>') + '</div></div>' +
-      [1, 2, 3].map(i => '<div class="card"><div class="u-head"><h2>Parte ' + i + '</h2>' + estado(t.partes.indexOf(i) >= 0) + '</div><div class="vista" id="vp' + i + '"></div><button class="btn ok" data-parte="' + i + '">Enviar parte ' + i + '</button><button class="btn sec" data-copiar="' + i + '">Copiar texto</button></div>').join('') +
-      '<button class="btn peligro" id="bCerrar">Terminar turno y borrar datos</button></main>' + nav('inicio');
-    const opciones = () => ({ hFin: val('kFin') || ini.hFin, instNueva: val('kInst'), extra: val('kExtra').split('\n').map(s => s.trim()).filter(Boolean),
-      todoReg: document.getElementById('kTodo').checked, r1: num('kR1'), r2: num('kR2'), r3: num('kR3'), accidente: document.getElementById('kAcc').checked, accTxt: val('kAccTxt') });
-    const act = () => {
-      const o = opciones();
-      document.getElementById('kNo').classList.toggle('oculto', o.todoReg);
-      document.getElementById('kAccBox').classList.toggle('oculto', !o.accidente);
-      const g = textosTermino(ini, v, o); [1, 2, 3].forEach(i => { document.getElementById('vp' + i).innerHTML = wsp(g[i - 1]); });
-      const tt = turno(); tt.cierre = o; guardarTurno(tt);
+    if (g && g.soyResponsable && location.hash === '#ter-termino' && !V['ter-termino']._sync) { V['ter-termino']._sync = true; syncGrupo().then(() => { if (location.hash === '#ter-termino' && JSON.stringify(miGrupo()) !== JSON.stringify(g)) V['ter-termino'](); V['ter-termino']._sync = false; }); }
+    const o = cierreDe(t); if (o.hayInst == null) o.hayInst = !!o.instNueva; if (o.hayObs == null) o.hayObs = o.extra.length > 0;
+    const k = kpiTurno(v);
+    app.innerHTML = top('Reporte de término', 'Terminales · Cierre', 'terminales') + '<main class="con-pie">' +
+      (pend ? '<div class="aviso pend chico">Tienes ' + pend + ' vehículo(s) pendiente(s) de enviar. Igual se suman en el término.</div>' : '') +
+      (faltanG ? '<div class="aviso pend chico">Faltan sincronizar ' + faltanG + ' intervención(es) de tu personal. Pídeles que abran la app con señal antes de enviar el término.</div>' : '') +
+      (invitados ? '<div class="aviso info chico">' + invitados + ' inspector(es) aún no aceptan la invitación a tu grupo.</div>' : '') +
+      '<section class="card"><label for="kFin">Hora de término</label><div class="campo"><input id="kFin" type="time" value="' + esc(o.hFin || ini.hFin) + '"></div></section>' +
+      '<section class="card preguntas">' +
+      siNo('kInstSN', '¿Llegó otra institución?', o.hayInst) + '<div id="kInstBox"' + (o.hayInst ? '' : ' class="oculto"') + '><div class="campo"><input id="kInst" placeholder="Ejemplo: Fiscalía (02)" value="' + esc(o.instNueva) + '"></div></div>' +
+      siNo('kAccSN', '¿Hubo accidentes de tránsito?', o.accidente) + '<div id="kAccBox"' + (o.accidente ? '' : ' class="oculto"') + '><div class="campo"><textarea id="kAccTxt" rows="3" placeholder="Describe el accidente">' + esc(o.accTxt) + '</textarea></div></div>' +
+      siNo('kTodoSN', '¿Todo se registró en el sistema de actas?', o.todoReg) + '<div id="kNo"' + (o.todoReg ? ' class="oculto"' : '') + '><div class="tres"><div>' + campo('kR1', 'IC en App', '<input id="kR1" type="number" min="0" value="' + o.r1 + '">', null, true) + '</div><div>' + campo('kR2', 'Falla de App', '<input id="kR2" type="number" min="0" value="' + o.r2 + '">', null, true) + '</div><div>' + campo('kR3', 'Falta de celular', '<input id="kR3" type="number" min="0" value="' + o.r3 + '">', null, true) + '</div></div></div>' +
+      siNo('kObsSN', '¿Hay otra observación?', o.hayObs) + '<div id="kObsBox"' + (o.hayObs ? '' : ' class="oculto"') + '><div class="campo"><textarea id="kExtra" rows="3" placeholder="Una por línea">' + esc(o.extra.join('\n')) + '</textarea></div><p class="ayuda">El texto del celular institucional siempre va primero.</p></div>' +
+      '</section>' +
+      '<div class="dos"><div class="kpi4"><small>Intervenciones</small><b>' + p2(k.n) + '</b></div><div class="kpi4"><small>Pasajeros</small><b>' + k.pax + '</b></div></div>' +
+      '<div class="sec-title">Envía las tres partes</div>' +
+      [['Parte 1', 'Resumen'], ['Parte 2', 'Terminales'], ['Parte 3', 'Embarques']].map((x, i) => '<div class="card parte"><div><b>' + x[0] + '</b><small>' + x[1] + '</small></div>' + estado(t.partes.indexOf(i + 1) >= 0) +
+        '<div class="dos"><button class="btn sec" data-ver="' + (i + 1) + '">' + ico('ojo', 18) + 'Vista previa</button><button class="btn ok" data-parte="' + (i + 1) + '">' + ico('enviar', 18) + 'Enviar</button></div></div>').join('') +
+      '</main>' + pie('<button class="btn peligro" id="bCerrar">' + ico('bandera', 20) + 'Terminar turno</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s);
+    const leerO = () => {
+      const c = cierreDe(turno());
+      c.hFin = val('kFin') || ini.hFin; c.instNueva = o.hayInst ? val('kInst') : ''; c.hayInst = o.hayInst;
+      c.accidente = o.accidente; c.accTxt = val('kAccTxt'); c.todoReg = o.todoReg; c.r1 = num('kR1'); c.r2 = num('kR2'); c.r3 = num('kR3');
+      c.hayObs = o.hayObs; c.extra = o.hayObs ? val('kExtra').split('\n').map(s => s.trim()).filter(Boolean) : [];
+      const tt = turno(); tt.cierre = c; guardarTurno(tt); return c;
     };
-    app.querySelector('main').addEventListener('input', act); app.querySelector('main').addEventListener('change', act); act();
-    app.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiarTexto(textosTermino(ini, v, opciones())[b.dataset.copiar - 1]));
+    enlazarSeg(app, (n, x) => {
+      const si = x === 'si';
+      if (n === 'kInstSN') { o.hayInst = si; $('kInstBox').classList.toggle('oculto', !si); }
+      if (n === 'kAccSN') { o.accidente = si; $('kAccBox').classList.toggle('oculto', !si); }
+      if (n === 'kTodoSN') { o.todoReg = si; $('kNo').classList.toggle('oculto', si); }
+      if (n === 'kObsSN') { o.hayObs = si; $('kObsBox').classList.toggle('oculto', !si); }
+      leerO();
+    });
+    app.querySelector('main').addEventListener('input', leerO); leerO();
+    app.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { leerO(); ir('ter-vista/termino-' + b.dataset.ver); });
     app.querySelectorAll('[data-parte]').forEach(b => b.onclick = () => {
-      const i = Number(b.dataset.parte), tt = turno();
+      const c = leerO(), i = Number(b.dataset.parte), tt = turno();
       if (tt.partes.indexOf(i) < 0) tt.partes.push(i); guardarTurno(tt);
-      enviarWhatsApp('Terminales', 'Reporte de término · parte ' + i, textosTermino(ini, v, opciones())[i - 1]);
+      enviarWhatsApp('Terminales', 'Reporte de término · parte ' + i, textosTermino(ini, v, c)[i - 1]);
       b.closest('.card').querySelector('.tag').outerHTML = estado(true);
     });
-    document.getElementById('bCerrar').onclick = () => {
+    $('bCerrar').onclick = () => {
       const faltan = [1, 2, 3].filter(i => turno().partes.indexOf(i) < 0);
       ventana('<h3>¿Terminar el turno?</h3><p class="ayuda">' + (faltan.length ? '<b>Aún no envías la parte ' + faltan.join(' y ') + '.</b> ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.</p><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Terminar</button></div>', w => {
         w.querySelector('#bSi').onclick = () => {
           if (esResponsable() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token }).catch(() => {});
-          guardar('ter_turno', null); guardar('ter_grupo', null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('terminales');
+          guardar('ter_turno', null); guardar('ter_grupo', null); guardar('dup_ok', null); setBorrador(null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('terminales');
         };
       });
     };
