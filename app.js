@@ -1275,7 +1275,7 @@
       v.querySelector('#sgOk').onclick = e => conCarga(e.currentTarget, async () => {
         if (!navigator.onLine) throw new Error('Necesitas señal para salir del grupo.');
         await api('grupoSalir', { token, apartado: ap === 'ceb' ? 'cebaf' : 'ter' });
-        if (ap === 'ceb') guardarCebGrupo(null); else guardar('ter_grupo', null);
+        if (ap === 'ceb') { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCeb(tt); guardarCebGrupo(null); } else guardar('ter_grupo', null);
         v.remove(); toast('Saliste del grupo.'); ir(ap === 'ceb' ? 'cebaf' : 'terminales');
       });
     });
@@ -1571,6 +1571,14 @@
   const guardarCeb = t => { if (!t.creado) t.creado = Date.now(); guardar('ceb_turno', t); };
   const sumaCeb = (h, k) => h.reduce((s, x) => s + (Number(x.q[k]) || 0), 0);
   const totalCorte = q => CEB_ALL.reduce((s, x) => s + (Number(q[x[0]]) || 0), 0);
+  // Detalle de lo que un inspector registró en un corte del grupo
+  function detalleCorte(a) {
+    ventana('<h3>Corte de ' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</h3>' + (a.resp ? '<p class="ayuda">Grupo de ' + esc(a.resp) + '</p>' : '') +
+      '<div class="sec-title">Mis intervenciones</div>' + CEB_IC.map(x => '<div class="fila-det"><span>' + x[1] + '</span><b>' + p2(Number(a.q[x[0]]) || 0) + '</b></div>').join('') +
+      '<div class="sec-title">Actas de control</div>' + CEB_AC.map(x => '<div class="fila-det"><span>' + x[1] + '</span><b>' + p2(Number(a.q[x[0]]) || 0) + '</b></div>').join('') +
+      '<div class="fila-det total"><span>Total</span><b>' + p2(totalCorte(a.q)) + '</b></div><p class="ayuda">' + (a.sync ? 'Enviado al responsable.' : 'Aún no llega al responsable: se envía al tener señal.') + '</p><button class="btn sec" data-cerrar>Cerrar</button>');
+  }
+  const listaMisCortes = (lista, id) => lista.slice().reverse().map((a, i) => '<button class="card corte toca" data-' + id + '="' + (lista.length - 1 - i) + '"><b>' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</b><span>' + p2(totalCorte(a.q)) + (a.sync ? ' · Enviado' : ' · Por enviar') + ' ' + ico('flecha', 16) + '</span></button>').join('');
   // Frecuencia fija del reporte por hora (minutos); el responsable la elige y la puede cambiar en el turno
   const FRECS = [[30, '30 min'], [60, '1 h'], [120, '2 h'], [180, '3 h'], [240, '4 h']];
   const frecTxt = m => m === 30 ? 'cada 30 minutos' : m === 60 ? 'cada hora' : 'cada ' + (m / 60) + ' horas';
@@ -1665,7 +1673,7 @@
         }
         const r = await api('grupoEstado', { token, apartado: 'cebaf' });
         // El grupo terminó: el inspector vuelve a trabajar solo
-        if (!r.grupo && g0 && !g0.soyResponsable) { const tt = cebTurno(); tt.aportes = []; guardarCeb(tt); }
+        if (!r.grupo && g0 && !g0.soyResponsable) { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(a => Object.assign({ resp: g0.nombreResponsable }, a))); tt.aportes = []; guardarCeb(tt); }
         if (!r.grupo && g0 && g0.soyResponsable && t.grupoPendiente) return g0;
         guardarCebGrupo(r.grupo);
         return r.grupo;
@@ -1714,7 +1722,7 @@
         '<section class="card"><div class="u-head"><h2>Mis intervenciones</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div><div class="pasos-n">' + CEB_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
         '<section class="card"><h2>Actas de control</h2><p class="ayuda">¿Cuenta con actas de control?</p>' + seg('mAcSN', [['si', 'Sí'], ['no', 'No']], d.hayAc ? 'si' : 'no') +
         '<div id="mAcBox" class="pasos-n' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>') +
-      (t.aportes.length ? '<div class="sec-title">Mis cortes enviados (' + t.aportes.length + ')</div>' + t.aportes.slice().reverse().map(a => '<div class="card corte"><b>' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</b><span>' + p2(totalCorte(a.q)) + (a.sync ? ' · Enviado' : ' · Por enviar') + '</span></div>').join('') : '') +
+      (t.aportes.length ? '<div class="sec-title">Mis cortes enviados (' + t.aportes.length + ') · toca para ver el detalle</div>' + listaMisCortes(t.aportes, 'ap') : '') +
       (pendSync ? '<p class="ayuda">' + pendSync + ' corte(s) aún no llegan al responsable: se envían solos cuando tengas señal.</p>' : '') +
       '<p class="ayuda" style="text-align:center">El responsable suma las cantidades de todos y envía los reportes por WhatsApp.</p>' + botonAvisos() +
       '<button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' +
@@ -1724,6 +1732,7 @@
     if ($('mFrec')) $('mFrec').onclick = () => { guardar('ceb_frec_visto', g.frec); $('mFrec').remove(); };
     enlazarAvisos();
     if ($('bSalirG')) $('bSalirG').onclick = () => salirDelGrupo('ceb', g);
+    app.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => detalleCorte(t.aportes[+b.dataset.ap]));
     if ($('mAct')) $('mAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncCeb(); V.cebaf(); });
     if (!c || g.miEstado !== 'en_grupo') return;
     const leerM = () => {
@@ -1781,8 +1790,10 @@
       card('ceb-hora', 'reloj', 'azul', 'Reporte por hora', t.inicioEnviado ? 'Activo' : 'Después del inicio', t.inicioEnviado ? 'info' : 'off', p2(tot), 'intervenciones · ' + p2(h.length) + ' cortes hoy') +
       card('ceb-termino', 'reporte', 'naranja', 'Reporte de término', t.partes.length ? 'Enviado' : 'Pendiente', t.partes.length ? 'ok' : 'pend', null, 'Totales sumados, infracciones y cierre') +
       card('', 'reporte', 'naranja', 'Tenores', 'En construcción', 'pend', null, 'Disponible próximamente', true) +
+      ((t.misCortes || []).length ? '<div class="sec-title">Mis cortes en el grupo (' + t.misCortes.length + ') · toca para ver el detalle</div>' + listaMisCortes(t.misCortes, 'mc') : '') +
       (cebGrupo() && cebGrupo().soyResponsable ? '<div class="aviso info chico">' + ico('usuarios', 20) + '<span>Grupo operativo: ' + p2(cebGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.</span></div>' : '') +
       '</main>' + nav('inicio');
+    app.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => detalleCorte(t.misCortes[+b.dataset.mc]));
     const firma = JSON.stringify(cebGrupo());
     syncCeb().then(() => { if (location.hash === '#cebaf' && JSON.stringify(cebGrupo()) !== firma) V.cebaf(); else revisarInvitacionCeb(); });
   };
