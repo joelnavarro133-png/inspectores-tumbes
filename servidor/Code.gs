@@ -154,6 +154,7 @@ const ACCIONES = {
       return { su: u.su, nombres: u.nombres, apellidos: u.apellidos, telefono: u.telefono };
     });
     asegurarHoja(HOJA_EMPRESAS, COL_E);
+    sembrarTerminales();
     const emp = todos(HOJA_EMPRESAS).map(function (e) {
       return { ruc: e.ruc, razon: e.razon, direccion: e.direccion };
     });
@@ -457,6 +458,23 @@ function ajustarMiembros(g, lista, hoy) {
     }
   });
   return avisos;
+}
+// Direcciones de terminales conocidas por razón social (sin RUC). Cuando un acta
+// trae una de estas empresas, la app usa esta dirección y luego la guarda con su RUC.
+const TERMINALES_TUMBES = [
+  ['AVE FENIX S.A.C.', 'AV. TUMBES NORTE 968'],
+  ['TRANSPORTE TURISTICO OLANO S.A.', 'AV. TUMBES NORTE 936-940'],
+  ['EXPRESO RONCO PERU S.A.C.', 'AV. TUMBES NORTE 1010'],
+  ['INTERNACIONAL DE TRANSPORTE TURISTICO Y SERVICIOS SRL', 'AV. TUMBES (EX CARRETERA PANAMERICANA NORTE KM. 1321-430)'],
+  ['TURISMO CIVA S.A.C.', 'AV. TUMBES NORTE 518'],
+  ['EL DORADO S.A.C.', 'AV. TACNA 351']
+];
+function claveRazon(r) { return String(r || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); }
+function sembrarTerminales() {
+  const ya = {};
+  todos(HOJA_EMPRESAS).forEach(function (e) { ya[claveRazon(e.razon)] = true; });
+  const h = hoja(HOJA_EMPRESAS);
+  TERMINALES_TUMBES.forEach(function (t) { if (!ya[claveRazon(t[0])]) h.appendRow(['', t[0], t[1], new Date(), 'carga inicial']); });
 }
 function vistaGrupo(g, su) {
   const esResp = g.responsable === su;

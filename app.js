@@ -376,12 +376,20 @@
     try {
       const r = await api('datosTurno', { token });
       guardar('inspectores', r.inspectores);
-      const e = leer('empresas') || {};
-      r.empresas.forEach(x => { e[x.ruc] = { razon: x.razon, direccion: x.direccion }; });
-      guardar('empresas', e);
+      const e = leer('empresas') || {}, n = {};
+      r.empresas.forEach(x => { if (x.ruc) e[x.ruc] = { razon: x.razon, direccion: x.direccion }; else if (x.razon) n[claveRazon(x.razon)] = { razon: x.razon, direccion: x.direccion }; });
+      guardar('empresas', e); guardar('empresas_nombre', n);
     } catch (e) { /* sin señal o sin permiso: se usa lo guardado */ }
   }
 
+  const claveRazon = r => String(r || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
+  // Empresa por RUC; si el RUC aún no tiene dirección, se busca por razón social
+  function empresaDe(ruc, razon) {
+    const e = (leer('empresas') || {})[ruc];
+    if (e && e.direccion) return e;
+    const n = (leer('empresas_nombre') || {})[claveRazon(razon || (e && e.razon))];
+    return n ? { razon: (e && e.razon) || razon || n.razon, direccion: n.direccion } : (e || null);
+  }
   // ---- Historial: se guarda en el celular y sube a la hoja cuando hay señal ----
   function registrarEnvio(apartado, tipo, texto) {
     const h = leer('historial') || [];
@@ -533,7 +541,7 @@
   }
   function desdeActa(r, dia) {
     const emb = r.tipo === 'EMBARQUE';
-    const emp = (leer('empresas') || {})[r.ruc] || {};
+    const emp = empresaDe(r.ruc, r.razon) || {};
     return { acta: r.acta || 'conforme', tipo: r.tipo || '', razon: r.razon || '', ruc: r.ruc || '', placa: r.placa || '',
       hActa: r.horaFin || '', hora: emb ? redondeaMedia(r.horaFin || '') : (r.tipo ? r.horaIni || '' : ''), fecha: r.fecha || dia,
       conductores: r.conductores && r.conductores.length ? r.conductores : [{ n: '', l: '' }], ruta: r.ruta || '', dir: emp.direccion || r.lugar || '', dirDeActa: !emp.direccion && !!r.lugar,
@@ -644,6 +652,7 @@
   // ---------- 1. Reporte por vehículo: cómo ingresar los datos ----------
   V['ter-vehiculo'] = function (id) {
     if (id) { const d = cargarVehiculo(id); if (!d) return ir('ter-vehiculos'); setBorrador(d); return ir(d.modo === 'manual' ? 'ter-manual' : 'ter-revisar'); }
+    bajarBases();
     const t = turno(), n = vivos(t.vehiculos).length + 1;
     const aNom = borradorV && borradorV.nuevo && borradorV.aNombre ? borradorV.aNombre : null;
     const opcion = (idb, cls, icono, titulo, sub) => '<button type="button" id="' + idb + '" class="opcion ' + cls + '"><span class="oi">' + ico(icono, 28) + '</span><span class="ot"><b>' + titulo + '</b><small>' + sub + '</small></span><span class="of">' + ico('flecha') + '</span></button>';
@@ -773,7 +782,7 @@
       const pintaRutas = () => { const s = q('e_ruta'); if (!s) return; const act = s.value || d.ruta; s.innerHTML = '<option value="">Elige la ruta</option>' + rutas(tipo).map(r => '<option' + (r === act ? ' selected' : '') + '>' + r + '</option>').join(''); };
       pintaRutas();
       if (q('e_hActa')) q('e_hActa').oninput = () => { q('e_hora').value = redondeaMedia(q('e_hActa').value); };
-      if (q('e_ruc')) q('e_ruc').oninput = () => { const r = q('e_ruc').value.replace(/\D/g, ''), emp = (leer('empresas') || {})[r]; if (r.length === 11 && emp) { if (!q('e_razon').value) q('e_razon').value = emp.razon || ''; if (!q('e_dir').value) q('e_dir').value = emp.direccion || ''; } };
+      if (q('e_ruc')) q('e_ruc').oninput = () => { const r = q('e_ruc').value.replace(/\D/g, ''), emp = empresaDe(r, q('e_razon').value); if (r.length === 11 && emp) { if (!q('e_razon').value) q('e_razon').value = emp.razon || ''; if (!q('e_dir').value) q('e_dir').value = emp.direccion || ''; } };
       const conds = q('e_conds');
       const filaC = c => { const x = document.createElement('div'); x.className = 'cond'; x.innerHTML = '<div class="campo"><input class="cn" placeholder="Nombre del conductor" value="' + esc(c.n) + '"></div><div class="dos"><div class="campo"><input class="cl" placeholder="N.° de licencia" value="' + esc(c.l) + '"></div><button class="quitar" aria-label="Quitar">×</button></div>'; x.querySelector('.quitar').onclick = () => { if (conds.children.length > 1) x.remove(); }; conds.appendChild(x); };
       if (conds) { d.conductores.forEach(filaC); q('e_mas').onclick = () => filaC({ n: '', l: '' }); }
@@ -804,7 +813,7 @@
     const inp = (k, etq, v, extra) => '<label for="m_' + k + '">' + etq + '</label><div class="campo' + err(k) + '"><input id="m_' + k + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '></div>';
     const rutas = RUTAS.filter(r => emb ? /^Tumbes /.test(r) : d.tipo === 'DESEMBARQUE' ? / Tumbes$/.test(r) : true);
     const fISO = x => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
-    const empAuto = (leer('empresas') || {})[d.ruc];
+    const empAuto = empresaDe(d.ruc, d.razon);
     app.innerHTML = top('Reporte por vehículo', 'Terminales · ' + (d.nuevo ? 'Vehículo #' + p2(vivos(turno().vehiculos).length + 1) : 'Corregir ' + d.placa), d.nuevo ? 'ter-vehiculo' : (d._remota ? 'ter-grupo' : 'ter-vehiculos')) + '<main class="con-pie">' +
       '<div class="card fila-modo"><span class="tag info">Modo: Ingreso manual</span>' + (d.nuevo ? '<button class="btn-mini" id="mCambiar">Cambiar método</button>' : '') + '</div>' +
       (d.aNombre ? '<div class="aviso info chico">A nombre de <b>' + esc(d.aNombre.nombre) + '</b> (registrado por ti).</div>' : '') +
@@ -846,7 +855,8 @@
     }
     if (mostrarF) ['codigo', 'placa', 'razon', 'ruc', 'pasajeros', 'dir', 'hora'].forEach(k => { const e = $('m_' + k); if (e && f.has(k)) e.closest('.campo').classList.add('err'); });
     app.querySelector('main').addEventListener('input', leerForm); app.querySelector('main').addEventListener('change', leerForm);
-    $('m_ruc').addEventListener('input', () => { const emp = (leer('empresas') || {})[d.ruc]; if (d.ruc.length === 11 && emp) { if (!d.razon) $('m_razon').value = emp.razon || ''; if (!d.dir) $('m_dir').value = emp.direccion || ''; leerForm(); } });
+    const autoDir = () => { const emp = d.ruc.length === 11 ? empresaDe(d.ruc, d.razon) : empresaDe('', d.razon); if (emp) { if (!d.razon && emp.razon) $('m_razon').value = emp.razon; if (!d.dir && emp.direccion) $('m_dir').value = emp.direccion; leerForm(); } };
+    $('m_ruc').addEventListener('input', autoDir); $('m_razon').addEventListener('change', autoDir);
     app.querySelectorAll('[data-mov]').forEach(b => b.onclick = () => { leerForm(); if (d.tipo !== b.dataset.mov) { d.tipo = b.dataset.mov; d.ruta = ''; d.hora = d.tipo === 'EMBARQUE' ? redondeaMedia(d.hActa) : ''; d.horaAprobada = false; } setBorrador(d); V['ter-manual'](); });
     app.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { leerForm(); d.acta = b.dataset.act; setBorrador(d); V['ter-manual'](); });
     if ($('mCambiar')) $('mCambiar').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
