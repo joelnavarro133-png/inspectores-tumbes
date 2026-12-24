@@ -20,7 +20,7 @@ const COL_E = ['ruc', 'razon', 'direccion', 'actualizado', 'por', 'zona'];
 const HOJA_HISTORIAL = 'Historial';
 const COL_H = ['id', 'su', 'inspector', 'fecha', 'hora', 'apartado', 'tipo', 'texto', 'guardado'];
 const HOJA_GRUPOS = 'Grupos';
-const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado', 'apartado', 'corte', 'crono', 'marcas', 'horasResp'];
+const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado', 'apartado', 'corte', 'crono', 'marcas', 'horasResp', 'frec'];
 const HOJA_MIEMBROS = 'Miembros';
 const COL_M = ['grupo', 'su', 'nombre', 'estado', 'pendientes', 'actualizado', 'recordar'];
 const HOJA_INTERV = 'Intervenciones';
@@ -290,9 +290,20 @@ const ACCIONES = {
     prepararGrupos();
     const hoy = hoyLima(), m = miembroDe(u.su, hoy, apPedido(p));
     if (!m || m.grupo !== p.grupo) throw err('La invitación ya no está vigente.');
+    if (p.acepta) { const otro = operativoActivo(u.su, hoy, apPedido(p) === 'cebaf' ? 'ter' : 'cebaf'); if (otro) throw err('Primero termina tu operativo de ' + (apPedido(p) === 'cebaf' ? 'Terminales' : 'CEBAF') + '.'); }
     escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: p.acepta ? 'en_grupo' : 'rechazo', actualizado: new Date() });
     const g = buscar(HOJA_GRUPOS, 'id', p.grupo);
     return { grupo: p.acepta && g ? vistaGrupo(g, u.su) : null };
+  },
+
+  // El inspector sale del grupo por su cuenta (por ejemplo, si aceptó por error). El responsable lo ve.
+  grupoSalir: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const m = miembroDe(u.su, hoyLima(), apPedido(p));
+    if (!m) throw err('Ya no estás en el grupo.');
+    escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: 'salio', actualizado: new Date() });
+    return { ok: true };
   },
 
   grupoMiembros: function (p) {
@@ -327,7 +338,9 @@ const ACCIONES = {
     prepararGrupos();
     const g = grupoPropio(u.su, 'cebaf');
     if (!/^\d{2}:\d{2}$/.test(p.desde || '') || !/^\d{2}:\d{2}$/.test(p.hasta || '')) throw err('Rango no válido.');
-    escribirEn(HOJA_GRUPOS, COL_G, g._fila, { corte: "'" + p.desde + '-' + p.hasta, actualizado: new Date() });
+    const cambios = { corte: "'" + p.desde + '-' + p.hasta, actualizado: new Date() };
+    if ([30, 60, 120, 180, 240].indexOf(Number(p.frec)) >= 0) { cambios.frec = Number(p.frec); g.frec = cambios.frec; }
+    escribirEn(HOJA_GRUPOS, COL_G, g._fila, cambios);
     g.corte = p.desde + '-' + p.hasta;
     return { grupo: vistaGrupo(g, u.su) };
   },
@@ -629,6 +642,12 @@ function miembroDe(su, hoy, ap) {
   todos(HOJA_GRUPOS).forEach(function (x) { if (vigente(x, hoy, ap)) abiertos[x.id] = true; });
   return todos(HOJA_MIEMBROS).filter(function (m) { return abiertos[m.grupo] && m.su === su && (m.estado === 'invitado' || m.estado === 'en_grupo' || m.estado === 'sin_app'); })[0] || null;
 }
+// ¿Está en un operativo de ese apartado, como responsable o aceptado en un grupo?
+function operativoActivo(su, hoy, ap) {
+  if (todos(HOJA_GRUPOS).some(function (x) { return vigente(x, hoy, ap) && x.responsable === su; })) return true;
+  const m = miembroDe(su, hoy, ap);
+  return !!(m && m.estado === 'en_grupo');
+}
 function grupoPropio(su, ap) {
   ap = ap || 'ter';
   const hoy = hoyLima();
@@ -748,6 +767,7 @@ function vistaGrupo(g, su) {
   if (apDe(g) === 'cebaf') {
     const c = String(g.corte || '').split('-');
     base.corte = c.length === 2 ? { desde: c[0], hasta: c[1] } : null;
+    base.frec = Number(g.frec) || 60;
     base.aportes = todos(HOJA_CORTES).filter(function (k) { return k.grupo === g.id && (esResp || k.su === su); }).map(function (k) {
       let q = {}; try { q = JSON.parse(k.datos); } catch (e) { }
       return { su: k.su, nombre: k.nombre, desde: k.desde, hasta: k.hasta, q: q };

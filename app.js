@@ -104,6 +104,16 @@
     try { await fn(); } catch (e) { toast(e.message); } finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = t; } }
   }
 
+  // ---------- Firma de autor (BJ PROYECTOS) ----------
+  // Firma 1 al final de cada pantalla; Firma 4 (monograma) en el ingreso. Nunca en los mensajes de WhatsApp.
+  const MONO_BJ = '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#1E3A5F"/><path d="M7 8.5H12.2C13.7 8.5 14.6 9.3 14.6 10.6C14.6 11.6 14 12.2 13.1 12.5C14.2 12.7 14.9 13.5 14.9 14.7C14.9 16.2 13.8 17 12.1 17H7V8.5ZM9.2 11.8H11.7C12.3 11.8 12.6 11.5 12.6 11C12.6 10.5 12.3 10.2 11.7 10.2H9.2V11.8ZM9.2 15.3H11.9C12.5 15.3 12.8 15 12.8 14.4C12.8 13.8 12.5 13.5 11.9 13.5H9.2V15.3Z" fill="#FFFFFF"/><path d="M18.6 8.5H20.8V14.3C20.8 16.2 19.7 17.2 17.9 17.2C16.8 17.2 16 16.7 15.6 15.9L17.2 14.8C17.4 15.2 17.7 15.4 18.1 15.4C18.5 15.4 18.6 15.1 18.6 14.5V8.5Z" fill="#D5E3FF"/></svg>';
+  function ponerFirma() {
+    const ing = document.querySelector('.ingreso');
+    if (ing) { if (!ing.querySelector('.firma4')) ing.insertAdjacentHTML('beforeend', '<div class="firma4">' + MONO_BJ + '<div><b>BJ PROYECTOS</b><small>Diseño y desarrollo</small></div></div>'); return; }
+    document.querySelectorAll('#app main').forEach(m => { if (!m.querySelector(':scope > .firma1')) m.insertAdjacentHTML('beforeend', '<div class="firma1"><span class="bj">BJ</span><span>Desarrollado por <b>BJ PROYECTOS</b></span></div>'); });
+  }
+  new MutationObserver(ponerFirma).observe(document.getElementById('app'), { childList: true, subtree: true });
+
   // Apartados que el administrador le quitó al usuario
   const puede = f => !((usuario && usuario.sinAcceso) || []).includes(f);
   const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
@@ -214,12 +224,13 @@
 
   V.inicio = function () {
     const adm = usuario.rol === 'administrador';
-    const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede);
+    const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede), op = operativoActivo();
     app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0]) + '<main>' +
-      (puede('transporte') ? tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes') : '') +
-      (puede('internacional') ? tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF') : '') +
-      (puede('complementarias') ? tarjetaMenu('', 'lista', 'Complementarias', 'En espera', '', true) : '') +
-      (puede('pesos') ? tarjetaMenu('', 'balanza', 'Pesos y Medidas', 'En espera', '', true) : '') +
+      (op ? '<div class="aviso info chico">' + ico('candado', 20) + '<span>Estás en el operativo de <b>' + NOMBRE_OP[op] + '</b>. Los demás apartados se liberan al terminar el turno.</span></div>' : '') +
+      (puede('transporte') ? (op === 'ceb' ? tarjetaMenu('', 'bus', 'Transporte', 'Estás en el operativo de CEBAF', '', true) : tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes')) : '') +
+      (puede('internacional') ? (op === 'ter' ? tarjetaMenu('', 'mundo', 'Internacional', 'Estás en el operativo de Terminales', '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF')) : '') +
+      (puede('complementarias') ? tarjetaMenu('', 'lista', 'Complementarias', op ? 'Estás en el operativo de ' + NOMBRE_OP[op] : 'En espera', '', true) : '') +
+      (puede('pesos') ? tarjetaMenu('', 'balanza', 'Pesos y Medidas', op ? 'Estás en el operativo de ' + NOMBRE_OP[op] : 'En espera', '', true) : '') +
       (ningun ? '<div class="card" style="text-align:center"><p>No tienes apartados habilitados. Consulta con el administrador.</p></div>' : '') +
       (adm ? '<div class="sec-title">Administración</div>' + tarjetaMenu('admin', 'escudo', 'Administrador', 'Usuarios, funciones, empresas, rutas e historial') : '') +
       '</main>' + nav('inicio');
@@ -570,7 +581,7 @@
   const miGrupo = () => { const g = leer('ter_grupo'); return g && g.fecha === hoyTxt() ? g : null; };
   const esMiembro = () => { const g = miGrupo(); return !!(g && g.miEstado === 'en_grupo'); };
   const esResponsable = () => { const g = miGrupo(); return !!(g && g.soyResponsable); };
-  const ESTADO_M = { invitado: ['pend', 'Invitado'], en_grupo: ['ok', 'En el grupo'], rechazo: ['off', 'Rechazó'], sin_app: ['info', 'Sin app'] };
+  const ESTADO_M = { invitado: ['pend', 'Invitado'], en_grupo: ['ok', 'En el grupo'], rechazo: ['off', 'Rechazó'], sin_app: ['info', 'Sin app'], salio: ['off', 'Salió del grupo'] };
   function avisosGrupo(a) { (a || []).forEach((m, i) => setTimeout(() => toast(m), i * 3600)); }
   let sincronizando = null;
   function syncGrupo() {
@@ -1206,12 +1217,34 @@
         (sinSync ? '<p class="ayuda" style="margin-top:10px">' + sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.</p>' : '<p class="ayuda" style="margin-top:10px">Todas tus intervenciones ya están en la app del responsable.</p>') + '</section>' +
         '<div class="sec-title">Mis registros del turno</div>' + (v.length ? v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora))).map(d => tarjeta(d, true)).join('') : '<div class="card" style="text-align:center"><p>Aún no registras intervenciones.</p></div>')
         : '<div class="sec-title">Intervenciones del grupo (solo lectura)</div>' + (delGrupo.length ? delGrupo.map(d => tarjeta(d, false)).join('') : '<div class="card" style="text-align:center"><p>Aún no hay intervenciones de tus compañeros.</p></div>')) +
-      '<p class="ayuda" style="text-align:center">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p></main>' + nav('inicio');
+      '<p class="ayuda" style="text-align:center">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p><button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio');
+    document.getElementById('bSalirG').onclick = () => salirDelGrupo('ter', g);
     app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { pestanaMiembro = b.dataset.pest; V.terminales(); });
     const bReg = document.getElementById('bReg'); if (bReg) bReg.onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
     app.querySelectorAll('[data-enviar]').forEach(b => b.onclick = () => {
       const tt = turno(), x = tt.vehiculos.find(y => y.id === b.dataset.enviar); if (!x) return;
       x.enviado = true; x.sync = false; guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + x.placa, textoVehiculo(x)); syncGrupo(); V.terminales();
+    });
+  }
+
+  // ---------- Un solo operativo a la vez ----------
+  // Quien está en un grupo (responsable o aceptado) solo puede usar el apartado de ese operativo
+  const NOMBRE_OP = { ter: 'Terminales', ceb: 'CEBAF' };
+  function operativoActivo() {
+    const g = miGrupo(); if (g && (g.miEstado === 'en_grupo' || g.soyResponsable)) return 'ter';
+    const c = cebGrupo(); if (c && (c.miEstado === 'en_grupo' || c.soyResponsable)) return 'ceb';
+    return null;
+  }
+  const apartadoDe = r => /^(transporte|reportes|terminales|ter-)/.test(r) ? 'ter' : /^(internacional|cebaf|ceb-)/.test(r) ? 'ceb' : null;
+  function salirDelGrupo(ap, g) {
+    ventana('<h3>Salir del grupo</h3><p>Dejarás el grupo operativo de <b>' + esc(g.nombreResponsable) + '</b>. El responsable verá que saliste.</p><p class="ayuda">Lo que ya enviaste se queda en su app. Podrás usar los demás apartados.</p>' +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="sgOk">Salir</button></div>', v => {
+      v.querySelector('#sgOk').onclick = e => conCarga(e.currentTarget, async () => {
+        if (!navigator.onLine) throw new Error('Necesitas señal para salir del grupo.');
+        await api('grupoSalir', { token, apartado: ap === 'ceb' ? 'cebaf' : 'ter' });
+        if (ap === 'ceb') guardarCebGrupo(null); else guardar('ter_grupo', null);
+        v.remove(); toast('Saliste del grupo.'); ir(ap === 'ceb' ? 'cebaf' : 'terminales');
+      });
     });
   }
 
@@ -1225,6 +1258,7 @@
       '<p class="ayuda">Si aceptas, solo registrarás tus intervenciones. El responsable envía los reportes de inicio y término.</p>' +
       '<button class="btn ok" id="gSi">' + ico('ok', 20) + 'Aceptar</button><button class="btn sec" id="gNo">Rechazar</button><p class="ayuda">Si rechazas, trabajarás solo con tus propios reportes.</p></div>', v => {
       const responder = acepta => conCarga(v.querySelector(acepta ? '#gSi' : '#gNo'), async () => {
+        if (acepta && operativoActivo() === 'ceb') throw new Error('Primero termina tu operativo de CEBAF.');
         const r = await api('grupoResponder', { token, grupo: g.id, acepta });
         guardar('ter_grupo', r.grupo); v.remove(); invitacionAbierta = false;
         toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
@@ -1504,30 +1538,62 @@
   const guardarCeb = t => { if (!t.creado) t.creado = Date.now(); guardar('ceb_turno', t); };
   const sumaCeb = (h, k) => h.reduce((s, x) => s + (Number(x.q[k]) || 0), 0);
   const totalCorte = q => CEB_ALL.reduce((s, x) => s + (Number(q[x[0]]) || 0), 0);
-  const masHora = hm => { const [h, m] = hm.split(':').map(Number); return pad((h + 1) % 24) + ':' + pad(m); };
+  // Frecuencia fija del reporte por hora (minutos); el responsable la elige y la puede cambiar en el turno
+  const FRECS = [[30, '30 min'], [60, '1 h'], [120, '2 h'], [180, '3 h'], [240, '4 h']];
+  const frecTxt = m => m === 30 ? 'cada 30 minutos' : m === 60 ? 'cada hora' : 'cada ' + (m / 60) + ' horas';
+  const sumaMin = (hm, min) => { const [h, m] = hm.split(':').map(Number); const t = ((h * 60 + m + min) % 1440 + 1440) % 1440; return pad(Math.floor(t / 60)) + ':' + pad(t % 60); };
+  const frecDe = t => Number((t.inicio && t.inicio.frec) || 60);
   function corteSiguiente(t) {
     const ult = t.horas[t.horas.length - 1];
     const desde = ult ? ult.hasta : (t.inicio ? t.inicio.hIni : horaTxt().slice(0, 3) + '00');
-    return { desde, hasta: masHora(desde) };
+    return { desde, hasta: sumaMin(desde, frecDe(t)) };
   }
-  // ¿Ya toca enviar el corte? (para el aviso grande)
-  function cebCorteVencido() {
-    const t = leer('ceb_turno'); if (!t || !t.inicioEnviado || !t.rec || !t.rec.on || (t.partes || []).length) return null;
-    const c = corteSiguiente(t), [h, m] = c.hasta.split(':').map(Number), ahora = new Date(), n = ahora.getHours() * 60 + ahora.getMinutes(), fin = h * 60 + m;
-    const desde = c.desde.split(':').map(Number), ini = desde[0] * 60 + desde[1];
-    const pasado = fin >= ini ? n >= fin || n < ini - 60 : (n >= fin && n < ini - 60);
-    return pasado ? c : null;
+  // Corte que le toca a este celular: el del responsable o el que pidió el responsable del grupo
+  function corteActual() {
+    const g = cebGrupo();
+    if (g && g.miEstado === 'en_grupo' && !g.soyResponsable) {
+      if (!g.corte) return null;
+      const ya = (cebTurno().aportes || []).some(a => a.desde === g.corte.desde && a.hasta === g.corte.hasta && a.sync);
+      return ya ? null : Object.assign({ miembro: true }, g.corte);
+    }
+    const t = leer('ceb_turno'); if (!t || !t.inicioEnviado || (t.partes || []).length) return null;
+    return corteSiguiente(t);
+  }
+  // Aviso 3 minutos antes del corte: banner grande, sonido, vibración y notificación del celular
+  const minDe = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+  function estadoCorte() {
+    const c = corteActual(); if (!c) return null;
+    const ahora = new Date(), n = ahora.getHours() * 60 + ahora.getMinutes(), fin = minDe(c.hasta);
+    const falta = (fin - n + 1440) % 1440, paso = (n - fin + 1440) % 1440;
+    if (falta > 0 && falta <= 3) return Object.assign({ falta }, c);
+    if (paso <= 120) return Object.assign({ falta: 0 }, c);
+    return null;
+  }
+  function sonar() {
+    try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) { }
+    try {
+      const A = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.45, 0.9].forEach(t0 => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; g.gain.value = 0.25; o.connect(g); g.connect(A.destination); o.start(A.currentTime + t0); o.stop(A.currentTime + t0 + 0.3); });
+    } catch (e) { }
   }
   function avisoCorte() {
     document.querySelectorAll('.aviso-corte').forEach(x => x.remove());
-    if (location.hash === '#ceb-hora') return;
-    const c = cebCorteVencido(); if (!c) return;
+    const c = estadoCorte(); if (!c) return;
+    const clave = c.desde + '-' + c.hasta;
+    if (leer('ceb_avisado') !== clave) {
+      guardar('ceb_avisado', clave); sonar();
+      const txt = c.falta ? 'Faltan ' + c.falta + ' minuto(s) para el corte de ' + c.desde + ' a ' + c.hasta + ' horas.' : 'Ya toca el corte de ' + c.desde + ' a ' + c.hasta + ' horas.';
+      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.showNotification('CEBAF · Reporte por hora', { body: txt, tag: 'corte-ceb', renotify: true, requireInteraction: true, vibrate: [400, 200, 400] })).catch(() => {});
+    }
+    if (location.hash === '#ceb-hora' || (c.miembro && /^#(cebaf)?$/.test(location.hash) && document.getElementById('mEnv'))) return;
     const main = document.querySelector('main'); if (!main) return;
-    const d = document.createElement('a'); d.className = 'aviso-corte'; d.href = '#ceb-hora';
-    d.innerHTML = ico('campana', 28) + '<span><b>Toca enviar el reporte por hora de CEBAF</b><small>Corte de ' + c.desde + ' a ' + c.hasta + ' horas. Toca aquí para llenarlo.</small></span>';
+    const d = document.createElement('a'); d.className = 'aviso-corte'; d.href = c.miembro ? '#cebaf' : '#ceb-hora';
+    d.innerHTML = ico('campana', 28) + '<span><b>' + (c.falta ? 'En ' + c.falta + ' minuto(s) toca el reporte por hora' : 'Toca enviar el reporte por hora de CEBAF') + '</b><small>Corte de ' + c.desde + ' a ' + c.hasta + ' horas. Toca aquí para ' + (c.miembro ? 'enviar tus cantidades.' : 'llenarlo.') + '</small></span>';
     main.prepend(d);
   }
-  setInterval(avisoCorte, 60000);
+  setInterval(avisoCorte, 15000);
+  const botonAvisos = () => 'Notification' in window && Notification.permission === 'default' ? '<button class="btn sec chico" id="bAvisos" style="margin-top:10px">' + ico('campana', 18) + 'Activar avisos del celular</button>' : '';
+  function enlazarAvisos() { const b = document.getElementById('bAvisos'); if (b) b.onclick = () => Notification.requestPermission().then(r => { toast(r === 'granted' ? 'Avisos activados.' : 'No se activaron los avisos.'); b.remove(); }); }
 
   const stepper = (k, l, v) => '<div class="paso-n"><span>' + l + '</span><div class="pn"><button type="button" data-menos="' + k + '" aria-label="Menos">−</button><input id="q_' + k + '" type="number" min="0" inputmode="numeric" value="' + (v || 0) + '"><button type="button" data-mas="' + k + '" aria-label="Más">+</button></div></div>';
   function enlazarSteppers(raiz, alCambiar) {
@@ -1584,6 +1650,7 @@
       '<p class="ayuda">Si aceptas, en cada corte solo llenarás tus cantidades y se las enviarás. El responsable suma todo y envía los reportes por WhatsApp.</p>' +
       '<button class="btn ok" id="gSi">' + ico('ok', 20) + 'Aceptar</button><button class="btn sec" id="gNo">Rechazar</button><p class="ayuda">Si rechazas, trabajarás solo, con tus propios reportes.</p></div>', v => {
       const responder = acepta => conCarga(v.querySelector(acepta ? '#gSi' : '#gNo'), async () => {
+        if (acepta && operativoActivo() === 'ter') throw new Error('Primero termina tu operativo de Terminales.');
         const r = await api('grupoResponder', { token, apartado: 'cebaf', grupo: g.id, acepta });
         guardarCebGrupo(r.grupo); v.remove(); invCebAbierta = false;
         toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
@@ -1602,20 +1669,27 @@
     const mio = c ? t.aportes.find(a => a.desde === c.desde && a.hasta === c.hasta) : null;
     const d = t.aporteBorrador && c && t.aporteBorrador.desde === c.desde && t.aporteBorrador.hasta === c.hasta ? t.aporteBorrador : { desde: c && c.desde, hasta: c && c.hasta, q: mio ? Object.assign({}, mio.q) : {}, hayAc: !!(mio && (mio.q.acTtp || mio.q.acTtm)) };
     const pendSync = t.aportes.filter(a => !a.sync).length;
+    const fv = leer('ceb_frec_visto'), cambioFrec = fv && g.frec && fv !== g.frec;
+    if (!fv && g.frec) guardar('ceb_frec_visto', g.frec);
     app.innerHTML = '<header class="top"><button class="back" data-ir="internacional" aria-label="Volver">' + ico('atras') + '</button><div class="tt"><h1>CEBAF · Grupo operativo</h1><small>Responsable: ' + esc(g.nombreResponsable) + '</small></div>' + redPill() + '</header><main class="con-pie">' +
+      (cambioFrec ? '<div class="aviso info recordar" id="mFrec">' + ico('reloj', 22) + '<span>' + esc(g.nombreResponsable) + ' cambió la frecuencia: ahora el reporte es <b>' + frecTxt(g.frec) + '</b>. Toca para cerrar.</span></div>' : '') +
       (yo.recordar && c && !(mio && mio.sync) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
       (g.miEstado === 'invitado' ? '<div class="card" style="text-align:center"><p>Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.</p><button class="btn" id="mInv">Ver invitación</button></div></main>' + nav('inicio') :
       (!c ? '<div class="card" style="text-align:center"><h2>Esperando el rango del corte</h2><p class="ayuda">Cuando el responsable fije el rango, aquí llenarás tus cantidades.</p><button class="btn sec" id="mAct">Actualizar</button></div>' :
-        '<div class="total-azul"><div><b>Corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas</b><small>' + (mio ? (mio.sync ? 'Ya enviado al responsable · puedes corregirlo' : 'Guardado · se envía al tener señal') : 'Llena tus cantidades de este rango') + '</small></div><span id="mTot">0</span></div>' +
+        '<div class="total-azul"><div><b>Corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas</b><small>Frecuencia: ' + frecTxt(g.frec || 60) + '</small><small>' + (mio ? (mio.sync ? 'Ya enviado al responsable · puedes corregirlo' : 'Guardado · se envía al tener señal') : 'Llena tus cantidades de este rango') + '</small></div><span id="mTot">0</span></div>' +
         '<section class="card"><div class="u-head"><h2>Mis intervenciones</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div><div class="pasos-n">' + CEB_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
         '<section class="card"><h2>Actas de control</h2><p class="ayuda">¿Cuenta con actas de control?</p>' + seg('mAcSN', [['si', 'Sí'], ['no', 'No']], d.hayAc ? 'si' : 'no') +
         '<div id="mAcBox" class="pasos-n' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>') +
       (t.aportes.length ? '<div class="sec-title">Mis cortes enviados (' + t.aportes.length + ')</div>' + t.aportes.slice().reverse().map(a => '<div class="card corte"><b>' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</b><span>' + p2(totalCorte(a.q)) + (a.sync ? ' · Enviado' : ' · Por enviar') + '</span></div>').join('') : '') +
       (pendSync ? '<p class="ayuda">' + pendSync + ' corte(s) aún no llegan al responsable: se envían solos cuando tengas señal.</p>' : '') +
-      '<p class="ayuda" style="text-align:center">El responsable suma las cantidades de todos y envía los reportes por WhatsApp.</p></main>' +
+      '<p class="ayuda" style="text-align:center">El responsable suma las cantidades de todos y envía los reportes por WhatsApp.</p>' + botonAvisos() +
+      '<button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' +
       (c ? pie('<button class="btn ok" id="mEnv">' + ico('enviar', 20) + (mio ? 'Enviar corrección' : 'Enviar al responsable') + '</button>', true) : '') + nav('inicio'));
     const $ = s => document.getElementById(s);
     if ($('mInv')) $('mInv').onclick = () => { invCebAbierta = false; revisarInvitacionCeb(); };
+    if ($('mFrec')) $('mFrec').onclick = () => { guardar('ceb_frec_visto', g.frec); $('mFrec').remove(); };
+    enlazarAvisos();
+    if ($('bSalirG')) $('bSalirG').onclick = () => salirDelGrupo('ceb', g);
     if ($('mAct')) $('mAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncCeb(); V.cebaf(); });
     if (!c || g.miEstado !== 'en_grupo') return;
     const leerM = () => {
@@ -1641,9 +1715,9 @@
     const llegaron = aportesDe(g, desde, hasta);
     const fila = m => {
       const a = llegaron.find(x => x.su === m.su);
-      const est = m.estado === 'sin_app' ? '<span class="tag info">Sin app · súmalo tú</span>' : m.estado === 'invitado' ? '<span class="tag pend">Aún no acepta</span>' : m.estado === 'rechazo' ? '<span class="tag off">Rechazó</span>' :
+      const est = m.estado === 'sin_app' ? '<span class="tag info">Sin app · súmalo tú</span>' : m.estado === 'invitado' ? '<span class="tag pend">Aún no acepta</span>' : m.estado === 'rechazo' ? '<span class="tag off">Rechazó</span>' : m.estado === 'salio' ? '<span class="tag off">Salió del grupo</span>' :
         a ? '<span class="tag ok">Envió · ' + p2(totalCorte(a.q)) + '</span>' : '<span class="tag pend">Falta</span>';
-      const rec = m.estado !== 'sin_app' && m.estado !== 'rechazo' && !a ? '<button class="btn sec m0 chico" data-recordar="' + esc(m.su) + '">' + ico('campana', 18) + (m.recordar ? 'Recordado ' + esc(m.recordar) : 'Recordar') + '</button>' : '';
+      const rec = m.estado !== 'sin_app' && m.estado !== 'rechazo' && m.estado !== 'salio' && !a ? '<button class="btn sec m0 chico" data-recordar="' + esc(m.su) + '">' + ico('campana', 18) + (m.recordar ? 'Recordado ' + esc(m.recordar) : 'Recordar') + '</button>' : '';
       return '<div class="persona-a"><div><b>' + esc(m.nombre) + '</b>' + est + '</div><div class="pd">' + rec + '</div></div>';
     };
     const faltan = ms.filter(m => m.estado === 'en_grupo' && !llegaron.some(a => a.su === m.su)).length;
@@ -1702,6 +1776,8 @@
       '<section class="card"><h2>1. Horario y lugar</h2><label>Lugar fijo</label><div class="lugar-fijo">' + ico('ruta', 20) + CEB_LUGAR + '</div>' +
       '<div class="dos"><div>' + campo('cFI', 'Fecha de inicio', '<input id="cFI" type="date" value="' + fISO(d.fIni) + '">') + '</div><div>' + campo('cHI', 'Hora de inicio', '<input id="cHI" type="time" value="' + esc(d.hIni) + '">') + '</div></div>' +
       '<div class="dos"><div>' + campo('cFF', 'Fecha de término', '<input id="cFF" type="date" value="' + fISO(d.fFin) + '">') + '</div><div>' + campo('cHF', 'Hora de término', '<input id="cHF" type="time" value="' + esc(d.hFin) + '">') + '</div></div>' +
+      '<label style="margin-top:14px">Frecuencia del reporte por hora</label>' + seg('cFrec', FRECS.map(f => [String(f[0]), f[1]]), String(d.frec || 60)) +
+      '<p class="ayuda">La puedes cambiar durante el turno. Tu grupo ve la hora de cada corte.</p>' +
       '<div class="aviso info chico" style="margin-top:14px"><span>Responsable: <b>' + esc(nombreCompleto(usuario)) + '</b> · Cell Inst: ' + esc(usuario.telefono) + '</span></div></section>' +
       '<section class="card"><div class="u-head"><h2>2. Inspectores acompañantes</h2><span class="tag info">' + p2(d.personal.length) + '</span></div><p class="ayuda">¿Cuenta con personal a cargo?</p>' + seg('cPersSN', [['si', 'Sí'], ['no', 'No']], d.hayPers ? 'si' : 'no') +
       '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '><div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
@@ -1731,6 +1807,7 @@
       if (n === 'cPersSN') { d.hayPers = si; if (!si) d.personal = []; $('cPersBox').classList.toggle('oculto', !si); }
       if (n === 'cPolSN') { d.hayPol = si; $('cPolBox').classList.toggle('oculto', !si); }
       if (n === 'cInstSN') { d.hayInst = si; $('cInstBox').classList.toggle('oculto', !si); }
+      if (n === 'cFrec') d.frec = Number(x);
       leerC(); });
     const pintarRes = () => {
       const q = $('cBus').value.trim().toLowerCase(), ya = new Set(d.personal.map(x => x.su));
@@ -1755,7 +1832,7 @@
       campoErr('cHI', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('cHF', d.hFin ? '' : 'Escribe la hora de término.');
       if (!d.hIni || !d.hFin || !d.fIni || !d.fFin) throw new Error('Completa las fechas y horas del turno.');
       if (d.hayPol && !(d.pnpCom + d.pnpCar)) throw new Error('Escribe cuántos efectivos policiales hay, o marca "No".');
-      return { fIni: d.fIni, hIni: d.hIni, fFin: d.fFin, hFin: d.hFin, personal: d.personal, pnpCom: d.pnpCom, pnpCar: d.pnpCar, mpz: d.mpz, senasa: d.senasa, insts: d.insts, incExtra: d.incExtra,
+      return { fIni: d.fIni, hIni: d.hIni, fFin: d.fFin, hFin: d.hFin, frec: Number(d.frec) || 60, personal: d.personal, pnpCom: d.pnpCom, pnpCar: d.pnpCar, mpz: d.mpz, senasa: d.senasa, insts: d.insts, incExtra: d.incExtra,
         resp: { su: usuario.su, nombre: nombreCompleto(usuario), tel: usuario.telefono } };
     };
     $('cVista').onclick = () => { try { const f = final(); const tt = cebTurno(); tt.inicio = f; guardarCeb(tt); vistaWsp('Reporte inicial · CEBAF', textoCebInicio(f), () => enviarCebInicio()); } catch (e) { toast(e.message); } };
@@ -1787,16 +1864,15 @@
     const t = cebTurno(), g = cebGrupo() && cebGrupo().soyResponsable ? cebGrupo() : null;
     if (!t.inicioEnviado) { app.innerHTML = top('Reporte por hora', 'CEBAF · Corte horario', 'cebaf') + '<main><div class="card" style="text-align:center"><h2>Primero envía el reporte inicial</h2><p>Los cortes empiezan a la hora de inicio del turno.</p><button class="btn" data-ir="ceb-inicio">Ir al reporte inicial</button></div></main>' + nav('inicio'); return; }
     const sig = corteSiguiente(t);
-    const d = t.horaBorrador || { modo: t.rec.modo || 'hora', desde: sig.desde, hasta: sig.hasta, q: {}, hayAc: false, obsTipo: 'Baja afluencia vehicular', obsOtro: '' };
-    if (d.modo === 'hora') { d.desde = sig.desde; d.hasta = sig.hasta; }
+    const d = t.horaBorrador || { q: {}, hayAc: false, obsTipo: 'Baja afluencia vehicular', obsOtro: '' };
+    d.desde = sig.desde; d.hasta = sig.hasta;
     const guardarB = () => { const tt = cebTurno(); tt.horaBorrador = d; guardarCeb(tt); };
     const obsOps = ['Baja afluencia vehicular', 'Ninguna', 'Otros'];
     app.innerHTML = top('Reporte por hora', 'CEBAF · Corte horario', 'cebaf') + '<main class="con-pie">' +
       '<div class="total-azul"><div><b>Total de intervenciones</b><small>Calculado automáticamente</small></div><span id="hTot">0</span></div>' +
-      '<section class="card"><h2>Rango de tiempo</h2>' + seg('hModo', [['hora', 'Cada hora'], ['rango', 'Rango propio']], d.modo) +
-      '<div class="dos" style="margin-top:12px"><div>' + campo('hDe', 'Desde', '<input id="hDe" type="time" value="' + esc(d.desde) + '"' + (d.modo === 'hora' ? ' readonly' : '') + '>') + '</div><div>' + campo('hA', 'Hasta', '<input id="hA" type="time" value="' + esc(d.hasta) + '"' + (d.modo === 'hora' ? ' readonly' : '') + '>') + '</div></div>' +
-      '<label class="interruptor" style="margin:14px 0 0"><span>Recordatorio del corte<small class="ayuda" style="display:block;font-weight:400">Aviso grande en la app al cumplir el corte</small></span><input type="checkbox" id="hRec"' + (t.rec.on ? ' checked' : '') + '><i></i></label>' +
-      (t.rec.on ? '<div class="aviso pend chico" style="margin:10px 0 0">' + ico('reloj', 20) + '<span>Pon también una alarma en tu teléfono para las <b>' + esc(d.hasta) + ' horas</b>: con el teléfono en reposo, los avisos pueden llegar tarde.</span></div>' : '') + '</section>' +
+      '<section class="card"><h2>Rango de tiempo</h2><label>Frecuencia</label>' + seg('hFrec', FRECS.map(f => [String(f[0]), f[1]]), String(frecDe(t))) +
+      '<div class="dos" style="margin-top:12px"><div>' + campo('hDe', 'Desde', '<input id="hDe" type="time" value="' + esc(d.desde) + '" readonly>') + '</div><div>' + campo('hA', 'Hasta', '<input id="hA" type="time" value="' + esc(d.hasta) + '" readonly>') + '</div></div>' +
+      '<div class="aviso pend chico" style="margin:12px 0 0">' + ico('reloj', 20) + '<span>La app avisa 3 minutos antes del corte' + (g ? ', a ti y a tu grupo' : '') + '. Pon también una alarma en tu teléfono para las <b>' + esc(sumaMin(d.hasta, -3)) + ' horas</b>: con el teléfono bloqueado, el aviso puede llegar tarde.</span></div>' + botonAvisos() + '</section>' +
       (g ? personalCorte(g, d.desde, d.hasta) : '') +
       '<section class="card"><div class="u-head"><h2>' + (g ? 'Mis intervenciones' : 'Categorías CEBAF') + '</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div><div class="pasos-n">' + CEB_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
       '<section class="card"><h2>Actas de control</h2><p class="ayuda">¿Cuenta con actas de control?</p>' + seg('hAcSN', [['si', 'Sí'], ['no', 'No']], d.hayAc ? 'si' : 'no') +
@@ -1814,11 +1890,19 @@
     };
     app.querySelector('main').addEventListener('input', leerH); enlazarSteppers(app, leerH); leerH();
     enlazarSeg(app, (n, x) => {
-      if (n === 'hModo') { d.modo = x; const tt = cebTurno(); tt.rec.modo = x; tt.horaBorrador = d; guardarCeb(tt); return V['ceb-hora'](); }
+      if (n === 'hFrec') {
+        const nueva = Number(x); if (nueva === frecDe(t)) return;
+        ventana('<h3>Cambiar la frecuencia</h3><p>El reporte por hora pasará a ser <b>' + frecTxt(nueva) + '</b>. El próximo corte será de ' + esc(d.desde) + ' a ' + esc(sumaMin(d.desde, nueva)) + ' horas.</p>' + (g ? '<p class="ayuda">Tu grupo verá el cambio y el nuevo corte.</p>' : '') +
+          '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="fCam">Cambiar</button></div>', w => {
+          w.querySelector('[data-cerrar]').addEventListener('click', () => V['ceb-hora']());
+          w.querySelector('#fCam').onclick = () => { const tt = cebTurno(); tt.inicio.frec = nueva; tt.horaBorrador = d; guardarCeb(tt); w.remove(); toast('Frecuencia: ' + frecTxt(nueva) + '.'); V['ceb-hora'](); };
+        });
+        return;
+      }
       if (n === 'hAcSN') { d.hayAc = x === 'si'; $('hAcBox').classList.toggle('oculto', !d.hayAc); leerH(); }
     });
     app.querySelectorAll('[data-obs]').forEach(b => b.onclick = () => { d.obsTipo = b.dataset.obs; app.querySelectorAll('[data-obs]').forEach(y => y.classList.toggle('on', y === b)); $('hOtroBox').classList.toggle('oculto', d.obsTipo !== 'Otros'); guardarB(); });
-    $('hRec').onchange = e => { const tt = cebTurno(); tt.rec.on = e.target.checked; tt.horaBorrador = d; guardarCeb(tt); V['ceb-hora'](); };
+    enlazarAvisos();
     const final = () => {
       leerH();
       if (!/^\d{2}:\d{2}$/.test(d.desde) || !/^\d{2}:\d{2}$/.test(d.hasta)) throw new Error('Escribe el rango del corte.');
@@ -1840,8 +1924,8 @@
       let tRango = null;
       const publicar = () => { clearTimeout(tRango); tRango = setTimeout(() => {
         const gg = cebGrupo(); if (!/^\d{2}:\d{2}$/.test(d.desde) || !/^\d{2}:\d{2}$/.test(d.hasta) || !navigator.onLine) return;
-        if (gg && gg.corte && gg.corte.desde === d.desde && gg.corte.hasta === d.hasta) return;
-        api('cebRango', { token, desde: d.desde, hasta: d.hasta }).then(r => { guardarCebGrupo(r.grupo); }).catch(() => {});
+        if (gg && gg.corte && gg.corte.desde === d.desde && gg.corte.hasta === d.hasta && gg.frec === frecDe(t)) return;
+        api('cebRango', { token, desde: d.desde, hasta: d.hasta, frec: frecDe(t) }).then(r => { guardarCebGrupo(r.grupo); }).catch(() => {});
       }, 800); };
       publicar(); $('hDe').addEventListener('change', publicar); $('hA').addEventListener('change', publicar);
       $('hAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncCeb(); V['ceb-hora'](); });
@@ -1968,6 +2052,10 @@
     }
     if (ruta === 'admin') pendienteAdmin = null;
     if (token && usuario && RUTA_FUNC(ruta) && !puede(RUTA_FUNC(ruta))) { toast('Ese apartado no está habilitado para ti.'); return ir('inicio'); }
+    if (token && usuario && usuario.estado === 'habilitado') {
+      const op = operativoActivo(), ap = apartadoDe(ruta);
+      if (op && ap && ap !== op) { toast('Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.'); return ir(op === 'ter' ? 'terminales' : 'cebaf'); }
+    }
     window.scrollTo(0, 0);
     V[ruta](param);
     try { avisoCorte(); } catch (e) { }
