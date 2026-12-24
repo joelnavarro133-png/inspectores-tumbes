@@ -91,7 +91,7 @@
     app.innerHTML = '<div class="ingreso"><div class="logo">' + ico('lista', 40) + '</div><h1>InspectApp</h1>' +
       '<p class="lema">Reportes de operativos de transporte terrestre en Tumbes, listos para enviar por WhatsApp con un toque.</p>' +
       '<div class="card"><h2>Acceso autorizado</h2><p>Ingresa con tu código SU y tu contraseña.</p>' +
-      '<div id="panelSU"><label for="iSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="iSU" inputmode="numeric" maxlength="6" placeholder="006123" autocomplete="username"></div>' +
+      '<div id="panelSU"><label for="iSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="iSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos" autocomplete="username"></div>' +
       '<label for="iClave">Contraseña</label><div class="campo"><input id="iClave" type="password" autocomplete="current-password" placeholder="Tu contraseña"></div>' +
       '<button class="btn" id="bEntrar">Ingresar</button><p class="ayuda">¿Olvidaste tu contraseña? Pídele al administrador que la restablezca.</p></div>' +
       '<button class="btn sec" id="bCrear">' + ico('persona_mas') + 'Crear usuario</button>' +
@@ -117,7 +117,7 @@
       fila('rNombres', 'Nombres', '<input id="rNombres" autocomplete="given-name" value="' + esc(d.nombres) + '" placeholder="Ejemplo: Carlos Alberto">') +
       fila('rApellidos', 'Apellidos', '<input id="rApellidos" autocomplete="family-name" value="' + esc(d.apellidos) + '" placeholder="Ejemplo: Mendoza Quispe">') +
       '</div><div class="card"><h2>Datos institucionales</h2>' +
-      fila('rSU', 'Código SU', '<span class="pre">SU</span><input id="rSU" inputmode="numeric" maxlength="6" value="' + esc((d.su || '').replace(/^SU/, '')) + '" placeholder="006123">', 'Revísalo bien, después no podrás cambiarlo.') +
+      fila('rSU', 'Código SU', '<span class="pre">SU</span><input id="rSU" inputmode="numeric" maxlength="6" value="' + esc((d.su || '').replace(/^SU/, '')) + '" placeholder="6 dígitos">', 'Revísalo bien, después no podrás cambiarlo.') +
       fila('rTel', 'Teléfono institucional', '<span class="pre">+51</span><input id="rTel" inputmode="tel" maxlength="9" value="' + esc(d.telefono) + '" placeholder="9XXXXXXXX">') +
       fila('rCargo', 'Cargo', '<select id="rCargo">' + ['Inspector', 'Jefe de grupo'].map(c => '<option' + (d.cargo === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>') +
       fila('rSede', 'Sede o región', '<select id="rSede">' + ['Tumbes', 'Piura', 'Lima', 'Tacna'].map(c => '<option' + ((d.sede || 'Tumbes') === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>') +

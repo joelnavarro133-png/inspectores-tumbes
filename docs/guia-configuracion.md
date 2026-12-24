@@ -12,7 +12,7 @@ Los nombres de los botones de Google pueden variar un poco; si alguno no coincid
    https://raw.githubusercontent.com/joelnavarro133-png/inspectores-tumbes/main/servidor/Code.gs
 4. Al inicio del código, en `CONFIG`, reemplaza:
    - `PON_AQUI_EL_CORREO_DEL_ADMINISTRADOR` por el correo donde quieres recibir los avisos de usuarios nuevos.
-   - `PON_AQUI_TU_CODIGO_SU` por tu código SU completo (ejemplo: `SU006123`). Quien se registre con ese código queda como administrador habilitado.
+   - `PON_AQUI_TU_CODIGO_SU` por tu código SU completo (SU seguido de 6 dígitos). Quien se registre con ese código queda como administrador habilitado.
    Respeta las comillas simples. Toca el ícono de guardar.
 5. Arriba, elige la función **configurar** y toca **Ejecutar**. Google pedirá permisos:
    - Toca **Revisar permisos** y elige tu cuenta.
