@@ -1573,10 +1573,10 @@
   const totalCorte = q => CEB_ALL.reduce((s, x) => s + (Number(q[x[0]]) || 0), 0);
   // Detalle de lo que un inspector registró en un corte del grupo
   function detalleCorte(a) {
-    ventana('<h3>Corte de ' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</h3>' + (a.resp ? '<p class="ayuda">Grupo de ' + esc(a.resp) + '</p>' : '') +
-      '<div class="sec-title">Mis intervenciones</div>' + CEB_IC.map(x => '<div class="fila-det"><span>' + x[1] + '</span><b>' + p2(Number(a.q[x[0]]) || 0) + '</b></div>').join('') +
+    ventana('<h3>Corte de ' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</h3>' + (a.resp ? '<p class="ayuda">Grupo de ' + esc(a.resp) + '</p>' : '') + (a.nombre ? '<p class="ayuda">Enviado por <b>' + esc(a.nombre) + '</b></p>' : '') +
+      '<div class="sec-title">' + (a.nombre ? 'Intervenciones' : 'Mis intervenciones') + '</div>' + CEB_IC.map(x => '<div class="fila-det"><span>' + x[1] + '</span><b>' + p2(Number(a.q[x[0]]) || 0) + '</b></div>').join('') +
       '<div class="sec-title">Actas de control</div>' + CEB_AC.map(x => '<div class="fila-det"><span>' + x[1] + '</span><b>' + p2(Number(a.q[x[0]]) || 0) + '</b></div>').join('') +
-      '<div class="fila-det total"><span>Total</span><b>' + p2(totalCorte(a.q)) + '</b></div><p class="ayuda">' + (a.sync ? 'Enviado al responsable.' : 'Aún no llega al responsable: se envía al tener señal.') + '</p><button class="btn sec" data-cerrar>Cerrar</button>');
+      '<div class="fila-det total"><span>Total</span><b>' + p2(totalCorte(a.q)) + '</b></div>' + (a.nombre ? '' : '<p class="ayuda">' + (a.sync ? 'Enviado al responsable.' : 'Aún no llega al responsable: se envía al tener señal.') + '</p>') + '<button class="btn sec" data-cerrar>Cerrar</button>');
   }
   const listaMisCortes = (lista, id) => lista.slice().reverse().map((a, i) => '<button class="card corte toca" data-' + id + '="' + (lista.length - 1 - i) + '"><b>' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</b><span>' + p2(totalCorte(a.q)) + (a.sync ? ' · Enviado' : ' · Por enviar') + ' ' + ico('flecha', 16) + '</span></button>').join('');
   // Frecuencia fija del reporte por hora (minutos); el responsable la elige y la puede cambiar en el turno
@@ -1752,20 +1752,32 @@
   }
 
   // Lista del personal en el reporte por hora del responsable
+  // Botoncitos del personal: punto verde si ya envió, rojo si falta. Al tocar uno se ve lo que envió.
+  const nombreCorto = n => String(n || '').trim().split(/\s+/).slice(0, 2).join(' ');
   function personalCorte(g, desde, hasta) {
     const ms = (g.miembros || []);
     if (!ms.length) return '';
     const llegaron = aportesDe(g, desde, hasta);
-    const fila = m => {
+    const chip = m => {
       const a = llegaron.find(x => x.su === m.su);
-      const est = m.estado === 'sin_app' ? '<span class="tag info">Sin app · súmalo tú</span>' : m.estado === 'invitado' ? '<span class="tag pend">Aún no acepta</span>' : m.estado === 'rechazo' ? '<span class="tag off">Rechazó</span>' : m.estado === 'salio' ? '<span class="tag off">Salió del grupo</span>' :
-        a ? '<span class="tag ok">Envió · ' + p2(totalCorte(a.q)) + '</span>' : '<span class="tag pend">Falta</span>';
-      const rec = m.estado !== 'sin_app' && m.estado !== 'rechazo' && m.estado !== 'salio' && !a ? '<button class="btn sec m0 chico" data-recordar="' + esc(m.su) + '">' + ico('campana', 18) + (m.recordar ? 'Recordado ' + esc(m.recordar) : 'Recordar') + '</button>' : '';
-      return '<div class="persona-a"><div><b>' + esc(m.nombre) + '</b>' + est + '</div><div class="pd">' + rec + '</div></div>';
+      const cls = a ? 'ok' : m.estado === 'en_grupo' ? 'falta' : 'off';
+      const sub = a ? p2(totalCorte(a.q)) : m.estado === 'sin_app' ? 'Sin app' : m.estado === 'invitado' ? 'No acepta' : m.estado === 'rechazo' ? 'Rechazó' : m.estado === 'salio' ? 'Salió' : 'Falta';
+      return '<button type="button" class="chip-insp ' + cls + '" data-insp="' + esc(m.su) + '"><i></i><span>' + esc(nombreCorto(m.nombre)) + '<small>' + sub + '</small></span></button>';
     };
     const faltan = ms.filter(m => m.estado === 'en_grupo' && !llegaron.some(a => a.su === m.su)).length;
-    return '<section class="card"><div class="u-head"><h2>Personal del corte</h2><button class="link" id="hAct">Actualizar</button></div><p class="ayuda">Tu personal llena sus cantidades de ' + esc(desde) + ' a ' + esc(hasta) + ' horas. Aquí ves quién ya envió.</p>' + ms.map(fila).join('') +
-      '<div class="dos" style="margin-top:10px"><div class="kpi4"><small>Del personal</small><b>' + p2(llegaron.reduce((s, a) => s + totalCorte(a.q), 0)) + '</b></div><div class="kpi4' + (faltan ? ' pend' : ' ok') + '"><small>Faltan</small><b>' + p2(faltan) + '</b></div></div></section>';
+    return '<section class="card"><div class="u-head"><h2>Personal del corte</h2><span class="tag ' + (faltan ? 'pend' : 'ok') + '">' + (faltan ? 'Faltan ' + p2(faltan) : 'Todos enviaron') + '</span></div>' +
+      '<div class="chips-insp">' + ms.map(chip).join('') + '</div><p class="ayuda" style="margin-bottom:0">Verde: ya envió · Rojo: falta. Toca un inspector para ver lo que envió o recordarle. Se actualiza solo.</p></section>';
+  }
+  function verInspCorte(g, su, desde, hasta, alRecordar) {
+    const m = (g.miembros || []).find(x => x.su === su); if (!m) return;
+    const a = aportesDe(g, desde, hasta).find(x => x.su === su);
+    if (a) return detalleCorte({ desde, hasta, q: a.q, nombre: m.nombre });
+    const puedeRec = m.estado !== 'sin_app' && m.estado !== 'rechazo' && m.estado !== 'salio';
+    const est = m.estado === 'sin_app' ? 'No tiene la app: suma tú sus cantidades.' : m.estado === 'invitado' ? 'Aún no acepta la invitación al grupo.' : m.estado === 'rechazo' ? 'Rechazó la invitación al grupo.' : m.estado === 'salio' ? 'Salió del grupo.' : 'Aún no envía sus cantidades de este corte.';
+    ventana('<h3>' + esc(m.nombre) + '</h3><p>Corte de ' + esc(desde) + ' a ' + esc(hasta) + ' horas.</p><p class="ayuda">' + est + '</p>' +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cerrar</button>' + (puedeRec ? '<button class="btn" id="iRec">' + ico('campana', 18) + (m.recordar ? 'Recordar otra vez' : 'Recordar') + '</button>' : '') + '</div>' + (m.recordar ? '<p class="ayuda">Recordado a las ' + esc(m.recordar) + '.</p>' : ''), w => {
+      if (w.querySelector('#iRec')) w.querySelector('#iRec').onclick = e => conCarga(e.currentTarget, async () => { await alRecordar(su); w.remove(); });
+    });
   }
   const sumarQ = (propio, aps) => { const q = {}; CEB_ALL.forEach(x => { q[x[0]] = (Number(propio[x[0]]) || 0) + aps.reduce((s, a) => s + (Number(a.q[x[0]]) || 0), 0); }); return q; };
 
@@ -1913,16 +1925,18 @@
     d.desde = sig.desde; d.hasta = sig.hasta;
     const guardarB = () => { const tt = cebTurno(); tt.horaBorrador = d; guardarCeb(tt); };
     const obsOps = ['Baja afluencia vehicular', 'Ninguna', 'Otros'];
+    const apsG = g ? aportesDe(g, d.desde, d.hasta) : [], delGrupo = sumarQ({}, apsG), grupoAc = CEB_AC.reduce((s, x) => s + delGrupo[x[0]], 0);
+    const stepperG = (k, l, v) => !g ? stepper(k, l, v) : stepper(k, l, v).replace('<span>' + l + '</span>', '<span>' + l + '<small class="grp" id="gq_' + k + '"></small></span>');
     app.innerHTML = top('Reporte por hora', 'CEBAF · Corte horario', 'cebaf') + '<main class="con-pie">' +
-      '<div class="total-azul"><div><b>Total de intervenciones</b><small>Calculado automáticamente</small></div><span id="hTot">0</span></div>' +
+      '<div class="total-azul"><div><b>' + (g ? 'Total general del corte' : 'Total de intervenciones') + '</b><small id="hTotDet">Calculado automáticamente</small></div><span id="hTot">0</span></div>' +
+      (g ? personalCorte(g, d.desde, d.hasta) : '') +
       '<section class="card"><h2>Rango de tiempo</h2><label>Frecuencia</label>' + seg('hFrec', FRECS.map(f => [String(f[0]), f[1]]), String(frecDe(t))) +
       '<div class="dos" style="margin-top:12px"><div>' + campo('hDe', 'Desde', '<input id="hDe" type="time" value="' + esc(d.desde) + '" readonly>') + '</div><div>' + campo('hA', 'Hasta', '<input id="hA" type="time" value="' + esc(d.hasta) + '" readonly>') + '</div></div>' +
       '<button class="btn sec chico" id="hCambiar" style="margin-top:10px">' + ico('editar', 18) + 'Cambiar horas de este corte</button>' +
       '<div class="aviso pend chico" style="margin:12px 0 0">' + ico('reloj', 20) + '<span>La app avisa 3 minutos antes del corte' + (g ? ', a ti y a tu grupo' : '') + '. Pon también una alarma en tu teléfono para las <b>' + esc(sumaMin(d.hasta, -3)) + ' horas</b>: con el teléfono bloqueado, el aviso puede llegar tarde.</span></div>' + botonAvisos() + '</section>' +
-      (g ? personalCorte(g, d.desde, d.hasta) : '') +
-      '<section class="card"><div class="u-head"><h2>' + (g ? 'Mis intervenciones' : 'Categorías CEBAF') + '</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div><div class="pasos-n">' + CEB_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
+      '<section class="card"><div class="u-head"><h2>' + (g ? 'Intervenciones del corte' : 'Categorías CEBAF') + '</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div>' + (g ? '<p class="ayuda">Pon tus cantidades. Debajo de cada apartado se suma lo que ya envió tu personal.</p>' : '') + '<div class="pasos-n">' + CEB_IC.map(x => stepperG(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
       '<section class="card"><h2>Actas de control</h2><p class="ayuda">¿Cuenta con actas de control?</p>' + seg('hAcSN', [['si', 'Sí'], ['no', 'No']], d.hayAc ? 'si' : 'no') +
-      '<div id="hAcBox" class="pasos-n' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
+      '<div id="hAcBox" class="pasos-n' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => stepperG(x[0], x[1], d.q[x[0]])).join('') + '</div>' + (g && !d.hayAc && grupoAc ? '<p class="ayuda" id="hAcGrupo">Tu personal registró ' + p2(grupoAc) + ' acta(s) de control: ya están en el total.</p>' : '') + '</section>' +
       '<section class="card"><h2>Observación</h2><div class="obs-ops">' + obsOps.map(o => '<button type="button" data-obs="' + o + '" class="' + (d.obsTipo === o ? 'on' : '') + '">' + o + '</button>').join('') + '</div>' +
       '<div id="hOtroBox"' + (d.obsTipo === 'Otros' ? '' : ' class="oculto"') + '><div class="campo" style="margin-top:10px"><input id="hOtro" placeholder="Especificar observación" value="' + esc(d.obsOtro) + '"></div></div></section>' +
       (t.horas.length ? '<div class="sec-title">Cortes enviados (' + t.horas.length + ')</div>' + t.horas.slice().reverse().map((x, i) => '<div class="card corte"><b>' + esc(x.desde) + ' a ' + esc(x.hasta) + ' horas</b><span>' + p2(totalCorte(x.q)) + ' intervenciones</span>' + (i === 0 && !t.partes.length ? '<button class="link" id="hDeshacer">Deshacer</button>' : '') + '</div>').join('') : '') +
@@ -1932,7 +1946,11 @@
       CEB_ALL.forEach(x => { d.q[x[0]] = Math.max(0, parseInt(($('q_' + x[0]) || {}).value, 10) || 0); });
       if (!d.hayAc) CEB_AC.forEach(x => { d.q[x[0]] = 0; });
       d.desde = val('hDe'); d.hasta = val('hA'); d.obsOtro = val('hOtro');
-      $('hTot').textContent = totalCorte(g ? sumarQ(d.q, aportesDe(g, d.desde, d.hasta)) : d.q); guardarB();
+      $('hTot').textContent = totalCorte(g ? sumarQ(d.q, apsG) : d.q); guardarB();
+      if (g) {
+        CEB_ALL.forEach(x => { const e = $('gq_' + x[0]); if (e) e.textContent = delGrupo[x[0]] ? '+' + delGrupo[x[0]] + ' del personal = ' + (d.q[x[0]] + delGrupo[x[0]]) : ''; });
+        $('hTotDet').textContent = 'Tú: ' + p2(totalCorte(d.q)) + ' · Personal: ' + p2(totalCorte(delGrupo)) + ' (' + apsG.length + ' envió' + (apsG.length === 1 ? '' : 'ron') + ')';
+      }
     };
     app.querySelector('main').addEventListener('input', leerH); enlazarSteppers(app, leerH); leerH();
     enlazarSeg(app, (n, x) => {
@@ -2002,12 +2020,12 @@
         api('cebRango', { token, desde: d.desde, hasta: d.hasta, frec: frecDe(t) }).then(r => { guardarCebGrupo(r.grupo); }).catch(() => {});
       }, 800); };
       publicar(); $('hDe').addEventListener('change', publicar); $('hA').addEventListener('change', publicar);
-      $('hAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncCeb(); V['ceb-hora'](); });
-      app.querySelectorAll('[data-recordar]').forEach(b => b.onclick = () => conCarga(b, async () => {
-        await api('grupoRecordar', { token, apartado: 'cebaf', su: b.dataset.recordar }); toast('Le aparecerá el recordatorio al abrir la app.');
-        const tl = telDe(b.dataset.recordar); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, envía tus cantidades del corte de ' + d.desde + ' a ' + d.hasta + ' horas en InspectApp (CEBAF).'), '_blank');
+      const recordar = async su => {
+        await api('grupoRecordar', { token, apartado: 'cebaf', su }); toast('Le aparecerá el recordatorio al abrir la app.');
+        const tl = telDe(su); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, envía tus cantidades del corte de ' + d.desde + ' a ' + d.hasta + ' horas en InspectApp (CEBAF).'), '_blank');
         await syncCeb(); V['ceb-hora']();
-      }));
+      };
+      app.querySelectorAll('[data-insp]').forEach(b => b.onclick = () => verInspCorte(cebGrupo() || g, b.dataset.insp, d.desde, d.hasta, recordar));
       const firma = JSON.stringify(g);
       syncCeb().then(() => { const g2 = cebGrupo(); if (location.hash === '#ceb-hora' && JSON.stringify(g2) !== firma && !document.querySelector('.velo') && !(document.activeElement && document.activeElement.matches('input'))) V['ceb-hora'](); });
     }
