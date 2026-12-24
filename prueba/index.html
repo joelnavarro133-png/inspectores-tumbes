@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E3A5F">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Prueba · Sistema para Inspectores</title>
+<style>
+:root{--azul:#1E3A5F;--verde:#15803D;--ambar:#B45309;--rojo:#B91C1C;--fondo:#F4F6FA;--borde:#D8DEE8;--texto:#1B2433;--suave:#5B6678}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto);font-size:16px}
+header{background:var(--azul);color:#fff;padding:16px 16px 18px;border-radius:0 0 16px 16px}
+header small{opacity:.8;font-size:13px}
+header h1{margin:2px 0 0;font-size:22px}
+main{padding:16px;max-width:480px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 4px;font-size:17px}
+.card p{margin:6px 0;color:var(--suave);font-size:14px;line-height:1.45}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;padding:14px;border:1px solid var(--borde);border-radius:10px;background:#F8FAFC}
+textarea{min-height:80px;resize:vertical}
+button{width:100%;min-height:52px;font:inherit;font-weight:600;border-radius:12px;border:0;background:var(--azul);color:#fff;margin-top:10px;cursor:pointer}
+button.sec{background:#fff;color:var(--azul);border:1px solid var(--borde)}
+button.ok{background:var(--verde)}
+.row{display:flex;gap:10px}.row button{flex:1}
+.estado{font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px;display:inline-block}
+.e-ok{background:#DCF3E2;color:var(--verde)}.e-pend{background:#FDEBD8;color:var(--ambar)}.e-mal{background:#FBE1E1;color:var(--rojo)}
+.chk{list-style:none;padding:0;margin:8px 0 0}
+.chk li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #EEF1F6;font-size:14px}
+.chk li:first-child{border-top:0}
+.chk b{font-weight:600;text-align:right}
+.aviso{background:#FDEBD8;border:1px solid #F3C9A0;color:#7A3A06;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-weight:600;display:none}
+.guardado{font-size:13px;color:var(--verde);font-weight:600;min-height:18px;margin-top:6px}
+ol{padding-left:20px;margin:6px 0;font-size:14px;line-height:1.5;color:var(--suave)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <small>Prueba en el teléfono institucional</small>
+  <h1>Sistema para Inspectores</h1>
+</header>
+<main>
+  <div class="aviso" id="avisoApp"></div>
+
+  <!-- Ingreso -->
+  <section class="card" id="vIngreso">
+    <h2>Ingresar (prueba)</h2>
+    <p>Esta prueba no usa todavía Google ni contraseñas reales. Escribe tu nombre y cualquier código SU.</p>
+    <label for="inNombre">Nombre completo</label>
+    <input id="inNombre" autocomplete="name" placeholder="Ejemplo: Carlos Mendoza">
+    <label for="inSU">Código SU</label>
+    <input id="inSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos, ejemplo 006123">
+    <button id="btnIngresar">Ingresar</button>
+  </section>
+
+  <div id="vApp" class="hidden">
+    <!-- 1. Sesión -->
+    <section class="card">
+      <h2>1. Sesión</h2>
+      <p id="txtSesion"></p>
+      <ul class="chk">
+        <li>Sesión abierta desde <b id="sDesde"></b></li>
+        <li>Veces que abriste la app sin volver a ingresar <b id="sAperturas"></b></li>
+        <li>Última vez que la abriste <b id="sUltima"></b></li>
+      </ul>
+      <button class="sec" id="btnSalir">Cerrar sesión</button>
+    </section>
+
+    <!-- 2. Guardado -->
+    <section class="card">
+      <h2>2. Guardado automático</h2>
+      <p>Escribe algo, cierra Chrome o bloquea el teléfono y vuelve. Lo escrito debe seguir aquí.</p>
+      <label for="fLugar">Terminal</label>
+      <input id="fLugar" data-campo placeholder="Ejemplo: Terminal Tumbes">
+      <label for="fPlaca">Placa</label>
+      <input id="fPlaca" data-campo placeholder="Ejemplo: T1B-942">
+      <label for="fPax">Pasajeros</label>
+      <input id="fPax" data-campo inputmode="numeric" placeholder="Ejemplo: 38">
+      <label for="fObs">Observación</label>
+      <textarea id="fObs" data-campo placeholder="Escribe una observación de prueba"></textarea>
+      <div class="guardado" id="txtGuardado"></div>
+      <button class="sec" id="btnBorrar">Borrar borrador</button>
+    </section>
+
+    <!-- 3. Avisos -->
+    <section class="card">
+      <h2>3. Avisos (notificaciones)</h2>
+      <p>Primero toca "Permitir avisos" y acepta. Luego prueba los tres botones. Para el aviso de 1 y 5 minutos, sal de la app o bloquea el teléfono y espera.</p>
+      <button id="btnPermiso">Permitir avisos</button>
+      <button class="ok" id="btnAvisoYa">Aviso ahora</button>
+      <div class="row">
+        <button class="sec" id="btnAviso1">Aviso en 1 minuto</button>
+        <button class="sec" id="btnAviso5">Aviso en 5 minutos</button>
+      </div>
+      <p id="txtAviso"></p>
+    </section>
+
+    <!-- 4. Sin señal -->
+    <section class="card">
+      <h2>4. Sin señal</h2>
+      <ol>
+        <li>Abre la app una vez con internet.</li>
+        <li>Activa el modo avión.</li>
+        <li>Cierra Chrome y vuelve a abrir el enlace.</li>
+      </ol>
+      <p>Si la app abre y tu borrador sigue ahí, funciona sin señal. Estado actual: <span id="txtRed" class="estado"></span></p>
+    </section>
+
+    <!-- Resultados -->
+    <section class="card">
+      <h2>Resultados de la prueba</h2>
+      <ul class="chk" id="diag"></ul>
+      <button class="ok" id="btnWhatsApp">Enviar resultados por WhatsApp</button>
+      <button class="sec" id="btnCopiar">Copiar resultados</button>
+    </section>
+  </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const K='prueba_insp_';
+const get=k=>{try{return JSON.parse(localStorage.getItem(K+k))}catch(e){return null}};
+const set=(k,v)=>localStorage.setItem(K+k,JSON.stringify(v));
+const pad=n=>String(n).padStart(2,'0');
+const fecha=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+const hora=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+' horas'};
+const horaSeg=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+const diag={};
+
+// ---------- Service worker ----------
+let swReg=null;
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;diag.sw='Sí';pintaDiag();})
+    .catch(e=>{diag.sw='No ('+e.message+')';pintaDiag();});
+  navigator.serviceWorker.ready.then(r=>{swReg=r;});
+}else diag.sw='No disponible';
+
+// ---------- Almacenamiento persistente ----------
+async function revisaAlmacen(){
+  if(navigator.storage&&navigator.storage.persist){
+    const ya=await navigator.storage.persisted();
+    const p=ya||await navigator.storage.persist();
+    diag.persist=p?'Sí':'No (Chrome podría borrar datos si falta espacio)';
+  }else diag.persist='No disponible';
+  if(navigator.storage&&navigator.storage.estimate){
+    const e=await navigator.storage.estimate();
+    diag.espacio=Math.round((e.quota||0)/1048576)+' MB disponibles';
+  }
+  pintaDiag();
+}
+
+// ---------- Sesión ----------
+function ingresar(){
+  const n=$('inNombre').value.trim(), su=$('inSU').value.trim();
+  if(!n){$('inNombre').focus();return}
+  if(!/^\d{6}$/.test(su)){alertaApp('El código SU debe tener 6 dígitos.');$('inSU').focus();return}
+  set('sesion',{nombre:n,su:'SU'+su,desde:Date.now(),aperturas:0,ultima:Date.now()});
+  abrirApp(true);
+}
+function abrirApp(nueva){
+  const s=get('sesion'); if(!s)return;
+  if(!nueva){s.aperturas=(s.aperturas||0)+1;s.ultima=Date.now();set('sesion',s);}
+  $('vIngreso').classList.add('hidden');$('vApp').classList.remove('hidden');
+  $('txtSesion').textContent='Hola, '+s.nombre+' ('+s.su+'). No deberías tener que volver a ingresar, aunque bloquees el teléfono o cierres Chrome.';
+  $('sDesde').textContent=fecha(s.desde)+' · '+hora(s.desde);
+  $('sAperturas').textContent=s.aperturas;
+  $('sUltima').textContent=hora(s.ultima);
+  diag.sesion=s.aperturas>0?'Se mantuvo ('+s.aperturas+' aperturas sin volver a ingresar)':'Recién iniciada; cierra Chrome y vuelve a abrir';
+  diag.horasSesion=Math.round((Date.now()-s.desde)/3600000*10)/10+' horas';
+  cargaBorrador();revisaAvisosPendientes();revisaAlmacen();pintaDiag();
+}
+function salir(){localStorage.removeItem(K+'sesion');location.reload();}
+
+// ---------- Guardado automático ----------
+function cargaBorrador(){
+  const b=get('borrador')||{};
+  document.querySelectorAll('[data-campo]').forEach(el=>{if(b[el.id]!=null)el.value=b[el.id]});
+  const t=get('borradorHora');
+  if(t){$('txtGuardado').textContent='Borrador recuperado, guardado por última vez a las '+horaSeg(t);diag.borrador='Recuperado ('+Object.values(b).filter(Boolean).length+' campos)';}
+  else diag.borrador='Aún sin datos';
+}
+function guardaCampo(){
+  const b={};document.querySelectorAll('[data-campo]').forEach(el=>b[el.id]=el.value);
+  set('borrador',b);const t=Date.now();set('borradorHora',t);
+  $('txtGuardado').textContent='Guardado en el teléfono a las '+horaSeg(t);
+}
+document.querySelectorAll('[data-campo]').forEach(el=>el.addEventListener('input',guardaCampo));
+$('btnBorrar').onclick=()=>{localStorage.removeItem(K+'borrador');localStorage.removeItem(K+'borradorHora');document.querySelectorAll('[data-campo]').forEach(el=>el.value='');$('txtGuardado').textContent='Borrador borrado';};
+
+// ---------- Avisos ----------
+function estadoPermiso(){
+  if(!('Notification' in window)){diag.permiso='No disponible en este navegador';return}
+  diag.permiso={granted:'Permitido',denied:'Bloqueado',default:'Sin responder'}[Notification.permission];
+  $('btnPermiso').textContent=Notification.permission==='granted'?'Avisos permitidos ✓':'Permitir avisos';
+}
+async function pedirPermiso(){
+  if(!('Notification' in window)){alertaApp('Este navegador no permite avisos.');return}
+  await Notification.requestPermission();estadoPermiso();pintaDiag();
+  if(Notification.permission==='denied')alertaApp('Los avisos quedaron bloqueados. Se pueden activar en los ajustes del sitio en Chrome.');
+}
+async function mostrarAviso(texto){
+  if(!('Notification' in window)||Notification.permission!=='granted'){alertaApp(texto);return false}
+  try{
+    const r=swReg||await navigator.serviceWorker.ready;
+    await r.showNotification('Sistema para Inspectores',{body:texto,icon:'icon-192.png',badge:'icon-192.png',tag:'prueba-'+Date.now(),vibrate:[200,100,200]});
+    return true;
+  }catch(e){
+    try{new Notification('Sistema para Inspectores',{body:texto});return true}catch(e2){alertaApp(texto);return false}
+  }
+}
+async function avisoYa(){
+  const ok=await mostrarAviso('Aviso de prueba: toca enviar el reporte de las '+hora(Date.now())+'.');
+  diag.avisoYa=ok?'Mostrado':'No se pudo mostrar';pintaDiag();
+}
+function programar(min){
+  const cuando=Date.now()+min*60000;
+  const pend=get('avisos')||[];pend.push({cuando,min});set('avisos',pend);
+  $('txtAviso').textContent='Aviso programado para las '+horaSeg(cuando)+'. Sal de la app y espera. Si no llega, al volver verás un aviso dentro de la app.';
+  setTimeout(()=>dispara(cuando),min*60000);
+}
+async function dispara(cuando){
+  const pend=get('avisos')||[];const a=pend.find(x=>x.cuando===cuando);if(!a||a.hecho)return;
+  a.hecho=true;a.llegoA=Date.now();set('avisos',pend);
+  await mostrarAviso('Aviso programado de '+a.min+' minuto(s). Debía llegar a las '+horaSeg(cuando)+'.');
+  const retraso=Math.round((a.llegoA-cuando)/1000);
+  diag['aviso'+a.min]=retraso<=15?'Llegó a tiempo':'Llegó con '+retraso+' segundos de retraso';
+  pintaDiag();
+}
+function revisaAvisosPendientes(){
+  const pend=get('avisos')||[];const ahora=Date.now();
+  pend.forEach(a=>{
+    if(a.hecho){const r=Math.round((a.llegoA-a.cuando)/1000);diag['aviso'+a.min]=r<=15?'Llegó a tiempo':'Llegó con '+r+' segundos de retraso';}
+    else if(a.cuando<=ahora){a.hecho=true;a.llegoA=null;diag['aviso'+a.min]='No llegó con la app cerrada (aviso dentro de la app)';
+      alertaApp('Tenías un aviso de prueba para las '+horaSeg(a.cuando)+' que no llegó mientras la app estaba cerrada.');}
+    else setTimeout(()=>dispara(a.cuando),a.cuando-ahora);
+  });
+  set('avisos',pend.filter(a=>!a.hecho||ahora-a.cuando<86400000));
+}
+function alertaApp(t){const a=$('avisoApp');a.textContent=t;a.style.display='block';window.scrollTo({top:0,behavior:'smooth'});}
+
+// ---------- Red ----------
+function red(){const on=navigator.onLine;$('txtRed').textContent=on?'Con internet':'Sin señal';$('txtRed').className='estado '+(on?'e-ok':'e-pend');
+  if(!on)diag.sinSenal='La app abrió sin señal';pintaDiag();}
+addEventListener('online',red);addEventListener('offline',red);
+
+// ---------- Resultados ----------
+const ETQ={sesion:'Sesión',horasSesion:'Tiempo con la sesión abierta',borrador:'Borrador',persist:'Datos protegidos en el teléfono',espacio:'Espacio para la app',sw:'Funciona sin señal (preparado)',sinSenal:'Prueba sin señal',permiso:'Permiso de avisos',avisoYa:'Aviso inmediato',aviso1:'Aviso de 1 minuto',aviso5:'Aviso de 5 minutos',instalada:'Abierta como app instalada'};
+function pintaDiag(){
+  estadoPermiso();
+  diag.instalada=matchMedia('(display-mode: standalone)').matches?'Sí':'No (abierta en Chrome)';
+  const ul=$('diag');if(!ul)return;ul.innerHTML='';
+  Object.keys(ETQ).forEach(k=>{if(diag[k]==null)return;const li=document.createElement('li');const s=document.createElement('span');s.textContent=ETQ[k];const b=document.createElement('b');b.textContent=diag[k];li.append(s,b);ul.appendChild(li);});
+}
+function textoResultados(){
+  const l=['*Prueba de sesión · Sistema para Inspectores*','Fecha: '+fecha(Date.now())+' · '+hora(Date.now()),'Navegador: '+navigator.userAgent.replace(/\s+/g,' ').slice(0,140)];
+  Object.keys(ETQ).forEach(k=>{if(diag[k]!=null)l.push(ETQ[k]+': '+diag[k])});
+  return l.join('\n');
+}
+$('btnWhatsApp').onclick=()=>{location.href='https://wa.me/?text='+encodeURIComponent(textoResultados())};
+$('btnCopiar').onclick=async()=>{try{await navigator.clipboard.writeText(textoResultados());alertaApp('Resultados copiados. Pégalos en el chat.')}catch(e){alertaApp('No se pudo copiar. Usa el botón de WhatsApp.')}};
+
+$('btnIngresar').onclick=ingresar;$('btnSalir').onclick=salir;
+$('btnPermiso').onclick=pedirPermiso;$('btnAvisoYa').onclick=avisoYa;
+$('btnAviso1').onclick=()=>programar(1);$('btnAviso5').onclick=()=>programar(5);
+
+red();
+if(get('sesion'))abrirApp(false);
+</script>
+</body>
