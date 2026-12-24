@@ -20,10 +20,14 @@ const COL_E = ['ruc', 'razon', 'direccion', 'actualizado', 'por'];
 const HOJA_HISTORIAL = 'Historial';
 const COL_H = ['id', 'su', 'inspector', 'fecha', 'hora', 'apartado', 'tipo', 'texto', 'guardado'];
 const HOJA_GRUPOS = 'Grupos';
-const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado'];
+const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado', 'apartado', 'corte'];
 const HOJA_MIEMBROS = 'Miembros';
 const COL_M = ['grupo', 'su', 'nombre', 'estado', 'pendientes', 'actualizado', 'recordar'];
 const HOJA_INTERV = 'Intervenciones';
+// Cantidades por hora que cada inspector del grupo de CEBAF envía al responsable
+const HOJA_CORTES = 'CortesCebaf';
+const COL_K = ['grupo', 'su', 'nombre', 'desde', 'hasta', 'datos', 'actualizado'];
+const CEB_CLAVES = ['ttmC', 'ttp', 'mat', 'ttmV', 'ttpV', 'matV', 'acTtp', 'acTtm'];
 const HOJA_CATALOGO = 'Catalogo';
 const COL_C = ['tipo', 'nombre', 'actualizado', 'por'];
 // Lista inicial de rutas (la aprobada); el administrador puede cambiarla desde el panel
@@ -225,10 +229,11 @@ const ACCIONES = {
     const hoy = hoyLima();
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      let g = grupoDe(u.su, hoy);
+      const ap = apPedido(p);
+      let g = grupoDe(u.su, hoy, ap);
       if (g && g.responsable !== u.su) throw err('Ya perteneces al grupo de ' + g.nombreResponsable + '. Sal de ese grupo antes de abrir el tuyo.');
       if (!g) {
-        g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date() };
+        g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date(), apartado: ap === 'cebaf' ? 'cebaf' : '', corte: '' };
         hoja(HOJA_GRUPOS).appendRow(COL_G.map(function (c) { return c === 'responsable' ? "'" + g[c] : c === 'fecha' ? "'" + g[c] : g[c]; }));
       }
       const res = ajustarMiembros(g, p.miembros || [], hoy);
@@ -240,13 +245,14 @@ const ACCIONES = {
     const u = habilitado(p.token);
     prepararGrupos();
     const hoy = hoyLima();
-    const m = miembroDe(u.su, hoy);
+    const ap = apPedido(p);
+    const m = miembroDe(u.su, hoy, ap);
     if (m && p.pendientes != null) {
       const cambios = { pendientes: Number(p.pendientes) || 0, actualizado: new Date() };
       if (!cambios.pendientes && p.porEnviar != null && !Number(p.porEnviar)) cambios.recordar = '';
       escribirEn(HOJA_MIEMBROS, COL_M, m._fila, cambios);
     }
-    const g = grupoDe(u.su, hoy);
+    const g = grupoDe(u.su, hoy, ap);
     return { grupo: g ? vistaGrupo(g, u.su) : null };
   },
 
@@ -254,7 +260,7 @@ const ACCIONES = {
   grupoRecordar: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
-    const hoy = hoyLima(), g = grupoDe(u.su, hoy);
+    const hoy = hoyLima(), g = grupoDe(u.su, hoy, apPedido(p));
     if (!g || g.responsable !== u.su) throw err('Solo el responsable del grupo puede enviar recordatorios.');
     const su = normalizaSU(p.su);
     const m = todos(HOJA_MIEMBROS).filter(function (x) { return x.grupo === g.id && x.su === su && x.estado !== 'quitado'; })[0];
@@ -266,7 +272,7 @@ const ACCIONES = {
   grupoResponder: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
-    const hoy = hoyLima(), m = miembroDe(u.su, hoy);
+    const hoy = hoyLima(), m = miembroDe(u.su, hoy, apPedido(p));
     if (!m || m.grupo !== p.grupo) throw err('La invitación ya no está vigente.');
     escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: p.acepta ? 'en_grupo' : 'rechazo', actualizado: new Date() });
     const g = buscar(HOJA_GRUPOS, 'id', p.grupo);
@@ -276,16 +282,16 @@ const ACCIONES = {
   grupoMiembros: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
-    const g = grupoPropio(u.su);
+    const g = grupoPropio(u.su, apPedido(p));
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
-    try { const avisos = ajustarMiembros(g, p.miembros || [], g.fecha); return { grupo: vistaGrupo(g, u.su), avisos: avisos }; }
+    try { const avisos = ajustarMiembros(g, p.miembros || [], hoyLima()); return { grupo: vistaGrupo(g, u.su), avisos: avisos }; }
     finally { lock.releaseLock(); }
   },
 
   grupoVer: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
-    const g = grupoPropio(u.su);
+    const g = grupoPropio(u.su, apPedido(p));
     escribirEn(HOJA_GRUPOS, COL_G, g._fila, { verGrupo: p.ver ? 'si' : 'no', actualizado: new Date() });
     g.verGrupo = p.ver ? 'si' : 'no';
     return { grupo: vistaGrupo(g, u.su) };
@@ -294,9 +300,42 @@ const ACCIONES = {
   grupoCerrar: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
-    const g = grupoPropio(u.su);
+    const g = grupoPropio(u.su, apPedido(p));
     escribirEn(HOJA_GRUPOS, COL_G, g._fila, { estado: 'cerrado', actualizado: new Date() });
     return {};
+  },
+
+  // CEBAF: el responsable fija el rango del corte que su personal debe llenar
+  cebRango: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const g = grupoPropio(u.su, 'cebaf');
+    if (!/^\d{2}:\d{2}$/.test(p.desde || '') || !/^\d{2}:\d{2}$/.test(p.hasta || '')) throw err('Rango no válido.');
+    escribirEn(HOJA_GRUPOS, COL_G, g._fila, { corte: "'" + p.desde + '-' + p.hasta, actualizado: new Date() });
+    g.corte = p.desde + '-' + p.hasta;
+    return { grupo: vistaGrupo(g, u.su) };
+  },
+
+  // CEBAF: un inspector del grupo envía sus cantidades de uno o más cortes
+  cebAporte: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const m = miembroDe(u.su, hoyLima(), 'cebaf');
+    if (!m || m.estado !== 'en_grupo') throw err('Ya no estás en el grupo operativo de CEBAF.');
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const actuales = todos(HOJA_CORTES);
+      (p.aportes || []).slice(0, 48).forEach(function (a) {
+        if (!/^\d{2}:\d{2}$/.test(a.desde || '') || !/^\d{2}:\d{2}$/.test(a.hasta || '')) return;
+        const q = {}; CEB_CLAVES.forEach(function (k) { q[k] = Math.max(0, Math.min(9999, parseInt((a.q || {})[k], 10) || 0)); });
+        const fila = [m.grupo, "'" + u.su, u.nombres + ' ' + u.apellidos, "'" + a.desde, "'" + a.hasta, JSON.stringify(q), new Date()];
+        const previa = actuales.filter(function (x) { return x.grupo === m.grupo && x.su === u.su && x.desde === a.desde && x.hasta === a.hasta; })[0];
+        if (previa) hoja(HOJA_CORTES).getRange(previa._fila, 1, 1, fila.length).setValues([fila]); else hoja(HOJA_CORTES).appendRow(fila);
+      });
+      escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { recordar: '', pendientes: 0, actualizado: new Date() });
+    } finally { lock.releaseLock(); }
+    const g = buscar(HOJA_GRUPOS, 'id', m.grupo);
+    return { grupo: g ? vistaGrupo(g, u.su) : null };
   },
 
   intervGuardar: function (p) {
@@ -307,7 +346,7 @@ const ACCIONES = {
     try {
       lista.forEach(function (it) {
         const g = buscar(HOJA_GRUPOS, 'id', it.grupo);
-        if (!g || g.estado !== 'abierto' || g.fecha !== hoyLima()) return;
+        if (!g || g.estado !== 'abierto' || g.fecha !== hoyLima() || apDe(g) !== 'ter') return;
         const aNombre = normalizaSU(it.su || u.su);
         const esResp = g.responsable === u.su;
         if (!esResp) {
@@ -494,26 +533,39 @@ function sesion(token) {
   return { s: s, u: u };
 }
 // ---------- Ayudantes del grupo operativo ----------
-function prepararGrupos() { asegurarHoja(HOJA_GRUPOS, COL_G); asegurarHoja(HOJA_MIEMBROS, COL_M); asegurarHoja(HOJA_INTERV, COL_I); }
+function prepararGrupos() { asegurarHoja(HOJA_GRUPOS, COL_G); asegurarHoja(HOJA_MIEMBROS, COL_M); asegurarHoja(HOJA_INTERV, COL_I); asegurarHoja(HOJA_CORTES, COL_K); }
+// Terminales ('ter') o CEBAF ('cebaf'). Los grupos antiguos, sin apartado, son de Terminales.
+function apDe(g) { return g.apartado === 'cebaf' ? 'cebaf' : 'ter'; }
+function apPedido(p) { return p.apartado === 'cebaf' ? 'cebaf' : 'ter'; }
+// Terminales vive solo el día; CEBAF puede pasar la medianoche, hasta 30 horas desde que se abrió
+function vigente(g, hoy, ap) {
+  if (g.estado !== 'abierto' || apDe(g) !== ap) return false;
+  if (ap === 'cebaf') return Date.now() - new Date(g.creado).getTime() < 30 * 3600000;
+  return g.fecha === hoy;
+}
 function hoyLima() { return Utilities.formatDate(new Date(), 'America/Lima', 'dd/MM/yyyy'); }
 function escribirEn(n, cols, fila, cambios) {
   const h = hoja(n);
   Object.keys(cambios).forEach(function (k) { h.getRange(fila, cols.indexOf(k) + 1).setValue(cambios[k]); });
 }
 // Grupo abierto de hoy donde el usuario es responsable o miembro (invitado o dentro)
-function grupoDe(su, hoy) {
-  const g = todos(HOJA_GRUPOS).filter(function (x) { return x.estado === 'abierto' && x.fecha === hoy && x.responsable === su; })[0];
+function grupoDe(su, hoy, ap) {
+  ap = ap || 'ter';
+  const g = todos(HOJA_GRUPOS).filter(function (x) { return vigente(x, hoy, ap) && x.responsable === su; })[0];
   if (g) return g;
-  const m = miembroDe(su, hoy);
+  const m = miembroDe(su, hoy, ap);
   return m ? buscar(HOJA_GRUPOS, 'id', m.grupo) : null;
 }
-function miembroDe(su, hoy) {
+function miembroDe(su, hoy, ap) {
+  ap = ap || 'ter';
   const abiertos = {};
-  todos(HOJA_GRUPOS).forEach(function (x) { if (x.estado === 'abierto' && x.fecha === hoy) abiertos[x.id] = true; });
+  todos(HOJA_GRUPOS).forEach(function (x) { if (vigente(x, hoy, ap)) abiertos[x.id] = true; });
   return todos(HOJA_MIEMBROS).filter(function (m) { return abiertos[m.grupo] && m.su === su && (m.estado === 'invitado' || m.estado === 'en_grupo' || m.estado === 'sin_app'); })[0] || null;
 }
-function grupoPropio(su) {
-  const g = todos(HOJA_GRUPOS).filter(function (x) { return x.estado === 'abierto' && x.fecha === hoyLima() && x.responsable === su; })[0];
+function grupoPropio(su, ap) {
+  ap = ap || 'ter';
+  const hoy = hoyLima();
+  const g = todos(HOJA_GRUPOS).filter(function (x) { return vigente(x, hoy, ap) && x.responsable === su; })[0];
   if (!g) throw err('No tienes un grupo operativo abierto hoy.');
   return g;
 }
@@ -527,9 +579,9 @@ function ajustarMiembros(g, lista, hoy) {
   });
   Object.keys(quiero).forEach(function (su) {
     const ya = actuales.filter(function (m) { return m.su === su; })[0];
-    const otro = miembroDe(su, hoy);
+    const otro = miembroDe(su, hoy, apDe(g));
     if (otro && otro.grupo !== g.id) { avisos.push(quiero[su].nombre + ' ya está en otro grupo operativo hoy.'); return; }
-    const resp = todos(HOJA_GRUPOS).filter(function (x) { return x.estado === 'abierto' && x.fecha === hoy && x.responsable === su && x.id !== g.id; })[0];
+    const resp = todos(HOJA_GRUPOS).filter(function (x) { return vigente(x, hoy, apDe(g)) && x.responsable === su && x.id !== g.id; })[0];
     if (resp) { avisos.push(quiero[su].nombre + ' es responsable de su propio grupo hoy.'); return; }
     const u = buscar(HOJA_USUARIOS, 'su', su);
     const conApp = u && u.estado === 'habilitado';
@@ -579,8 +631,17 @@ function vistaGrupo(g, su) {
     let d = {}; try { d = JSON.parse(i.datos); } catch (e) { }
     return { id: i.id, su: i.su, nombre: i.nombre, registradoPor: i.registradoPor, datos: d };
   });
-  return { id: g.id, fecha: g.fecha, responsable: g.responsable, nombreResponsable: g.nombreResponsable, verGrupo: g.verGrupo === 'si',
+  const base = { id: g.id, fecha: g.fecha, apartado: apDe(g), responsable: g.responsable, nombreResponsable: g.nombreResponsable, verGrupo: g.verGrupo === 'si',
     soyResponsable: esResp, miEstado: esResp ? 'responsable' : (yo ? yo.estado : ''), miembros: esResp || ver ? miembros : (yo ? [yo] : []), intervenciones: intervs };
+  if (apDe(g) === 'cebaf') {
+    const c = String(g.corte || '').split('-');
+    base.corte = c.length === 2 ? { desde: c[0], hasta: c[1] } : null;
+    base.aportes = todos(HOJA_CORTES).filter(function (k) { return k.grupo === g.id && (esResp || k.su === su); }).map(function (k) {
+      let q = {}; try { q = JSON.parse(k.datos); } catch (e) { }
+      return { su: k.su, nombre: k.nombre, desde: k.desde, hasta: k.hasta, q: q };
+    });
+  }
+  return base;
 }
 function habilitado(token) {
   const u = sesion(token).u;
