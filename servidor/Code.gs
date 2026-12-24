@@ -41,6 +41,25 @@ function configurar() {
   return 'Listo';
 }
 
+// Lee el texto de una imagen con Google Drive (OCR). La copia temporal se borra enseguida.
+function textoDeImagen(blob) {
+  let f = null;
+  try {
+    f = Drive.Files.create({ name: 'InspectApp acta temporal', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'es', fields: 'id' });
+    return DocumentApp.openById(f.id).getBody().getText();
+  } finally {
+    if (f && f.id) { try { Drive.Files.remove(f.id); } catch (e) { console.error(e); } }
+  }
+}
+
+/** Ejecútala desde el editor para probar la lectura de capturas y autorizar Drive y Documentos. */
+function probarLectura() {
+  if (typeof Drive === 'undefined') { console.log('FALTA: añade el servicio Drive API en "Servicios +".'); return; }
+  const png = Utilities.base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+  try { textoDeImagen(Utilities.newBlob(png, 'image/png', 'prueba')); console.log('LISTO: la lectura de capturas funciona.'); }
+  catch (e) { console.log('ERROR: ' + (e && e.message ? e.message : e)); }
+}
+
 function doGet() {
   return salida({ ok: true, app: 'InspectApp' });
 }
@@ -184,13 +203,8 @@ const ACCIONES = {
     const datos = String(p.imagen || '');
     if (!datos || datos.length > 8000000) throw err('La imagen no es válida o es muy grande.');
     const blob = Utilities.newBlob(Utilities.base64Decode(datos), p.tipo === 'image/png' ? 'image/png' : 'image/jpeg', 'acta');
-    let f = null;
-    try {
-      f = Drive.Files.create({ name: 'InspectApp acta temporal', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'es', fields: 'id' });
-      return { texto: DocumentApp.openById(f.id).getBody().getText() };
-    } finally {
-      if (f && f.id) { try { Drive.Files.remove(f.id); } catch (e) { console.error(e); } }
-    }
+    try { return { texto: textoDeImagen(blob) }; }
+    catch (e) { console.error(e); throw err('No se pudo leer la captura: ' + (e && e.message ? e.message : e)); }
   },
 
   // ---------- Grupo operativo (solo Terminales) ----------
