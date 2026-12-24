@@ -44,6 +44,10 @@
     camara: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z',
     subir: 'M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z',
     lupa: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+    usuarios: 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
+    ajustes: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+    credencial: 'M20 7h-5V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM9 12a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm3 6H6v-.75c0-1 2-1.5 3-1.5s3 .5 3 1.5V18zm1-11h-2V4h2v3zm5 9.5h-4V15h4v1.5zm0-3h-4V12h4v1.5z',
+    ruta: 'M19 15.18V7c0-2.21-1.79-4-4-4s-4 1.79-4 4v10c0 1.1-.9 2-2 2s-2-.9-2-2V8.82A2.996 2.996 0 0 0 5 3a3 3 0 0 0-1 5.82V17c0 2.21 1.79 4 4 4s4-1.79 4-4V7c0-1.1.9-2 2-2s2 .9 2 2v8.18A2.996 2.996 0 0 0 18 21a3 3 0 0 0 1-5.82z',
     ok: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'
   };
   const ico = (n, t) => '<svg viewBox="0 0 24 24" width="' + (t || 24) + '" height="' + (t || 24) + '" fill="currentColor" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
@@ -100,6 +104,9 @@
     try { await fn(); } catch (e) { toast(e.message); } finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = t; } }
   }
 
+  // Apartados que el administrador le quitó al usuario
+  const puede = f => !((usuario && usuario.sinAcceso) || []).includes(f);
+  const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-)/.test(r) ? 'transporte' : r === 'internacional' ? 'internacional' : null;
   // ---------- Pantallas ----------
   const V = {};
 
@@ -207,12 +214,14 @@
 
   V.inicio = function () {
     const adm = usuario.rol === 'administrador';
+    const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede);
     app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0]) + '<main>' +
-      tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes') +
-      tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF') +
-      tarjetaMenu('', 'lista', 'Complementarias', 'En espera', '', true) +
-      tarjetaMenu('', 'balanza', 'Pesos y Medidas', 'En espera', '', true) +
-      (adm ? '<div class="sec-title">Administración</div>' + tarjetaMenu('admin', 'escudo', 'Administrador', 'Usuarios por habilitar y permisos') : '') +
+      (puede('transporte') ? tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes') : '') +
+      (puede('internacional') ? tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF') : '') +
+      (puede('complementarias') ? tarjetaMenu('', 'lista', 'Complementarias', 'En espera', '', true) : '') +
+      (puede('pesos') ? tarjetaMenu('', 'balanza', 'Pesos y Medidas', 'En espera', '', true) : '') +
+      (ningun ? '<div class="card" style="text-align:center"><p>No tienes apartados habilitados. Consulta con el administrador.</p></div>' : '') +
+      (adm ? '<div class="sec-title">Administración</div>' + tarjetaMenu('admin', 'escudo', 'Administrador', 'Usuarios, funciones, empresas, rutas e historial') : '') +
       '</main>' + nav('inicio');
   };
 
@@ -281,66 +290,154 @@
     });
   }
 
-  // ---------- Administrador ----------
-  let admLista = null, admFiltro = 'pendiente', admBusca = '';
+  // ---------- Administrador (según el diseño de Stitch) ----------
+  let ADM = null, admPest = 'usuarios', admBusca = {}, admHistAp = 'Todos';
+  const FUNC = [['transporte', 'Transporte'], ['internacional', 'Internacional'], ['pesos', 'Pesos y Medidas'], ['complementarias', 'Complementarias']];
+  const ESTADO_U = { habilitado: ['ok', 'Activo'], pendiente: ['pend', 'Pendiente'], deshabilitado: ['off', 'Deshabilitado'] };
   V.admin = async function (param) {
     if (usuario.rol !== 'administrador') return ir('inicio');
-    app.innerHTML = top('Administrador', 'Región Tumbes · Control operativo', 'inicio') + '<main><div class="cargando">Cargando usuarios…</div></main>' + nav('');
-    try { admLista = (await api('listarUsuarios', { token })).usuarios; }
-    catch (e) { app.querySelector('main').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div><button class="btn" data-ir="admin">Reintentar</button>'; return; }
-    if (param) { const u = admLista.find(x => x.su === param); if (u) admFiltro = u.estado === 'habilitado' ? 'habilitado' : u.estado; }
+    if (param && ['usuarios', 'funciones', 'inspectores', 'empresas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
+    if (param) admPest = 'usuarios';
+    if (!ADM) pintarAdmin(null, true);
+    try { ADM = await api('adminDatos', { token }); }
+    catch (e) { if (!ADM) { app.querySelector('main').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div><button class="btn" data-ir="admin">Reintentar</button>'; return; } toast(e.message); }
     pintarAdmin(param);
   };
-  function pintarAdmin(resaltar) {
-    const cuenta = e => admLista.filter(u => u.estado === e).length;
-    const q = admBusca.toLowerCase();
-    const lista = admLista.filter(u => u.estado === admFiltro && (!q || (nombreCompleto(u) + ' ' + u.su).toLowerCase().includes(q)));
-    const est = { habilitado: ['ok', 'Activo'], pendiente: ['pend', 'Pendiente'], deshabilitado: ['off', 'Deshabilitado'] };
-    const main = app.querySelector('main');
-    main.innerHTML = '<div class="kpis"><div class="kpi"><small>Activos</small><b style="color:var(--success)">' + pad(cuenta('habilitado')) + '</b></div>' +
-      '<div class="kpi"><small>Pendientes</small><b style="color:var(--warning)">' + pad(cuenta('pendiente')) + '</b></div>' +
-      '<div class="kpi"><small>Deshabilitados</small><b style="color:var(--muted)">' + pad(cuenta('deshabilitado')) + '</b></div></div>' +
-      '<div class="campo" style="margin-top:14px"><input id="aBusca" placeholder="Buscar usuario o código SU" value="' + esc(admBusca) + '"></div>' +
-      '<div class="filtros">' + [['pendiente', 'Pendientes'], ['habilitado', 'Activos'], ['deshabilitado', 'Deshabilitados']].map(f => '<button data-f="' + f[0] + '" class="' + (admFiltro === f[0] ? 'on' : '') + '">' + f[1] + '</button>').join('') + '</div>' +
-      (lista.length ? lista.map(u => '<div class="card' + (u.su === resaltar ? ' resaltado' : '') + '" id="u-' + esc(u.su) + '"><div class="u-head"><div><b>' + esc(nombreCompleto(u)) + '</b><div class="u-sub">' + esc(u.su) + ' · ' + esc(u.cargo) + ' · ' + esc(u.sede) + '</div>' +
-        '<div class="u-sub">+51 ' + esc(u.telefono) + (u.correo ? ' · ' + esc(u.correo) : '') + '</div></div><span class="tag ' + est[u.estado][0] + '">' + est[u.estado][1] + '</span></div>' +
-        (u.rol === 'administrador' ? '<span class="tag info" style="margin-top:8px">Administrador</span>' : '') +
-        '<div class="btn-row"><button class="btn sec" data-editar="' + esc(u.su) + '">Editar</button>' +
-        (u.estado === 'habilitado' ? (u.su === usuario.su ? '' : '<button class="btn peligro" data-estado="deshabilitado" data-su="' + esc(u.su) + '">Deshabilitar</button>')
-          : '<button class="btn ok" data-estado="habilitado" data-su="' + esc(u.su) + '">Habilitar</button>') + '</div></div>').join('')
-        : '<div class="card" style="text-align:center"><p>No hay usuarios en esta lista.</p></div>');
-    main.querySelector('#aBusca').oninput = e => { admBusca = e.target.value; const pos = e.target.selectionStart; pintarAdmin(); const i = app.querySelector('#aBusca'); i.focus(); i.setSelectionRange(pos, pos); };
-    main.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { admFiltro = b.dataset.f; pintarAdmin(); });
-    main.querySelectorAll('[data-estado]').forEach(b => b.onclick = () => conCarga(b, async () => {
-      const r = await api('editarUsuario', { token, su: b.dataset.su, estado: b.dataset.estado });
-      admLista = admLista.map(u => u.su === b.dataset.su ? r.usuario : u);
-      toast(b.dataset.estado === 'habilitado' ? 'Usuario habilitado.' : 'Usuario deshabilitado.'); pintarAdmin();
+  const recargarAdm = async () => { ADM = await api('adminDatos', { token }); pintarAdmin(); };
+  function pintarAdmin(resaltar, cargando) {
+    const pest = [['usuarios', 'usuarios', 'Usuarios'], ['funciones', 'ajustes', 'Funciones'], ['inspectores', 'credencial', 'Inspectores'], ['empresas', 'bus', 'Empresas'], ['rutas', 'ruta', 'Rutas'], ['historial', 'historial', 'Historial']];
+    app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Volver</button>' + redPill() + '</div>' +
+      '<div class="adm-tit"><span class="adm-ico">' + ico('escudo', 30) + '</span><div><h1>Administrador</h1><small>Región Tumbes · Control operativo</small></div></div>' +
+      '<div class="adm-tabs">' + pest.map(p => '<button data-pest="' + p[0] + '" class="' + (admPest === p[0] ? 'on' : '') + '">' + ico(p[1], 18) + p[2] + '</button>').join('') + '</div></header><main id="admMain">' +
+      (cargando || !ADM ? '<div class="cargando">Cargando…</div>' : '') + '</main>' + nav('');
+    app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { admPest = b.dataset.pest; history.replaceState(null, '', '#admin/' + admPest); pintarAdmin(); });
+    const on = app.querySelector('.adm-tabs .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    if (!ADM) return;
+    const m = document.getElementById('admMain');
+    const cuenta = e => ADM.usuarios.filter(u => u.estado === e).length;
+    const kpis = '<div class="dos"><div class="kpi5"><div class="kh"><small>Activos</small><span class="c-ok">' + ico('escudo', 20) + '</span></div><b class="c-ok">' + pad(cuenta('habilitado')) + '</b></div>' +
+      '<div class="kpi5"><div class="kh"><small>Pendientes</small><span class="c-pend">' + ico('reloj', 20) + '</span></div><b class="c-pend">' + pad(cuenta('pendiente')) + '</b></div></div>' +
+      '<div class="kpi5 ancho"><div><small>Reportes hoy</small><b>' + pad(ADM.reportesHoy) + '</b></div><span class="kico info">' + ico('reporte', 26) + '</span></div>';
+    const buscador = (k, ph) => '<div class="campo buscar">' + ico('lupa', 20) + '<input id="aBusca" data-k="' + k + '" placeholder="' + ph + '" value="' + esc(admBusca[k] || '') + '"></div>';
+    const q = k => (admBusca[k] || '').toLowerCase().trim();
+    const nom = u => nombreCompleto(u);
+    let html = kpis;
+    if (admPest === 'usuarios') {
+      const orden = { pendiente: 0, habilitado: 1, deshabilitado: 2 };
+      const lista = ADM.usuarios.filter(u => !q('u') || (nom(u) + ' ' + u.su).toLowerCase().includes(q('u'))).sort((a, b) => orden[a.estado] - orden[b.estado] || nom(a).localeCompare(nom(b), 'es'));
+      html += '<h2 class="sec-h">Usuarios activos y pendientes</h2>' + buscador('u', 'Buscar usuario o código SU…') +
+        (lista.length ? lista.map(u => '<div class="card ucard' + (u.su === resaltar ? ' resaltado' : '') + '" id="u-' + esc(u.su) + '"><div class="u-head"><div><b>' + esc(nom(u)) + '</b><div class="u-sub">' + esc(u.su) + ' · ' + esc(u.cargo) + ' · ' + esc(u.sede) + '</div></div><span class="tag ' + ESTADO_U[u.estado][0] + '">' + ESTADO_U[u.estado][1] + '</span></div>' +
+          '<div class="dos"><div class="campo"><select data-rol="' + esc(u.su) + '"' + (u.su === usuario.su ? ' disabled' : '') + '><option value="inspector"' + (u.rol !== 'administrador' ? ' selected' : '') + '>Inspector</option><option value="administrador"' + (u.rol === 'administrador' ? ' selected' : '') + '>Administrador</option></select></div>' +
+          (u.estado === 'habilitado' ? (u.su === usuario.su ? '<span></span>' : '<button class="btn sec rojo-t m0" data-estado="deshabilitado" data-su="' + esc(u.su) + '">Deshabilitar</button>') : '<button class="btn m0" data-estado="habilitado" data-su="' + esc(u.su) + '">Habilitar</button>') + '</div></div>').join('')
+          : '<div class="card" style="text-align:center"><p>No hay usuarios con ese nombre.</p></div>');
+    }
+    if (admPest === 'funciones') {
+      const lista = ADM.usuarios.filter(u => u.estado === 'habilitado' && (!q('f') || (nom(u) + ' ' + u.su).toLowerCase().includes(q('f')))).sort((a, b) => nom(a).localeCompare(nom(b), 'es'));
+      html += '<h2 class="sec-h">Funciones habilitadas por usuario</h2><p class="ayuda" style="margin:-6px 2px 10px">Si quitas un apartado, deja de aparecer en la app de ese inspector.</p>' + buscador('f', 'Buscar usuario o código SU…') +
+        lista.map(u => '<div class="card"><div class="u-head" style="padding-bottom:8px;border-bottom:1px solid var(--outline-variant)"><div><b>' + esc(nom(u)) + '</b><div class="u-sub">' + esc(u.su) + '</div></div></div>' +
+          FUNC.map(f => '<label class="fila-func"><span>' + f[1] + '</span><input type="checkbox" data-func="' + f[0] + '" data-su="' + esc(u.su) + '"' + ((u.sinAcceso || []).indexOf(f[0]) < 0 ? ' checked' : '') + '></label>').join('') + '</div>').join('');
+    }
+    if (admPest === 'inspectores') {
+      const lista = ADM.usuarios.filter(u => u.estado !== 'deshabilitado' && (!q('i') || (nom(u) + ' ' + u.su + ' ' + u.telefono).toLowerCase().includes(q('i')))).sort((a, b) => String(a.apellidos).localeCompare(String(b.apellidos), 'es'));
+      html += '<h2 class="sec-h">Directorio de inspectores</h2>' + buscador('i', 'Buscar por nombre, código o celular…') +
+        lista.map(u => '<div class="card"><div class="u-head"><div><b>' + esc(nom(u)) + '</b><div class="u-sub">' + esc(u.su) + ' · +51 ' + esc(u.telefono) + '</div><div class="u-sub">Sede: ' + esc(u.sede) + ' · ' + esc(u.cargo) + '</div></div>' +
+          '<button class="btn-mini" data-edit-u="' + esc(u.su) + '">' + ico('editar', 16) + 'Editar</button></div></div>').join('');
+    }
+    if (admPest === 'empresas') {
+      const lista = ADM.empresas.filter(e => !q('e') || (e.razon + ' ' + e.ruc + ' ' + e.direccion).toLowerCase().includes(q('e'))).sort((a, b) => a.razon.localeCompare(b.razon, 'es'));
+      html += '<div class="u-head"><h2 class="sec-h">Empresas autorizadas</h2><button class="btn-mini" id="aNuevaE">' + ico('mas_circulo', 16) + 'Agregar</button></div>' + buscador('e', 'Buscar por razón social, RUC o dirección…') +
+        (lista.length ? lista.map(e => '<div class="card"><div class="u-head"><div><b>' + esc(e.razon) + '</b><div class="u-sub">' + (e.ruc ? 'RUC ' + esc(e.ruc) : '<span class="c-pend">RUC por completar</span>') + '</div><div class="u-sub">' + esc(e.direccion) + '</div></div>' +
+          '<button class="btn-mini" data-edit-e="' + e.id + '">' + ico('editar', 16) + 'Editar</button></div></div>').join('') : '<div class="card" style="text-align:center"><p>No hay empresas con ese dato.</p></div>');
+    }
+    if (admPest === 'rutas') {
+      const grupo = (tipo, titulo) => { const l = ADM.catalogo.filter(c => c.tipo === tipo); return '<div class="sec-title">' + titulo + ' (' + l.length + ')</div>' + (l.length ? '<div class="card lista-cat">' + l.map(c => '<div class="cat"><div><span class="tag ' + (tipo === 'ruta' ? 'info' : 'ok') + '">' + (tipo === 'ruta' ? 'Ruta' : 'Institución') + '</span><b>' + esc(c.nombre) + '</b></div><button class="btn-mini" data-edit-c="' + c.id + '">' + ico('editar', 16) + 'Editar</button></div>').join('') + '</div>' : '<p class="ayuda">Aún no hay ' + titulo.toLowerCase() + '.</p>'); };
+      html += '<div class="u-head"><h2 class="sec-h">Rutas e instituciones</h2><button class="btn-mini" id="aNuevoC">' + ico('mas_circulo', 16) + 'Agregar</button></div>' +
+        '<p class="ayuda" style="margin:-6px 2px 4px">Las rutas aparecen en el reporte por vehículo. Las instituciones se sugieren en el reporte inicial.</p>' + grupo('ruta', 'Rutas') + grupo('institucion', 'Instituciones');
+    }
+    if (admPest === 'historial') {
+      const aps = ['Todos'].concat([...new Set(ADM.historial.map(h => h.apartado))]);
+      const lista = ADM.historial.filter(h => (admHistAp === 'Todos' || h.apartado === admHistAp) && (!q('h') || (h.inspector + ' ' + h.su + ' ' + h.tipo + ' ' + h.texto + ' ' + h.fecha).toLowerCase().includes(q('h'))));
+      html += '<div class="u-head"><h2 class="sec-h">Historial general</h2><span class="tag off">' + ico('candado', 14) + 'Solo lectura</span></div>' + buscador('h', 'Buscar inspector, placa, empresa o fecha…') +
+        '<div class="filtros">' + aps.map(a => '<button data-ap="' + esc(a) + '" class="' + (admHistAp === a ? 'on' : '') + '">' + esc(a) + '</button>').join('') + '</div>' +
+        (lista.length ? lista.slice(0, 150).map((h, i) => '<button class="card hcard" data-hist="' + ADM.historial.indexOf(h) + '"><div class="u-head"><b>' + esc(h.apartado) + ' · ' + esc(h.tipo) + '</b><small class="ayuda">' + esc(h.fecha) + ' · ' + esc(h.hora) + ' horas</small></div><div class="u-sub">' + esc(h.inspector) + ' · ' + esc(h.su) + '</div><span class="tag off" style="margin-top:6px">' + ico('candado', 14) + 'Solo lectura</span></button>').join('')
+          + (lista.length > 150 ? '<p class="ayuda" style="text-align:center">Se muestran los 150 más recientes. Usa el buscador para encontrar otros.</p>' : '')
+          : '<div class="card" style="text-align:center"><p>No hay reportes con esos filtros.</p></div>');
+    }
+    m.innerHTML = html;
+    const b = document.getElementById('aBusca');
+    if (b) b.oninput = e => { admBusca[b.dataset.k] = e.target.value; const pos = e.target.selectionStart; pintarAdmin(); const i = document.getElementById('aBusca'); i.focus(); i.setSelectionRange(pos, pos); };
+    m.querySelectorAll('[data-estado]').forEach(x => x.onclick = () => conCarga(x, async () => {
+      const r = await api('editarUsuario', { token, su: x.dataset.su, estado: x.dataset.estado });
+      ADM.usuarios = ADM.usuarios.map(u => u.su === x.dataset.su ? r.usuario : u);
+      toast(x.dataset.estado === 'habilitado' ? 'Usuario habilitado.' : 'Usuario deshabilitado.'); pintarAdmin();
     }));
-    main.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarUsuario(admLista.find(u => u.su === b.dataset.editar)));
+    m.querySelectorAll('[data-rol]').forEach(x => x.onchange = async () => {
+      try { const r = await api('editarUsuario', { token, su: x.dataset.rol, rol: x.value }); ADM.usuarios = ADM.usuarios.map(u => u.su === x.dataset.rol ? r.usuario : u); toast('Rol actualizado.'); }
+      catch (e) { toast(e.message); pintarAdmin(); }
+    });
+    m.querySelectorAll('[data-func]').forEach(x => x.onchange = async () => {
+      const su = x.dataset.su, sin = [...m.querySelectorAll('[data-func][data-su="' + su + '"]')].filter(c => !c.checked).map(c => c.dataset.func);
+      try { const r = await api('editarUsuario', { token, su, sinAcceso: sin }); ADM.usuarios = ADM.usuarios.map(u => u.su === su ? r.usuario : u); toast('Funciones guardadas.'); if (su === usuario.su) setSesion(token, Object.assign({}, usuario, r.usuario)); }
+      catch (e) { toast(e.message); pintarAdmin(); }
+    });
+    m.querySelectorAll('[data-edit-u]').forEach(x => x.onclick = () => editarUsuario(ADM.usuarios.find(u => u.su === x.dataset.editU)));
+    m.querySelectorAll('[data-edit-e]').forEach(x => x.onclick = () => editarEmpresaAdm(ADM.empresas.find(e => String(e.id) === x.dataset.editE)));
+    m.querySelectorAll('[data-edit-c]').forEach(x => x.onclick = () => editarCatalogo(ADM.catalogo.find(c => String(c.id) === x.dataset.editC)));
+    m.querySelectorAll('[data-ap]').forEach(x => x.onclick = () => { admHistAp = x.dataset.ap; pintarAdmin(); });
+    m.querySelectorAll('[data-hist]').forEach(x => x.onclick = () => { const h = ADM.historial[x.dataset.hist];
+      ventana('<div class="u-head"><h3>Detalle del reporte</h3><button class="cerrar" data-cerrar>×</button></div><p class="ayuda">' + esc(h.apartado) + ' · ' + esc(h.tipo) + ' · ' + esc(h.fecha) + ' ' + esc(h.hora) + ' horas<br>' + esc(h.inspector) + ' · ' + esc(h.su) + '</p>' +
+        '<div class="aviso info chico">' + ico('candado', 18) + 'Solo lectura. Este reporte no se puede cambiar.</div><div class="burbuja">' + wsp(h.texto) + '</div><div class="btn-row"><button class="btn sec" data-cerrar>Cerrar</button><button class="btn" id="hCop">Copiar</button></div>', v => {
+        v.querySelector('#hCop').onclick = () => copiarTexto(h.texto); }); });
+    const ne = document.getElementById('aNuevaE'); if (ne) ne.onclick = () => editarEmpresaAdm(null);
+    const nc = document.getElementById('aNuevoC'); if (nc) nc.onclick = () => editarCatalogo(null);
     if (resaltar) { const el = document.getElementById('u-' + resaltar); el && el.scrollIntoView({ block: 'center' }); }
   }
   function editarUsuario(u) {
     const sel = (id, ops, val) => '<select id="' + id + '">' + ops.map(o => '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
-    ventana('<h3>Editar usuario</h3><p class="ayuda">' + esc(nombreCompleto(u)) + '</p>' +
+    ventana('<div class="u-head"><div><h3>Editar inspector</h3><p class="ayuda">Actualiza los datos registrados</p></div><button class="cerrar" data-cerrar>×</button></div>' +
+      fila('eNom', 'Nombres', '<input id="eNom" value="' + esc(u.nombres) + '">') + fila('eApe', 'Apellidos', '<input id="eApe" value="' + esc(u.apellidos) + '">') +
+      fila('eTel', 'Celular', '<span class="pre">+51</span><input id="eTel" inputmode="numeric" maxlength="9" value="' + esc(u.telefono) + '">') +
+      fila('eSede', 'Sede', sel('eSede', ['Tumbes', 'Piura', 'Lima', 'Tacna'].map(s => [s, s]), u.sede)) +
       fila('eSU', 'Código SU', '<span class="pre">SU</span><input id="eSU" inputmode="numeric" maxlength="6" value="' + esc(u.su.replace(/^SU/, '')) + '">') +
       fila('eCargo', 'Cargo', sel('eCargo', [['Inspector', 'Inspector'], ['Jefe de grupo', 'Jefe de grupo']], u.cargo)) +
-      fila('eSede', 'Sede', sel('eSede', ['Tumbes', 'Piura', 'Lima', 'Tacna'].map(s => [s, s]), u.sede)) +
-      fila('eRol', 'Rol', sel('eRol', [['inspector', 'Inspector'], ['administrador', 'Administrador']], u.rol)) +
       fila('eClave', 'Contraseña temporal (opcional)', '<input id="eClave" type="text" autocomplete="off" placeholder="Solo si olvidó su contraseña">', 'El inspector podrá cambiarla luego desde Mi perfil.', true) +
-      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="eGuardar">Guardar</button></div>', v => {
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="eGuardar">Guardar cambios</button></div>', v => {
       v.querySelector('#eGuardar').onclick = e => conCarga(e.currentTarget, async () => {
         const nuevoSU = 'SU' + v.querySelector('#eSU').value.replace(/\D/g, '');
         if (!/^SU\d{6}$/.test(nuevoSU)) throw new Error('El código SU debe tener 6 dígitos.');
         const clave = v.querySelector('#eClave').value.trim();
         if (clave && clave.length < 6) throw new Error('La contraseña temporal debe tener al menos 6 caracteres.');
-        const datos = { token, su: u.su, cargo: v.querySelector('#eCargo').value, sede: v.querySelector('#eSede').value, rol: v.querySelector('#eRol').value };
+        const datos = { token, su: u.su, nombres: v.querySelector('#eNom').value, apellidos: v.querySelector('#eApe').value, telefono: v.querySelector('#eTel').value, cargo: v.querySelector('#eCargo').value, sede: v.querySelector('#eSede').value };
+        if (!datos.nombres.trim() || !datos.apellidos.trim() || !/^9\d{8}$/.test(datos.telefono.replace(/\D/g, ''))) throw new Error('Completa todos los campos obligatorios. El celular tiene 9 dígitos.');
         if (nuevoSU !== u.su) datos.nuevoSU = nuevoSU;
         if (clave) datos.claveTemporal = clave;
         const r = await api('editarUsuario', datos);
-        admLista = admLista.map(x => x.su === u.su ? r.usuario : x);
+        ADM.usuarios = ADM.usuarios.map(x => x.su === u.su ? r.usuario : x);
         if (u.su === usuario.su) setSesion(token, Object.assign({}, usuario, r.usuario));
         v.remove(); toast(clave ? 'Datos guardados. Entrégale la contraseña temporal al inspector.' : 'Datos guardados.'); pintarAdmin();
       });
+    });
+  }
+  function editarEmpresaAdm(e) {
+    ventana('<div class="u-head"><h3>' + (e ? 'Editar empresa' : 'Agregar empresa') + '</h3><button class="cerrar" data-cerrar>×</button></div>' +
+      fila('eRaz', 'Razón social', '<input id="eRaz" value="' + esc(e ? e.razon : '') + '">') + fila('eRuc', 'RUC', '<input id="eRuc" inputmode="numeric" maxlength="11" value="' + esc(e ? e.ruc : '') + '">', 'Si aún no lo tienes, déjalo vacío: la app lo completa con la primera acta.', true) +
+      fila('eDir', 'Dirección del terminal', '<input id="eDir" value="' + esc(e ? e.direccion : '') + '">') +
+      '<div class="btn-row">' + (e ? '<button class="btn peligro" id="eBorrar">Borrar</button>' : '<button class="btn sec" data-cerrar>Cancelar</button>') + '<button class="btn" id="eOk">Guardar</button></div>', v => {
+      v.querySelector('#eOk').onclick = x => conCarga(x.currentTarget, async () => {
+        await api('adminEmpresa', { token, id: e ? e.id : 0, razon: v.querySelector('#eRaz').value, ruc: v.querySelector('#eRuc').value, direccion: v.querySelector('#eDir').value });
+        v.remove(); toast('Empresa guardada.'); await recargarAdm(); bajarBases();
+      });
+      if (e) v.querySelector('#eBorrar').onclick = x => { if (x.currentTarget.dataset.seguro) return conCarga(x.currentTarget, async () => { await api('adminEmpresa', { token, id: e.id, borrar: true }); v.remove(); toast('Empresa borrada.'); await recargarAdm(); }); x.currentTarget.dataset.seguro = '1'; x.currentTarget.textContent = 'Toca otra vez para borrar'; };
+    });
+  }
+  function editarCatalogo(c) {
+    let tipo = c ? c.tipo : 'ruta';
+    ventana('<div class="u-head"><h3>' + (c ? 'Editar' : 'Agregar ruta o institución') + '</h3><button class="cerrar" data-cerrar>×</button></div><label>Tipo</label>' + seg('cTipo', [['ruta', 'Ruta'], ['institucion', 'Institución']], tipo) +
+      fila('cNom', 'Nombre o tramo', '<input id="cNom" value="' + esc(c ? c.nombre : '') + '" placeholder="' + (tipo === 'ruta' ? 'Ejemplo: Tumbes - Lima' : 'Ejemplo: PNP Tránsito') + '">', 'Las rutas se escriben Origen - Destino, siempre con Tumbes.', true) +
+      '<div class="btn-row">' + (c ? '<button class="btn peligro" id="cBorrar">Borrar</button>' : '<button class="btn sec" data-cerrar>Cancelar</button>') + '<button class="btn" id="cOk">Guardar</button></div>', v => {
+      enlazarSeg(v, (n, x) => { tipo = x; v.querySelector('#cNom').placeholder = x === 'ruta' ? 'Ejemplo: Tumbes - Lima' : 'Ejemplo: PNP Tránsito'; });
+      v.querySelector('#cOk').onclick = x => conCarga(x.currentTarget, async () => { await api('adminCatalogo', { token, id: c ? c.id : 0, tipo, nombre: v.querySelector('#cNom').value }); v.remove(); toast('Guardado.'); await recargarAdm(); bajarBases(); });
+      if (c) v.querySelector('#cBorrar').onclick = x => { if (x.currentTarget.dataset.seguro) return conCarga(x.currentTarget, async () => { await api('adminCatalogo', { token, id: c.id, borrar: true }); v.remove(); toast('Borrado.'); await recargarAdm(); bajarBases(); }); x.currentTarget.dataset.seguro = '1'; x.currentTarget.textContent = 'Toca otra vez para borrar'; };
     });
   }
 
@@ -351,7 +448,8 @@
   const horaTxt = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const p2 = n => pad(Number(n) || 0);
-  const RUTAS = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'Lima - Tumbes', 'Tumbes - Chiclayo', 'Chiclayo - Tumbes', 'Tumbes - Trujillo', 'Trujillo - Tumbes', 'Tumbes - Ancash', 'Ancash - Tumbes'];
+  let RUTAS = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'Lima - Tumbes', 'Tumbes - Chiclayo', 'Chiclayo - Tumbes', 'Tumbes - Trujillo', 'Trujillo - Tumbes', 'Tumbes - Ancash', 'Ancash - Tumbes'];
+  if ((leer('rutas') || []).length) RUTAS = leer('rutas');
   const CELULAR = 'Durante el operativo el celular institucional presento calentamiento y una acelerada descarga de la batería, incluso sin estar usando.';
   const porApellido = (a, b) => String(a.apellidos || a).localeCompare(String(b.apellidos || b), 'es');
   function redondeaMedia(hm) {
@@ -379,6 +477,8 @@
       const e = leer('empresas') || {}, n = {};
       r.empresas.forEach(x => { if (x.ruc) e[x.ruc] = { razon: x.razon, direccion: x.direccion }; else if (x.razon) n[claveRazon(x.razon)] = { razon: x.razon, direccion: x.direccion }; });
       guardar('empresas', e); guardar('empresas_nombre', n);
+      if (r.rutas && r.rutas.length) { guardar('rutas', r.rutas); RUTAS = r.rutas; }
+      if (r.instituciones) guardar('instituciones', r.instituciones);
     } catch (e) { /* sin señal o sin permiso: se usa lo guardado */ }
   }
 
@@ -1122,7 +1222,7 @@
     if (p === 3) cuerpo = '<p class="ayuda">Indica la cantidad de efectivos en el operativo.</p>' + seg('tPnpSN', [['si', 'Sí'], ['no', 'No']], d.hayPnp ? 'si' : 'no') +
       '<div id="pnpBox"' + (d.hayPnp ? '' : ' class="oculto"') + '>' + campo('tPnp', 'Efectivos policiales', '<input id="tPnp" type="number" min="1" inputmode="numeric" value="' + (d.pnp || '') + '">') + '</div>';
     if (p === 4) cuerpo = '<p class="ayuda">Escribe cada institución con la cantidad de personal.</p>' + seg('tInstSN', [['si', 'Sí'], ['no', 'No']], d.hayInst ? 'si' : 'no') +
-      '<div id="instBox"' + (d.hayInst ? '' : ' class="oculto"') + '><div id="insts"></div><button class="btn sec" id="bInst">+ Agregar institución</button></div>';
+      '<datalist id="instLista">' + (leer('instituciones') || []).map(i => '<option value="' + esc(i) + '">').join('') + '</datalist><div id="instBox"' + (d.hayInst ? '' : ' class="oculto"') + '><div id="insts"></div><button class="btn sec" id="bInst">+ Agregar institución</button></div>';
     app.innerHTML = top('Reporte inicial', 'Terminales · Paso ' + p + ' de 4', p > 1 ? 'ter-inicio/' + (p - 1) : 'terminales') + '<main class="con-pie">' +
       '<div class="pasos2"><small>Paso ' + p + ' de 4</small><div class="barra"><i style="width:' + (p * 25) + '%"></i></div></div>' +
       '<section class="card"><h2>' + titulos[p - 1] + '</h2>' + cuerpo + '</section>' +
@@ -1133,7 +1233,7 @@
     let filaInst = () => {};
     if (p === 4) {
       const insts = $('insts');
-      filaInst = (n, c) => { const r = document.createElement('div'); r.className = 'dos inst'; r.innerHTML = '<div class="campo"><input class="in" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">×</button>'; r.querySelector('.quitar').onclick = () => { r.remove(); leerP(); }; insts.appendChild(r); };
+      filaInst = (n, c) => { const r = document.createElement('div'); r.className = 'dos inst'; r.innerHTML = '<div class="campo"><input class="in" list="instLista" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">×</button>'; r.querySelector('.quitar').onclick = () => { r.remove(); leerP(); }; insts.appendChild(r); };
       d.insts.forEach(i => filaInst(i.n, i.c)); $('bInst').onclick = () => filaInst('', 1);
     }
     const leerP = () => {
@@ -1308,6 +1408,7 @@
       const d = pendienteAdmin || 'inicio'; pendienteAdmin = null; return ir(d);
     }
     if (ruta === 'admin') pendienteAdmin = null;
+    if (token && usuario && RUTA_FUNC(ruta) && !puede(RUTA_FUNC(ruta))) { toast('Ese apartado no está habilitado para ti.'); return ir('inicio'); }
     window.scrollTo(0, 0);
     V[ruta](param);
     if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); syncGrupo().then(revisarInvitacion); }

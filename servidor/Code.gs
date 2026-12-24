@@ -13,7 +13,7 @@ const CONFIG = {
 
 const HOJA_USUARIOS = 'Usuarios';
 const HOJA_SESIONES = 'Sesiones';
-const COL_U = ['su', 'nombres', 'apellidos', 'telefono', 'cargo', 'sede', 'correo', 'metodo', 'hash', 'salt', 'estado', 'rol', 'creado', 'actualizado'];
+const COL_U = ['su', 'nombres', 'apellidos', 'telefono', 'cargo', 'sede', 'correo', 'metodo', 'hash', 'salt', 'estado', 'rol', 'creado', 'actualizado', 'sinAcceso'];
 const COL_S = ['token', 'su', 'creado', 'ultimoUso'];
 const HOJA_EMPRESAS = 'Empresas';
 const COL_E = ['ruc', 'razon', 'direccion', 'actualizado', 'por'];
@@ -24,15 +24,21 @@ const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'ver
 const HOJA_MIEMBROS = 'Miembros';
 const COL_M = ['grupo', 'su', 'nombre', 'estado', 'pendientes', 'actualizado', 'recordar'];
 const HOJA_INTERV = 'Intervenciones';
+const HOJA_CATALOGO = 'Catalogo';
+const COL_C = ['tipo', 'nombre', 'actualizado', 'por'];
+// Lista inicial de rutas (la aprobada); el administrador puede cambiarla desde el panel
+const RUTAS_INICIALES = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'Lima - Tumbes', 'Tumbes - Chiclayo', 'Chiclayo - Tumbes', 'Tumbes - Trujillo', 'Trujillo - Tumbes', 'Tumbes - Ancash', 'Ancash - Tumbes'];
 const COL_I = ['id', 'grupo', 'su', 'nombre', 'registradoPor', 'datos', 'borrado', 'actualizado'];
 const CARGOS = ['Inspector', 'Jefe de grupo'];
 const SEDES = ['Tumbes', 'Piura', 'Lima', 'Tacna'];
+// Apartados que el administrador puede quitar a un inspector (por defecto, todos habilitados)
+const FUNCIONES = ['transporte', 'internacional', 'pesos', 'complementarias'];
 const ITERACIONES = 500;
 
 /** Ejecútala una vez desde el editor: crea las pestañas y pide los permisos. */
 function configurar() {
   const ss = SpreadsheetApp.getActive();
-  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I]].forEach(function (par) {
+  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I], [HOJA_CATALOGO, COL_C]].forEach(function (par) {
     asegurarHoja(par[0], par[1]);
   });
   const h0 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
@@ -158,7 +164,9 @@ const ACCIONES = {
     const emp = todos(HOJA_EMPRESAS).map(function (e) {
       return { ruc: e.ruc, razon: e.razon, direccion: e.direccion };
     });
-    return { inspectores: ins, empresas: emp };
+    const cat = catalogo();
+    return { inspectores: ins, empresas: emp, rutas: cat.filter(function (c) { return c.tipo === 'ruta'; }).map(function (c) { return c.nombre; }),
+      instituciones: cat.filter(function (c) { return c.tipo === 'institucion'; }).map(function (c) { return c.nombre; }) };
   },
 
   guardarEmpresa: function (p) {
@@ -325,8 +333,69 @@ const ACCIONES = {
     return { reportes: lista };
   },
 
+  // ---------- Panel de administrador ----------
+  adminDatos: function (p) {
+    administrador(p.token);
+    asegurarHoja(HOJA_USUARIOS, COL_U); asegurarHoja(HOJA_EMPRESAS, COL_E); asegurarHoja(HOJA_HISTORIAL, COL_H);
+    sembrarTerminales();
+    const hoy = hoyLima();
+    const hist = todos(HOJA_HISTORIAL);
+    return {
+      usuarios: todos(HOJA_USUARIOS).map(publico),
+      empresas: todos(HOJA_EMPRESAS).map(function (e) { return { id: e._fila, ruc: e.ruc, razon: e.razon, direccion: e.direccion }; }),
+      catalogo: catalogo().map(function (c) { return { id: c.id, tipo: c.tipo, nombre: c.nombre }; }),
+      reportesHoy: hist.filter(function (r) { return r.fecha === hoy; }).length,
+      historial: hist.slice(-400).reverse().map(function (r) { return { id: r.id, su: r.su, inspector: r.inspector, fecha: r.fecha, hora: r.hora, apartado: r.apartado, tipo: r.tipo, texto: r.texto }; })
+    };
+  },
+
+  adminEmpresa: function (p) {
+    const adm = administrador(p.token);
+    const h = asegurarHoja(HOJA_EMPRESAS, COL_E);
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const fila = Number(p.id) || 0;
+      if (fila && (fila < 2 || fila > h.getLastRow())) throw err('La empresa ya no existe. Actualiza el panel.');
+      if (p.borrar) { if (!fila) throw err('Falta la empresa.'); h.deleteRow(fila); return {}; }
+      const ruc = String(p.ruc || '').replace(/\D/g, ''), razon = limpio(p.razon), dir = limpio(p.direccion);
+      if (ruc && !/^\d{11}$/.test(ruc)) throw err('El RUC debe tener 11 dígitos.');
+      if (!razon || !dir) throw err('Completa la razón social y la dirección.');
+      if (ruc) { const otra = buscar(HOJA_EMPRESAS, 'ruc', ruc); if (otra && otra._fila !== fila) throw err('Ese RUC ya está registrado.'); }
+      const valores = [ruc ? "'" + ruc : '', razon, dir, new Date(), "'" + adm.su];
+      if (fila) h.getRange(fila, 1, 1, valores.length).setValues([valores]); else h.appendRow(valores);
+    } finally { lock.releaseLock(); }
+    return {};
+  },
+
+  adminCatalogo: function (p) {
+    const adm = administrador(p.token);
+    catalogo();
+    const h = hoja(HOJA_CATALOGO);
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const fila = Number(p.id) || 0;
+      if (fila && (fila < 2 || fila > h.getLastRow())) throw err('Ese dato ya no existe. Actualiza el panel.');
+      if (p.borrar) { if (!fila) throw err('Falta el dato.'); h.deleteRow(fila); return {}; }
+      const tipo = p.tipo === 'institucion' ? 'institucion' : 'ruta';
+      let nombre = limpio(p.nombre);
+      if (tipo === 'ruta') {
+        const m = /^(.+?)\s*-\s*(.+)$/.exec(nombre);
+        if (!m) throw err('Escribe la ruta como Origen - Destino. Ejemplo: Tumbes - Lima');
+        const cap = function (x) { return x.toLowerCase().replace(/(^|\s)\S/g, function (l) { return l.toUpperCase(); }); };
+        nombre = cap(m[1]) + ' - ' + cap(m[2]);
+        if (!/^Tumbes$/.test(cap(m[1])) && !/^Tumbes$/.test(cap(m[2]))) throw err('La ruta debe salir de Tumbes o llegar a Tumbes.');
+      }
+      if (!nombre) throw err('Escribe el nombre.');
+      if (catalogo().some(function (c) { return c.tipo === tipo && c.nombre.toLowerCase() === nombre.toLowerCase() && c.id !== fila; })) throw err('Ya existe en la lista.');
+      const valores = [tipo, nombre, new Date(), "'" + adm.su];
+      if (fila) h.getRange(fila, 1, 1, valores.length).setValues([valores]); else h.appendRow(valores);
+    } finally { lock.releaseLock(); }
+    return {};
+  },
+
   editarUsuario: function (p) {
     const adm = administrador(p.token);
+    asegurarHoja(HOJA_USUARIOS, COL_U);
     const u = buscar(HOJA_USUARIOS, 'su', normalizaSU(p.su));
     if (!u) throw err('No se encontró el usuario.');
     const c = {};
@@ -342,6 +411,20 @@ const ACCIONES = {
     }
     if (p.cargo) { if (CARGOS.indexOf(p.cargo) < 0) throw err('Cargo no válido.'); c.cargo = p.cargo; }
     if (p.sede) { if (SEDES.indexOf(p.sede) < 0) throw err('Sede no válida.'); c.sede = p.sede; }
+    if (p.nombres != null || p.apellidos != null) {
+      const no = limpio(p.nombres), ap = limpio(p.apellidos);
+      if (!no || !ap) throw err('Escribe los nombres y los apellidos.');
+      c.nombres = no; c.apellidos = ap;
+    }
+    if (p.sinAcceso != null) {
+      if (!Array.isArray(p.sinAcceso)) throw err('Funciones no válidas.');
+      c.sinAcceso = p.sinAcceso.filter(function (x) { return FUNCIONES.indexOf(x) >= 0; }).join(',');
+    }
+    if (p.telefono != null) {
+      const t = String(p.telefono).replace(/\D/g, '').replace(/^51(?=\d{9}$)/, '');
+      if (!/^9\d{8}$/.test(t)) throw err('El celular debe tener 9 dígitos y empezar con 9.');
+      c.telefono = "'" + t;
+    }
     if (p.nuevoSU) {
       const n = normalizaSU(p.nuevoSU);
       if (!/^SU\d{6}$/.test(n)) throw err('El código SU debe tener 6 dígitos.');
@@ -387,7 +470,8 @@ function escribir(fila, cambios) {
 function publico(u) {
   return { su: u.su, nombres: u.nombres, apellidos: u.apellidos, telefono: u.telefono, cargo: u.cargo, sede: u.sede,
     correo: u.correo, metodo: u.metodo, estado: u.estado, rol: u.rol, tieneClave: !!u.hash,
-    creado: u.creado instanceof Date ? u.creado.toISOString() : u.creado };
+    creado: u.creado instanceof Date ? u.creado.toISOString() : u.creado,
+    sinAcceso: String(u.sinAcceso || '').split(',').filter(function (x) { return FUNCIONES.indexOf(x) >= 0; }) };
 }
 function hashClave(clave, salt) {
   let b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ':' + clave, Utilities.Charset.UTF_8);
@@ -470,6 +554,12 @@ const TERMINALES_TUMBES = [
   ['EL DORADO S.A.C.', 'AV. TACNA 351']
 ];
 function claveRazon(r) { return String(r || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); }
+// Rutas e instituciones que maneja el administrador. La primera vez se carga la lista aprobada de rutas.
+function catalogo() {
+  const h = asegurarHoja(HOJA_CATALOGO, COL_C);
+  if (h.getLastRow() < 2) RUTAS_INICIALES.forEach(function (r) { h.appendRow(['ruta', r, new Date(), 'carga inicial']); });
+  return todos(HOJA_CATALOGO).filter(function (c) { return c.nombre; }).map(function (c) { return { id: c._fila, tipo: c.tipo, nombre: c.nombre }; });
+}
 function sembrarTerminales() {
   const ya = {};
   todos(HOJA_EMPRESAS).forEach(function (e) { ya[claveRazon(e.razon)] = true; });
