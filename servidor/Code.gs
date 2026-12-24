@@ -29,6 +29,10 @@ const HOJA_CORTES = 'CortesCebaf';
 const COL_K = ['grupo', 'su', 'nombre', 'desde', 'hasta', 'datos', 'actualizado'];
 const CEB_CLAVES = ['ttmC', 'ttp', 'mat', 'ttmV', 'ttpV', 'matV', 'acTtp', 'acTtm'];
 const HOJA_CATALOGO = 'Catalogo';
+// Avisos push programados (Firebase Cloud Messaging). La clave de la cuenta de servicio va en las
+// Propiedades del script con el nombre FCM_CUENTA: nunca en este archivo ni en el repositorio.
+const HOJA_AVISOS = 'Avisos';
+const COL_AV = ['id', 'su', 'fcm', 'cuando', 'titulo', 'cuerpo', 'estado', 'enviado', 'recibido', 'detalle'];
 // Cronograma de terminales que envía la UD: horario y terminal. La dirección y la zona salen de Empresas.
 const HOJA_CRONO = 'Cronograma';
 const COL_R = ['desde', 'hasta', 'razon', 'actualizado', 'por'];
@@ -304,6 +308,35 @@ const ACCIONES = {
     if (!m) throw err('Ya no estás en el grupo.');
     escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: 'salio', actualizado: new Date() });
     return { ok: true };
+  },
+
+  // ---------- Prueba de avisos push ----------
+  avisoProbar: function (p) {
+    const u = habilitado(p.token);
+    const fcm = String(p.fcm || '').trim();
+    if (fcm.length < 20 || fcm.length > 4000) throw err('Primero activa los avisos en este celular.');
+    const min = Math.max(1, Math.min(60, Number(p.minutos) || 5));
+    const h = asegurarHoja(HOJA_AVISOS, COL_AV);
+    const pend = todos(HOJA_AVISOS).filter(function (a) { return a.su === u.su && a.estado === 'pendiente'; }).length;
+    if (pend >= 5) throw err('Ya tienes 5 avisos de prueba pendientes. Espera a que lleguen.');
+    const cuando = Date.now() + min * 60000, id = Utilities.getUuid();
+    const hora = Utilities.formatDate(new Date(cuando), 'America/Lima', 'HH:mm');
+    h.appendRow([id, "'" + u.su, fcm, cuando, 'Prueba de avisos', 'Aviso programado para las ' + hora + ' horas (' + min + ' min).', 'pendiente', '', '', '']);
+    proximoAviso();
+    return { id: id, cuando: cuando };
+  },
+  avisoRecibido: function (p) {
+    asegurarHoja(HOJA_AVISOS, COL_AV);
+    const a = buscar(HOJA_AVISOS, 'id', String(p.id || ''));
+    if (a && !a.recibido) escribirEn(HOJA_AVISOS, COL_AV, a._fila, { recibido: Number(p.hora) || Date.now() });
+    return {};
+  },
+  avisoEstado: function (p) {
+    const u = habilitado(p.token);
+    asegurarHoja(HOJA_AVISOS, COL_AV);
+    return { avisos: todos(HOJA_AVISOS).filter(function (a) { return a.su === u.su; }).slice(-15).reverse().map(function (a) {
+      return { id: a.id, cuando: Number(a.cuando), estado: a.estado, enviado: Number(a.enviado) || 0, recibido: Number(a.recibido) || 0, detalle: a.detalle };
+    }) };
   },
 
   grupoMiembros: function (p) {
@@ -816,3 +849,63 @@ function avisarAdministrador(u) {
   MailApp.sendEmail({ to: CONFIG.ADMIN_EMAIL, subject: 'Nuevo usuario por habilitar: ' + nombre + ' (' + u.su + ')', htmlBody: html, name: 'InspectApp' });
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+
+// ======================================================================
+// ---------- Avisos push con Firebase Cloud Messaging ----------
+// ======================================================================
+/** Ejecútala una vez desde el editor: crea la revisión de avisos de cada minuto. */
+function activarAvisos() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'revisarAvisos') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('revisarAvisos').timeBased().everyMinutes(1).create();
+  asegurarHoja(HOJA_AVISOS, COL_AV);
+  if (!PropertiesService.getScriptProperties().getProperty('FCM_CUENTA')) throw new Error('Falta la propiedad FCM_CUENTA con la clave de la cuenta de servicio.');
+  tokenFcm();
+  Logger.log('Avisos activados.');
+}
+// Guarda en una propiedad la hora del próximo aviso, para que la revisión de cada minuto termine al instante si no hay nada
+function proximoAviso() {
+  const pend = todos(HOJA_AVISOS).filter(function (a) { return a.estado === 'pendiente'; }).map(function (a) { return Number(a.cuando); });
+  PropertiesService.getScriptProperties().setProperty('AVISO_PROX', pend.length ? String(Math.min.apply(null, pend)) : '0');
+}
+function revisarAvisos() {
+  const prox = Number(PropertiesService.getScriptProperties().getProperty('AVISO_PROX') || 0);
+  if (!prox || Date.now() < prox - 30000) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try {
+    const ahora = Date.now();
+    todos(HOJA_AVISOS).filter(function (a) { return a.estado === 'pendiente' && Number(a.cuando) <= ahora + 30000; }).forEach(function (a) {
+      const r = enviarFcm(a.fcm, { id: String(a.id), titulo: String(a.titulo), cuerpo: String(a.cuerpo), programado: String(a.cuando) });
+      escribirEn(HOJA_AVISOS, COL_AV, a._fila, { estado: r.ok ? 'enviado' : 'error', enviado: Date.now(), detalle: r.ok ? '' : r.detalle });
+    });
+    proximoAviso();
+  } finally { lock.releaseLock(); }
+}
+function enviarFcm(destino, datos) {
+  try {
+    const cuenta = JSON.parse(PropertiesService.getScriptProperties().getProperty('FCM_CUENTA'));
+    const r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + cuenta.project_id + '/messages:send', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tokenFcm() },
+      payload: JSON.stringify({ message: { token: destino, data: datos, webpush: { headers: { Urgency: 'high', TTL: '300' } } } })
+    });
+    const c = r.getResponseCode();
+    return c === 200 ? { ok: true } : { ok: false, detalle: c + ' ' + r.getContentText().slice(0, 300) };
+  } catch (e) { return { ok: false, detalle: String(e).slice(0, 300) }; }
+}
+// Token de acceso de la cuenta de servicio (dura 1 hora; se guarda 50 minutos)
+function tokenFcm() {
+  const cache = CacheService.getScriptCache(), guardado = cache.get('FCM_TOKEN');
+  if (guardado) return guardado;
+  const cuenta = JSON.parse(PropertiesService.getScriptProperties().getProperty('FCM_CUENTA'));
+  const b64 = function (x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); };
+  const ahora = Math.floor(Date.now() / 1000);
+  const cab = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const cuerpo = b64(JSON.stringify({ iss: cuenta.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: ahora, exp: ahora + 3600 }));
+  const firma = b64(Utilities.computeRsaSha256Signature(cab + '.' + cuerpo, cuenta.private_key));
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', muteHttpExceptions: true,
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: cab + '.' + cuerpo + '.' + firma } });
+  const j = JSON.parse(r.getContentText());
+  if (!j.access_token) throw new Error('No se pudo obtener el permiso de Firebase: ' + r.getContentText().slice(0, 200));
+  cache.put('FCM_TOKEN', j.access_token, 3000);
+  return j.access_token;
+}

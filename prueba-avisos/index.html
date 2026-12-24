@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de avisos · InspectApp</title>
+<link rel="stylesheet" href="../app.css">
+<style>
+  .fila-av { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; font-size: 13px; padding: 10px 0; border-bottom: 1px solid var(--outline-variant); }
+  .fila-av b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .tres-b { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .tres-b .btn { margin: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+<header class="top"><div class="tt"><small>InspectApp</small><h1>Prueba de avisos</h1></div></header>
+<main>
+  <div class="aviso info chico"><span>Esta página es solo para probar si los avisos llegan a tiempo con el teléfono bloqueado. No toca tus reportes.</span></div>
+  <div id="sinSesion" class="card oculto" style="text-align:center"><p>Primero ingresa a InspectApp en este celular, con Chrome.</p><a class="btn" href="../">Abrir InspectApp</a></div>
+  <section class="card" id="paso1"><h2>1. Activar avisos</h2><p class="ayuda">Acepta el permiso de notificaciones cuando Chrome lo pida.</p><button class="btn" id="bAct">Activar avisos</button><p class="ayuda" id="estAct"></p></section>
+  <section class="card" id="paso2"><h2>2. Programar un aviso</h2><p class="ayuda">Después de tocar, bloquea el teléfono y déjalo quieto hasta que suene.</p>
+    <div class="tres-b"><button class="btn sec" data-min="5">5 min</button><button class="btn sec" data-min="15">15 min</button><button class="btn sec" data-min="30">30 min</button></div><p class="ayuda" id="estProg"></p></section>
+  <section class="card"><div class="u-head"><h2>3. Resultados</h2><button class="link" id="bAct2">Actualizar</button></div><p class="ayuda">El retraso es cuánto tardó en llegar después de la hora programada.</p><div id="lista"><p class="ayuda">Aún no hay avisos de prueba.</p></div></section>
+</main>
+</div>
+<script src="../config.js"></script>
+<script type="module">
+  // Datos públicos del proyecto Firebase (Google los considera públicos). La clave secreta NO va aquí.
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyDl4kuf_iruIU_cy1pBoIl7M35FGxsmZX0',
+    authDomain: 'inspectapp-tumbes.firebaseapp.com',
+    projectId: 'inspectapp-tumbes',
+    storageBucket: 'inspectapp-tumbes.firebasestorage.app',
+    messagingSenderId: '946652918273',
+    appId: '1:946652918273:web:1f930719cbd73e16b64600'
+  };
+  const VAPID = 'BCsc12H1F7jmBiKGMWz087rPzIWyNcQfHrYHLbEmjMDBEOpkP5HTAJQcHqt6NhnQa1C4iJzyMFulJ3Eie6UALfs';
+  const API = (window.IA_CONFIG || {}).API_URL;
+  const $ = s => document.getElementById(s);
+  let token = null; try { token = JSON.parse(localStorage.getItem('ia_token')); } catch (e) { }
+  if (!token) { $('sinSesion').classList.remove('oculto'); $('paso1').classList.add('oculto'); $('paso2').classList.add('oculto'); }
+  const api = async (accion, datos) => { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ accion, token }, datos)) }); const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Error del servidor.'); return j; };
+  const hhmmss = ms => ms ? new Date(ms).toLocaleTimeString('es-PE', { hour12: false }) : '—';
+  let fcm = localStorage.getItem('ia_fcm_prueba');
+  $('estAct').textContent = fcm && Notification.permission === 'granted' ? 'Avisos activados en este celular.' : '';
+  $('bAct').onclick = async () => {
+    try {
+      if (!FIREBASE_CONFIG || !VAPID) throw new Error('La página aún no tiene los datos de Firebase.');
+      if (!('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('Este navegador no permite avisos. Usa Chrome.');
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error('No se dio el permiso. Actívalo en los ajustes del sitio en Chrome.');
+      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      await navigator.serviceWorker.ready;
+      const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
+      const { getMessaging, getToken } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
+      const t = await getToken(getMessaging(initializeApp(FIREBASE_CONFIG)), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+      if (!t) throw new Error('Firebase no entregó el código del celular.');
+      fcm = t; localStorage.setItem('ia_fcm_prueba', t); $('estAct').textContent = 'Avisos activados en este celular.';
+    } catch (e) { $('estAct').textContent = e.message; }
+  };
+  document.querySelectorAll('[data-min]').forEach(b => b.onclick = async () => {
+    try {
+      if (!fcm) throw new Error('Primero toca "Activar avisos".');
+      const r = await api('avisoProbar', { fcm, minutos: Number(b.dataset.min) });
+      $('estProg').textContent = 'Programado para las ' + hhmmss(r.cuando) + '. Bloquea el teléfono.'; pintar();
+    } catch (e) { $('estProg').textContent = e.message; }
+  });
+  async function pintar() {
+    if (!token) return;
+    try {
+      const r = await api('avisoEstado', {});
+      $('lista').innerHTML = r.avisos.length ? r.avisos.map(a => {
+        const ret = a.recibido ? Math.round((a.recibido - a.cuando) / 1000) : null;
+        return '<div class="fila-av"><div><b>Programado</b>' + hhmmss(a.cuando) + '</div><div><b>Llegó</b>' + (a.recibido ? hhmmss(a.recibido) : a.estado === 'error' ? 'Error' : a.estado === 'enviado' ? 'Enviado, sin confirmar' : 'Pendiente') + '</div><div><b>Retraso</b>' + (ret == null ? '—' : ret + ' s') + '</div>' + (a.detalle ? '<div style="grid-column:1/-1;color:var(--error)">' + a.detalle.replace(/[<>&]/g, '') + '</div>' : '') + '</div>';
+      }).join('') : '<p class="ayuda">Aún no hay avisos de prueba.</p>';
+    } catch (e) { $('lista').innerHTML = '<p class="ayuda">' + e.message + '</p>'; }
+  }
+  $('bAct2').onclick = pintar; pintar();
+</script>
+</body>
+</html>
