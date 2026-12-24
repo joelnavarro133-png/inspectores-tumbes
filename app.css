@@ -134,3 +134,5 @@ textarea { font: inherit; width: 100%; border: 0; background: transparent; paddi
 .vista { background: #E7F7E1; border: 1px solid #C9E8BD; border-radius: 14px; padding: 14px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 20px; margin-bottom: 12px; }
 .fila-check { margin: 0; padding: 12px 0; border-top: 1px solid #EEF1F6; font-weight: 500; }
 .fila-check:first-child { border-top: 0; }
+.campo.duda, .seg.duda { border: 1px solid var(--warning); box-shadow: 0 0 0 3px rgba(180,83,9,.15); background: #FFF8F1; }
+.seg.err { box-shadow: 0 0 0 2px var(--error); }

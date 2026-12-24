@@ -46,3 +46,12 @@ Hazlo cada vez que te avise que hay un Code.gs nuevo. La dirección /exec no cam
 4. Guarda con el ícono del disquete.
 5. Arriba, elige la función **configurar** y presiona **Ejecutar**. Crea las pestañas nuevas.
 6. Ve a **Implementar > Gestionar implementaciones**, toca el lápiz, en **Versión** elige **Nueva versión** y presiona **Implementar**.
+
+## Activar la lectura de capturas de actas (una sola vez)
+
+La app lee las capturas de las actas con Google Drive de tu cuenta. Es gratis y no necesita tarjeta. La copia temporal se borra apenas se lee.
+
+1. En el Apps Script, a la izquierda, junto a **Servicios**, toca el **+**.
+2. Busca **Drive API**, déjalo en la versión que aparece (v3) y presiona **Añadir**.
+3. Ejecuta otra vez la función **configurar**. Si Google pide permisos nuevos, acéptalos.
+4. Actualiza la implementación con **Nueva versión**, como en la sección anterior.

@@ -1,0 +1,150 @@
+/* InspectApp · lectura de actas (PDF del sistema y texto leído de capturas) */
+(function () {
+  'use strict';
+  const quitarTildes = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  // ---------- PDF: se lee en el teléfono, sin enviar nada ----------
+  let pdfjs = null;
+  async function cargarPdfjs() {
+    if (!pdfjs) {
+      pdfjs = await import('./lib/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.min.mjs', location.href).href;
+    }
+    return pdfjs;
+  }
+  // Rearma el PDF como líneas "Etiqueta: valor", uniendo los valores que ocupan varias líneas.
+  async function textoDePDF(datos) {
+    const lib = await cargarPdfjs();
+    const doc = await lib.getDocument({ data: datos }).promise;
+    const salida = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 4); n++) {
+      const pg = await doc.getPage(n), c = await pg.getTextContent();
+      const items = c.items.filter(i => i.str && i.str.trim()).map(i => ({ x: i.transform[4], y: i.transform[5], t: i.str.trim() }));
+      salida.push(rearmar(items));
+    }
+    return salida.join('\n');
+  }
+  function rearmar(items) {
+    if (!items.length) return '';
+    // columna de valores: la x más repetida a la derecha de las etiquetas
+    const etqs = items.filter(i => /:\s*$/.test(i.t));
+    const minX = etqs.length ? Math.min.apply(null, etqs.map(i => i.x)) : 0;
+    const cuenta = {};
+    items.forEach(i => { if (i.x > minX + 40) { const k = Math.round(i.x / 4) * 4; cuenta[k] = (cuenta[k] || 0) + 1; } });
+    const colX = Number((Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0] || [9999])[0]) - 6;
+    const izq = [], der = [], libres = [];
+    items.forEach(i => { if (i.x >= colX) der.push(i); else if (i.x <= minX + 40) izq.push(i); else libres.push(i); });
+    // etiquetas: une las que van en dos líneas ("Modalidad de" / "Servicio:")
+    izq.sort((a, b) => b.y - a.y);
+    const labels = [];
+    izq.forEach(i => {
+      const prev = labels[labels.length - 1];
+      if (prev && !/:\s*$/.test(prev.t) && prev.y - i.y < 18) { prev.t += ' ' + i.t; prev.y = (prev.y + i.y) / 2; }
+      else labels.push({ t: i.t, y: i.y });
+    });
+    // valores: bloques de líneas seguidas (separación menor a 16)
+    der.sort((a, b) => b.y - a.y);
+    const bloques = [];
+    der.forEach(i => {
+      const b = bloques[bloques.length - 1];
+      if (b && b.yMin - i.y < 16 && b.yMin - i.y > 0.5) { b.l.push(i.t); b.yMin = i.y; }
+      else if (b && Math.abs(b.yMin - i.y) <= 0.5) { b.l[b.l.length - 1] += ' ' + i.t; }
+      else bloques.push({ yMax: i.y, yMin: i.y, l: [i.t] });
+    });
+    const usados = new Set();
+    const lineas = labels.map(L => {
+      let mejor = null, d = 1e9;
+      bloques.forEach((b, k) => {
+        if (usados.has(k)) return;
+        const dentro = L.y <= b.yMax + 3 && L.y >= b.yMin - 3;
+        const dist = dentro ? 0 : Math.min(Math.abs(L.y - b.yMax), Math.abs(L.y - b.yMin));
+        if (dist < d) { d = dist; mejor = k; }
+      });
+      if (mejor != null && d < 12) { usados.add(mejor); return { y: L.y, t: L.t + ' ' + bloques[mejor].l.join(' ') }; }
+      return { y: L.y, t: L.t };
+    });
+    bloques.forEach((b, k) => { if (!usados.has(k)) lineas.push({ y: b.yMax, t: b.l.join(' ') }); });
+    libres.forEach(i => lineas.push({ y: i.y, t: i.t }));
+    return lineas.sort((a, b) => b.y - a.y).map(l => l.t).join('\n');
+  }
+
+  // ---------- Análisis del texto (sirve para el PDF y para la captura) ----------
+  const CIUDADES = ['Lima', 'Piura', 'Chiclayo', 'Trujillo', 'Ancash', 'Chimbote', 'Huaraz', 'Sullana', 'Talara', 'Zorritos', 'Mancora', 'Tumbes'];
+  const A_LISTA = { Chimbote: 'Ancash', Huaraz: 'Ancash', Sullana: 'Piura', Talara: 'Piura' };
+  function analizar(texto) {
+    const t = String(texto || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ');
+    const T = quitarTildes(t);
+    const r = { dudoso: [] };
+    r.acta = /ACTA\s+DE\s+CONTROL/i.test(T) ? 'control' : /ACTA\s+CONFORME/i.test(T) ? 'conforme' : '';
+    const num = /ACTA\s+(?:CONFORME|DE\s+CONTROL)\s*N?\s*[°º.o]?\s*\n?\s*(\d{8,14})/i.exec(T); r.numero = num ? num[1] : '';
+    // fechas y horas: la primera es el inicio y la segunda el término
+    const fh = [...T.matchAll(/(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2})(?::\d{2})?/g)];
+    const ini = /hora\s*ini[^\d\n]*(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2})/i.exec(T) || fh[0];
+    const fin = /hora\s*fin[^\d\n]*(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2})/i.exec(T) || fh[1];
+    if (ini) { r.fecha = ini[1]; r.horaIni = ini[2].padStart(5, '0'); }
+    if (fin) r.horaFin = fin[2].padStart(5, '0');
+    // placa (la primera; en un acta con tracto y semirremolque se toma la del vehículo principal)
+    const pl = /Placa\s*:?\s*\n?\s*([A-Z0-9]{3}-?\d{3})\b/i.exec(T) || /\b((?=[A-Z0-9]{0,2}[A-Z])[A-Z0-9]{3}-?\d{3})\b/.exec(T.replace(/SU\d{6}/g, ''));
+    r.placa = pl ? pl[1].replace('-', '').toUpperCase() : '';
+    const ruc = /RUC\s*\/?\s*DNI\s*:?\s*\n?\s*(\d{11}|\d{8})\b/i.exec(T) || /\b((?:10|15|17|20)\d{9})\b/.exec(T);
+    r.ruc = ruc ? ruc[1] : '';
+    const rz = /Raz\.?\s*Soc\.?\s*\/?\s*Nom(?:bre)?\.?\s*:?\s*\n?\s*([^\n]+)/i.exec(t);
+    r.razon = rz && !/:/.test(rz[1]) ? rz[1].replace(/\s+/g, ' ').trim() : '';
+    if (!r.razon) { const s = /^([^\n:]{3,}\b(?:S\.?A\.?C\.?|S\.?R\.?L\.?|E\.?I\.?R\.?L\.?|S\.?A\.?))\s*$/m.exec(t); if (s) { r.razon = s[1].trim(); r.dudoso.push('razon'); } }
+    // conductores con su licencia, en orden
+    r.conductores = [];
+    const reC = /Conductor\s*0?\d*\s*:?\s*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'-]{4,})\s*\n?(?:[^\n]*\n)?\s*N\s*[°º.o]?\s*Licencia\s*:?\s*\n?\s*([A-Z]\d{7,9})/gi;
+    let m; while ((m = reC.exec(t))) r.conductores.push({ n: m[1].replace(/\s+/g, ' ').trim(), l: m[2].toUpperCase() });
+    if (!r.conductores.length) {
+      const lic = [...t.matchAll(/\b([A-Z]\d{8})\b/g)].map(x => x[1]);
+      const lineas = t.split('\n').map(x => x.trim());
+      lic.forEach(l => {
+        const i = lineas.findIndex(x => x.indexOf(l) >= 0), prev = i > 0 ? lineas[i - 1] : '';
+        r.conductores.push({ n: /^[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'-]{4,}$/.test(prev) && !/S\.?A\.?C|S\.?R\.?L|E\.?I\.?R\.?L/.test(prev) ? prev : '', l });
+      });
+      if (lic.length) r.dudoso.push('conductores');
+    }
+    // código de la falta (acta de control): el que va en el encabezado, p. ej. S.2.a o C.4c
+    if (r.acta === 'control') {
+      const enc = T.split(/Agente|Placa\s*:/i)[0];
+      const c = /\b([A-Z]\.\s?\d{1,2}\s?\.?\s?[a-z](?:\.?\d{1,2})?)\b/.exec(enc.replace(/D\.S\.?\s*\d+[-\d]*MTC/gi, ''));
+      r.codigo = c ? c[1].replace(/\s+/g, '') : '';
+    }
+    // texto donde el inspector escribe embarque, ruta y pasajeros
+    let obs;
+    if (r.acta === 'control') {
+      const d = /Desc\.?\s*hechos?\s*:?([\s\S]*?)(?:Medios\s+Probatorios|Calificaci)/i.exec(T);
+      const oi = /Observaci[oó]n\s+(?:del\s+)?Inspector\s*:?([\s\S]*?)(?:La medida preventiva|Firma|$)/i.exec(T);
+      obs = ((d ? d[1] : '') + '\n' + (oi ? oi[1] : '')).trim();
+      if (!obs) obs = T.split(/Inspector\s*:/i).slice(1).join(' ');
+    } else {
+      const o = /Observaci[oó]n\s*:?([\s\S]*?)(?:Descarga tu acta|$)/i.exec(T);
+      obs = o ? o[1] : '';
+    }
+    obs = obs.replace(/\s+/g, ' ').trim();
+    r.observacion = obs;
+    const O = obs.toUpperCase();
+    r.tipo = /DESEMBAR(?:QUE|CAN|CARON|CO)/.test(O) ? 'DESEMBARQUE' : /\bEMBAR(?:QUE|CAN|CARON|CO)/.test(O) ? 'EMBARQUE' : '';
+    // pasajeros: número junto a "pasajeros", "embarque/embarcan" o "desembarque"; nunca números de asiento
+    const pas = /(\d{1,3})\s*(?:PASAJEROS|PAX|PSJ)/.exec(O) || /(?:PASAJEROS|EMBARCAN|EMBARQUE|DESEMBARCAN|DESEMBARQUE)\s*(?:DE|:|-)?\s*(\d{1,3})\b(?!\s*(?:HORAS|:))/.exec(O);
+    r.pasajeros = pas ? Number(pas[1]) : '';
+    // ruta: la otra ciudad que aparece junto a Tumbes
+    const otras = [];
+    const reCiu = new RegExp('\\b(' + CIUDADES.join('|') + ')\\b', 'gi');
+    let c2; while ((c2 = reCiu.exec(quitarTildes(obs)))) otras.push({ c: c2[1][0].toUpperCase() + c2[1].slice(1).toLowerCase(), i: c2.index });
+    const sinTumbes = otras.filter(x => x.c !== 'Tumbes');
+    if (sinTumbes.length) {
+      const otra = A_LISTA[sinTumbes[0].c] || sinTumbes[0].c;
+      const tum = otras.find(x => x.c === 'Tumbes');
+      if (!r.tipo && tum) { r.tipo = tum.i < sinTumbes[0].i ? 'EMBARQUE' : 'DESEMBARQUE'; r.dudoso.push('tipo'); }
+      if (/DESDE\s+TUMBES|ORIGEN\s*:?\s*TUMBES|TUMBES\s*[-–]\s*[A-Z]/.test(quitarTildes(O)) && !r.tipo) r.tipo = 'EMBARQUE';
+      if (r.tipo) r.ruta = r.tipo === 'EMBARQUE' ? 'Tumbes - ' + otra : otra + ' - Tumbes';
+      r.dudoso.push('ruta');
+    }
+    if (r.tipo === 'EMBARQUE' && r.acta === 'control') r.dudoso.push('tipo');
+    if (r.pasajeros !== '') r.dudoso.push('pasajeros');
+    return r;
+  }
+
+  window.IALector = { textoDePDF, analizar, rearmar };
+})();

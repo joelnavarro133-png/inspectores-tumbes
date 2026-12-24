@@ -19,6 +19,12 @@ const HOJA_EMPRESAS = 'Empresas';
 const COL_E = ['ruc', 'razon', 'direccion', 'actualizado', 'por'];
 const HOJA_HISTORIAL = 'Historial';
 const COL_H = ['id', 'su', 'inspector', 'fecha', 'hora', 'apartado', 'tipo', 'texto', 'guardado'];
+const HOJA_GRUPOS = 'Grupos';
+const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado'];
+const HOJA_MIEMBROS = 'Miembros';
+const COL_M = ['grupo', 'su', 'nombre', 'estado', 'pendientes', 'actualizado'];
+const HOJA_INTERV = 'Intervenciones';
+const COL_I = ['id', 'grupo', 'su', 'nombre', 'registradoPor', 'datos', 'borrado', 'actualizado'];
 const CARGOS = ['Inspector', 'Jefe de grupo'];
 const SEDES = ['Tumbes', 'Piura', 'Lima', 'Tacna'];
 const ITERACIONES = 500;
@@ -26,7 +32,7 @@ const ITERACIONES = 500;
 /** Ejecútala una vez desde el editor: crea las pestañas y pide los permisos. */
 function configurar() {
   const ss = SpreadsheetApp.getActive();
-  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H]].forEach(function (par) {
+  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I]].forEach(function (par) {
     asegurarHoja(par[0], par[1]);
   });
   const h0 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
@@ -171,6 +177,113 @@ const ACCIONES = {
     return { guardados: guardados };
   },
 
+  // Lee la captura de un acta con Google Drive de tu cuenta (gratis). La copia temporal se borra enseguida.
+  leerActa: function (p) {
+    habilitado(p.token);
+    if (typeof Drive === 'undefined') throw err('Falta activar el servicio Drive API en el Apps Script. Revisa la guía de configuración.');
+    const datos = String(p.imagen || '');
+    if (!datos || datos.length > 8000000) throw err('La imagen no es válida o es muy grande.');
+    const blob = Utilities.newBlob(Utilities.base64Decode(datos), p.tipo === 'image/png' ? 'image/png' : 'image/jpeg', 'acta');
+    let f = null;
+    try {
+      f = Drive.Files.create({ name: 'InspectApp acta temporal', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'es', fields: 'id' });
+      return { texto: DocumentApp.openById(f.id).getBody().getText() };
+    } finally {
+      if (f && f.id) { try { Drive.Files.remove(f.id); } catch (e) { console.error(e); } }
+    }
+  },
+
+  // ---------- Grupo operativo (solo Terminales) ----------
+  // El responsable abre el grupo con su personal. Cada miembro acepta o rechaza la invitación,
+  // y sus intervenciones llegan a la app del responsable. El grupo se cierra con el término o al cambiar el día.
+  grupoAbrir: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const hoy = hoyLima();
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      let g = grupoDe(u.su, hoy);
+      if (g && g.responsable !== u.su) throw err('Ya perteneces al grupo de ' + g.nombreResponsable + '. Sal de ese grupo antes de abrir el tuyo.');
+      if (!g) {
+        g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date() };
+        hoja(HOJA_GRUPOS).appendRow(COL_G.map(function (c) { return c === 'responsable' ? "'" + g[c] : c === 'fecha' ? "'" + g[c] : g[c]; }));
+      }
+      const res = ajustarMiembros(g, p.miembros || [], hoy);
+      return { grupo: vistaGrupo(g, u.su), avisos: res };
+    } finally { lock.releaseLock(); }
+  },
+
+  grupoEstado: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const hoy = hoyLima();
+    const m = miembroDe(u.su, hoy);
+    if (m && p.pendientes != null) escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { pendientes: Number(p.pendientes) || 0, actualizado: new Date() });
+    const g = grupoDe(u.su, hoy);
+    return { grupo: g ? vistaGrupo(g, u.su) : null };
+  },
+
+  grupoResponder: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const hoy = hoyLima(), m = miembroDe(u.su, hoy);
+    if (!m || m.grupo !== p.grupo) throw err('La invitación ya no está vigente.');
+    escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: p.acepta ? 'en_grupo' : 'rechazo', actualizado: new Date() });
+    const g = buscar(HOJA_GRUPOS, 'id', p.grupo);
+    return { grupo: p.acepta && g ? vistaGrupo(g, u.su) : null };
+  },
+
+  grupoMiembros: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const g = grupoPropio(u.su);
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try { const avisos = ajustarMiembros(g, p.miembros || [], g.fecha); return { grupo: vistaGrupo(g, u.su), avisos: avisos }; }
+    finally { lock.releaseLock(); }
+  },
+
+  grupoVer: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const g = grupoPropio(u.su);
+    escribirEn(HOJA_GRUPOS, COL_G, g._fila, { verGrupo: p.ver ? 'si' : 'no', actualizado: new Date() });
+    g.verGrupo = p.ver ? 'si' : 'no';
+    return { grupo: vistaGrupo(g, u.su) };
+  },
+
+  grupoCerrar: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const g = grupoPropio(u.su);
+    escribirEn(HOJA_GRUPOS, COL_G, g._fila, { estado: 'cerrado', actualizado: new Date() });
+    return {};
+  },
+
+  intervGuardar: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const lista = (p.intervenciones || []).slice(0, 40), guardadas = [];
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      lista.forEach(function (it) {
+        const g = buscar(HOJA_GRUPOS, 'id', it.grupo);
+        if (!g || g.estado !== 'abierto' || g.fecha !== hoyLima()) return;
+        const aNombre = normalizaSU(it.su || u.su);
+        const esResp = g.responsable === u.su;
+        if (!esResp) {
+          const m = todos(HOJA_MIEMBROS).filter(function (x) { return x.grupo === g.id && x.su === u.su && x.estado === 'en_grupo'; })[0];
+          if (!m || aNombre !== u.su) return;
+        } else if (aNombre !== u.su && !todos(HOJA_MIEMBROS).some(function (x) { return x.grupo === g.id && x.su === aNombre; })) return;
+        const previa = buscar(HOJA_INTERV, 'id', it.id);
+        if (previa && previa.registradoPor !== u.su && !esResp) return;
+        const fila = [String(it.id), g.id, "'" + aNombre, String(it.nombre || ''), "'" + (previa ? previa.registradoPor : u.su), JSON.stringify(it.datos || {}).slice(0, 40000), it.borrado ? 'si' : 'no', new Date()];
+        if (previa) hoja(HOJA_INTERV).getRange(previa._fila, 1, 1, fila.length).setValues([fila]); else hoja(HOJA_INTERV).appendRow(fila);
+        guardadas.push(String(it.id));
+      });
+    } finally { lock.releaseLock(); }
+    return { guardadas: guardadas };
+  },
+
   misReportes: function (p) {
     const u = habilitado(p.token);
     asegurarHoja(HOJA_HISTORIAL, COL_H);
@@ -263,6 +376,72 @@ function sesion(token) {
   if (!u) throw err('Sesión no válida. Vuelve a ingresar.');
   hoja(HOJA_SESIONES).getRange(s._fila, 4).setValue(new Date());
   return { s: s, u: u };
+}
+// ---------- Ayudantes del grupo operativo ----------
+function prepararGrupos() { asegurarHoja(HOJA_GRUPOS, COL_G); asegurarHoja(HOJA_MIEMBROS, COL_M); asegurarHoja(HOJA_INTERV, COL_I); }
+function hoyLima() { return Utilities.formatDate(new Date(), 'America/Lima', 'dd/MM/yyyy'); }
+function escribirEn(n, cols, fila, cambios) {
+  const h = hoja(n);
+  Object.keys(cambios).forEach(function (k) { h.getRange(fila, cols.indexOf(k) + 1).setValue(cambios[k]); });
+}
+// Grupo abierto de hoy donde el usuario es responsable o miembro (invitado o dentro)
+function grupoDe(su, hoy) {
+  const g = todos(HOJA_GRUPOS).filter(function (x) { return x.estado === 'abierto' && x.fecha === hoy && x.responsable === su; })[0];
+  if (g) return g;
+  const m = miembroDe(su, hoy);
+  return m ? buscar(HOJA_GRUPOS, 'id', m.grupo) : null;
+}
+function miembroDe(su, hoy) {
+  const abiertos = {};
+  todos(HOJA_GRUPOS).forEach(function (x) { if (x.estado === 'abierto' && x.fecha === hoy) abiertos[x.id] = true; });
+  return todos(HOJA_MIEMBROS).filter(function (m) { return abiertos[m.grupo] && m.su === su && (m.estado === 'invitado' || m.estado === 'en_grupo' || m.estado === 'sin_app'); })[0] || null;
+}
+function grupoPropio(su) {
+  const g = todos(HOJA_GRUPOS).filter(function (x) { return x.estado === 'abierto' && x.fecha === hoyLima() && x.responsable === su; })[0];
+  if (!g) throw err('No tienes un grupo operativo abierto hoy.');
+  return g;
+}
+// Deja en el grupo exactamente a los miembros indicados. Devuelve avisos para el responsable.
+function ajustarMiembros(g, lista, hoy) {
+  const avisos = [], actuales = todos(HOJA_MIEMBROS).filter(function (m) { return m.grupo === g.id; });
+  const quiero = {};
+  lista.forEach(function (x) { const su = normalizaSU(x.su); if (/^SU\d{6}$/.test(su) && su !== g.responsable) quiero[su] = x; });
+  actuales.forEach(function (m) {
+    if (!quiero[m.su] && m.estado !== 'quitado') escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: 'quitado', actualizado: new Date() });
+  });
+  Object.keys(quiero).forEach(function (su) {
+    const ya = actuales.filter(function (m) { return m.su === su; })[0];
+    const otro = miembroDe(su, hoy);
+    if (otro && otro.grupo !== g.id) { avisos.push(quiero[su].nombre + ' ya está en otro grupo operativo hoy.'); return; }
+    const resp = todos(HOJA_GRUPOS).filter(function (x) { return x.estado === 'abierto' && x.fecha === hoy && x.responsable === su && x.id !== g.id; })[0];
+    if (resp) { avisos.push(quiero[su].nombre + ' es responsable de su propio grupo hoy.'); return; }
+    const u = buscar(HOJA_USUARIOS, 'su', su);
+    const conApp = u && u.estado === 'habilitado';
+    if (ya) {
+      if (ya.estado === 'quitado') escribirEn(HOJA_MIEMBROS, COL_M, ya._fila, { estado: conApp ? 'invitado' : 'sin_app', actualizado: new Date() });
+      else if (ya.estado === 'sin_app' && conApp) escribirEn(HOJA_MIEMBROS, COL_M, ya._fila, { estado: 'invitado', actualizado: new Date() });
+    } else {
+      const nombre = u ? u.nombres + ' ' + u.apellidos : limpio(quiero[su].nombre);
+      hoja(HOJA_MIEMBROS).appendRow([g.id, "'" + su, nombre, conApp ? 'invitado' : 'sin_app', 0, new Date()]);
+    }
+  });
+  return avisos;
+}
+function vistaGrupo(g, su) {
+  const esResp = g.responsable === su;
+  const miembros = todos(HOJA_MIEMBROS).filter(function (m) { return m.grupo === g.id && m.estado !== 'quitado'; }).map(function (m) {
+    // un inspector "sin app" que ya fue habilitado pasa a invitado
+    if (m.estado === 'sin_app') { const u = buscar(HOJA_USUARIOS, 'su', m.su); if (u && u.estado === 'habilitado') { escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: 'invitado' }); m.estado = 'invitado'; } }
+    return { su: m.su, nombre: m.nombre, estado: m.estado, pendientes: Number(m.pendientes) || 0 };
+  });
+  const yo = miembros.filter(function (m) { return m.su === su; })[0];
+  const ver = esResp || (g.verGrupo === 'si' && yo && yo.estado === 'en_grupo');
+  const intervs = todos(HOJA_INTERV).filter(function (i) { return i.grupo === g.id && i.borrado !== 'si' && (ver || i.su === su); }).map(function (i) {
+    let d = {}; try { d = JSON.parse(i.datos); } catch (e) { }
+    return { id: i.id, su: i.su, nombre: i.nombre, registradoPor: i.registradoPor, datos: d };
+  });
+  return { id: g.id, fecha: g.fecha, responsable: g.responsable, nombreResponsable: g.nombreResponsable, verGrupo: g.verGrupo === 'si',
+    soyResponsable: esResp, miEstado: esResp ? 'responsable' : (yo ? yo.estado : ''), miembros: esResp || ver ? miembros : (yo ? [yo] : []), intervenciones: intervs };
 }
 function habilitado(token) {
   const u = sesion(token).u;
