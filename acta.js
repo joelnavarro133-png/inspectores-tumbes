@@ -109,6 +109,9 @@
       const enc = T.split(/Agente|Placa\s*:/i)[0];
       const c = /\b([A-Z]\.\s?\d{1,2}\s?\.?\s?[a-z](?:\.?\d{1,2})?)\b/.exec(enc.replace(/D\.S\.?\s*\d+[-\d]*MTC/gi, ''));
       r.codigo = c ? c[1].replace(/\s+/g, '') : '';
+      // parte numérica del código completo, p. ej. "C.4c 42.1.11"
+      const n = /\b(\d{1,3}\.\d{1,3}(?:\.\d{1,3})+)\b/.exec(enc.replace(/D\.S\.?\s*\d+[-\d]*MTC/gi, '').replace(/\d{2}\/\d{2}\/\d{4}/g, ''));
+      if (r.codigo && n) r.codigo += ' ' + n[1];
     }
     // texto donde el inspector escribe embarque, ruta y pasajeros
     let obs;

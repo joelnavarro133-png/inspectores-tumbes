@@ -612,8 +612,7 @@
       d0.personal = datos().personal.concat([{ su: 'SU' + su, nombre: n, sinApp: true }]);
       document.getElementById('sNom').value = ''; document.getElementById('sSU').value = ''; pintar(); act();
     };
-    if (!(leer('inspectores') || []).length || navigator.onLine) bajarBases().then(() => { if (document.getElementById('personal')) { d0.personal = datos().personal; pintar(); act(); } });
-    const validar = () => { const d = datos(); campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) throw new Error('Completa las horas.'); return d; };
+    if (!(leer('inspectores') || []).length || navigator.onLine) bajarBases().then(() => { if (document.getElementById('personal')) { d0.personal = datos().personal; pintar(); act(); } });    const validar = () => { const d = datos(); campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) throw new Error('Completa las horas.'); return d; };
     document.getElementById('bCopiar').onclick = () => copiarTexto(textoInicio(datos()));
     document.getElementById('bEnviar').onclick = () => {
       try {
@@ -696,26 +695,26 @@
     app.innerHTML = top(previo ? 'Vehículo ' + d0.placa : esMiembro() ? 'Registrar intervención' : 'Registrar vehículo', remoto ? 'Intervención de ' + remoto._nombre : 'Terminales', remoto ? 'ter-grupo' : 'ter-vehiculos') + '<main>' +
       (remoto ? '<div class="aviso info">Registrada por ' + esc(remoto._nombre) + '. Como responsable puedes corregirla o borrarla; los cambios se guardan en el grupo.</div>' : '') +
       (conSinApp.length && !remoto ? '<div class="card"><h2>¿A nombre de quién?</h2>' + campo('vANom', 'Intervención realizada por', '<select id="vANom"><option value="">Yo (' + esc(nombreCompleto(usuario)) + ')</option>' + conSinApp.map(m => '<option value="' + esc(m.su) + '"' + (d0.aNombre && d0.aNombre.su === m.su ? ' selected' : '') + '>' + esc(m.nombre) + ' (sin app)</option>').join('') + '</select>', 'Queda como "registrado por ti a nombre de" esa persona.', true) + '</div>' : '') +
-      (previo ? '' : leida ? '<div class="aviso ok">Acta ' + (leida.acta === 'control' ? 'de control' : 'conforme') + (leida.numero ? ' N° ' + esc(leida.numero) : '') + ' leída. Revisa lo marcado en <b>ámbar</b> (deducido) y completa lo marcado en <b>rojo</b> (no se encontró).</div>' +
+      (previo ? '' : leida ? '<div class="aviso ok">Acta ' + (leida.acta === 'control' ? 'de control' : 'conforme') + (leida.numero ? ' N° ' + esc(leida.numero) : '') + ' leída. Confirma lo marcado con <b>Revisar</b> y completa lo que dice <b>Falta</b> con el botón Editar de cada bloque.</div>' +
         '<button class="btn sec" id="bOtraActa">Leer otra acta</button><input type="file" id="fActa" accept="image/*,application/pdf" hidden>'
         : '<div class="card"><h2>Leer el acta</h2><p>Sube la captura o el PDF del acta y la app llenará los datos. Antes de guardar, tú los revisas.</p>' +
           '<div class="aviso info" style="margin:10px 0 0;font-weight:400">Para que la lectura sea automática, escribe en la observación del acta: EMBARQUE · TUMBES - LIMA · 42 PASAJEROS.</div>' +
           '<button class="btn" id="bLeerActa">' + ico('reporte') + 'Subir captura o PDF del acta</button><input type="file" id="fActa" accept="image/*,application/pdf" hidden>' +
           '<p class="ayuda" style="text-align:center">O escribe los datos a mano aquí abajo.</p></div>') +
-      '<div class="card"><h2>Tipo</h2><label>Acta</label>' + seg('acta', [['conforme', 'Acta conforme'], ['control', 'Acta de control']], acta) +
+      '<div id="bloques"></div><div id="formActa"><div class="card" id="c-tipo"><h2>Tipo</h2><label>Acta</label>' + seg('acta', [['conforme', 'Acta conforme'], ['control', 'Acta de control']], acta) +
       '<label>Operación</label>' + seg('tipo', [['EMBARQUE', 'Embarque'], ['DESEMBARQUE', 'Desembarque']], tipo) +
       '<div id="codBox">' + campo('vCod', 'Código de la infracción', '<input id="vCod" placeholder="Ejemplo: C.4c 42.1.11" value="' + esc(d0.codigo) + '">') + '</div></div>' +
-      '<div class="card"><h2>Vehículo y empresa</h2>' +
+      '<div class="card" id="c-veh"><h2>Vehículo y empresa</h2>' +
       campo('vRuc', 'RUC', '<input id="vRuc" inputmode="numeric" maxlength="11" placeholder="11 dígitos" value="' + esc(d0.ruc) + '">') +
       campo('vRazon', 'Raz. Soc./Nombre (como figura en el acta)', '<input id="vRazon" value="' + esc(d0.razon) + '">') +
       campo('vPlaca', 'Placa', '<input id="vPlaca" style="text-transform:uppercase" maxlength="8" value="' + esc(d0.placa) + '">') +
       campo('vDir', 'Lugar de intervención', '<input id="vDir" placeholder="Dirección del terminal" value="' + esc(d0.dir) + '">', 'Se guarda para este RUC y se llenará sola la próxima vez.') + '</div>' +
-      '<div class="card"><h2>Viaje</h2><div id="horaBox"></div>' +
+      '<div class="card" id="c-viaje"><h2>Viaje y hora</h2><div id="horaBox"></div>' +
       campo('vFecha', '', '<input id="vFecha" type="date" value="' + fechaISO(d0.fecha) + '">') +
       campo('vRuta', 'Ruta', '<select id="vRuta"></select>') +
       campo('vPas', 'N.° de pasajeros', '<input id="vPas" type="number" min="0" inputmode="numeric" value="' + esc(d0.pasajeros) + '">') + '</div>' +
       '<div class="card" id="condBox"><h2>Conductores</h2><div id="conds"></div><button class="btn sec" id="bCond">+ Agregar conductor</button>' +
-      campo('vObs', 'Observaciones adicionales (opcional, una por línea)', '<textarea id="vObs" rows="3">' + esc(d0.obs.join('\n')) + '</textarea>', null, true) + '</div>' +
+      campo('vObs', 'Observaciones adicionales (opcional, una por línea)', '<textarea id="vObs" rows="3">' + esc(d0.obs.join('\n')) + '</textarea>', null, true) + '</div></div>' +
       vistaPrevia('vp') + '<button class="btn ok" id="bEnviar">Guardar y enviar por WhatsApp</button><button class="btn sec" id="bGuardar">Guardar sin enviar</button><button class="btn sec" id="bCopiar">Copiar texto</button>' +
       (previo ? '<button class="btn peligro" id="bBorrar">Borrar vehículo</button>' : '') + '</main>' + nav('inicio');
 
@@ -780,7 +779,53 @@
       if (!tipo) document.querySelector('[data-seg="tipo"]').classList.add('err');
       if (!d0.dir && d0.ruc) campoErr('vDir', 'Primera vez con este RUC: escribe la dirección del terminal. Se recordará.');
       app.querySelector('main').addEventListener('input', e => { const c = e.target.closest('.campo'); if (c) c.classList.remove('duda'); });
+      document.getElementById('formActa').classList.add('oculto');
     }
+
+    // ---- Revisión del acta leída: bloques de solo lectura con botón Editar (diseño aprobado) ----
+    const editados = new Set();
+    function pintarBloques() {
+      const caja = document.getElementById('bloques'); if (!caja) return;
+      const d = datos(), dud = new Set(leida.dudoso);
+      const fila = (etq, v, duda) => '<div><dt>' + etq + '</dt><dd>' + (v === '' || v == null ? '<span class="tag err">Falta</span>' : esc(v) + (duda ? ' <span class="tag pend">Revisar</span>' : '')) + '</dd></div>';
+      const bloque = (id, titulo, filas) => '<div class="card bloque" data-b="' + id + '"><div class="u-head"><h2>' + titulo + '</h2><button class="btn-mini" data-editar-b="' + id + '">Editar</button></div>' +
+        (editados.has(id) ? '<span class="tag info">Editado a mano</span>' : '') + '<dl class="dl">' + filas + '</dl></div>';
+      const ed = k => dud.has(k) && !editadoCampo.has(k);
+      const emb = d.tipo === 'EMBARQUE';
+      let html = bloque('c-tipo', 'Tipo de acta', fila('Acta', d.acta === 'control' ? 'Acta de control' : 'Acta conforme') + (d.numActa ? fila('N° de acta', d.numActa) : '') +
+        fila('Operación', d.tipo ? (emb ? 'Embarque' : 'Desembarque') : '', ed('tipo')) + (d.acta === 'control' ? fila('Código', d.codigo) : ''));
+      html += bloque('c-veh', 'Vehículo y empresa', fila('Placa', d.placa) + fila('Raz. Soc./Nombre', d.razon, ed('razon')) + fila('RUC', d.ruc) + fila('Lugar de intervención', d.dir));
+      html += bloque('c-viaje', 'Viaje y hora', fila(emb ? 'Fecha de salida' : 'Fecha de llegada', d.fecha) +
+        (emb ? fila('Hora fin del acta', d.hActa) + fila('Hora del reporte', d.hora, !editadoCampo.has('hora')) : fila('Hora ini. del acta', d.hora)) +
+        fila('Ruta', d.ruta, ed('ruta')) + fila('N.° de pasajeros', d.pasajeros === '' ? '' : String(d.pasajeros), ed('pasajeros')));
+      if (emb) html += bloque('condBox', 'Conductores', d.conductores.map((c, i) => fila('Conductor ' + p2(i + 1), c.n, ed('conductores')) + fila('N.° de licencia', c.l)).join('') + (d.obs.length ? fila('Observaciones adicionales', d.obs.join(' · ')) : ''));
+      caja.innerHTML = html;
+      if (emb && !editadoCampo.has('hora') && d.hora) caja.querySelector('[data-b="c-viaje"] dl').insertAdjacentHTML('afterend', '<div class="aviso pend" style="margin:10px 0 0">La hora fin del acta (' + esc(d.hActa) + ') se redondeó a <b>' + esc(d.hora) + '</b>. <button class="link" id="bAprobarHora">Aprobar</button> o tócala en Editar para cambiarla.</div>');
+      const ah = document.getElementById('bAprobarHora'); if (ah) ah.onclick = () => { editadoCampo.add('hora'); pintarBloques(); };
+      caja.querySelectorAll('[data-editar-b]').forEach(b => b.onclick = () => editarBloque(b.dataset.editarB));
+    }
+    const editadoCampo = new Set();
+    function editarBloque(id) {
+      const card = document.getElementById(id), lugar = card.parentNode, sig = card.nextSibling;
+      const velo = document.createElement('div'); velo.className = 'velo';
+      velo.innerHTML = '<div class="hoja" role="dialog"><div id="slot"></div><button class="btn" id="bListo">Listo</button></div>';
+      document.body.appendChild(velo); velo.querySelector('#slot').appendChild(card);
+      const antes = JSON.stringify(datos());
+      velo.querySelector('#bListo').onclick = () => {
+        lugar.insertBefore(card, sig); velo.remove();
+        const despues = datos(), a = JSON.parse(antes);
+        if (JSON.stringify(despues) !== antes) {
+          editados.add(id);
+          ['tipo', 'razon', 'ruta', 'pasajeros', 'hora'].forEach(k => { if (String(a[k]) !== String(despues[k])) editadoCampo.add(k); });
+          if (JSON.stringify(a.conductores) !== JSON.stringify(despues.conductores)) editadoCampo.add('conductores');
+        }
+        // abrir y cerrar un bloque cuenta como revisado
+        ({ 'c-tipo': ['tipo'], 'c-veh': ['razon'], 'c-viaje': ['ruta', 'pasajeros', 'hora'], condBox: ['conductores'] }[id] || []).forEach(k => editadoCampo.add(k));
+        pintarBloques(); act();
+      };
+    }
+
+    if (leida) pintarBloques();
 
     const validar = () => {
       const d = datos(); let ok = true;
@@ -795,6 +840,7 @@
       c('vPas', d.pasajeros === '', 'Escribe la cantidad de pasajeros.');
       if (d.acta === 'control') c('vCod', !d.codigo, 'Escribe el código de la infracción.');
       if (d.tipo === 'EMBARQUE' && !d.conductores.some(x => x.n)) { ok = false; toast('Escribe al menos un conductor.'); }
+      if (!ok && leida) { pintarBloques(); throw new Error('Completa lo que dice "Falta" con el botón Editar.'); }
       if (!ok) throw new Error('Revisa los campos marcados en rojo.');
       return d;
     };
