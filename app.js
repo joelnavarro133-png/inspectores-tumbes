@@ -90,15 +90,12 @@
   V.ingreso = function () {
     app.innerHTML = '<div class="ingreso"><div class="logo">' + ico('lista', 40) + '</div><h1>InspectApp</h1>' +
       '<p class="lema">Reportes de operativos de transporte terrestre en Tumbes, listos para enviar por WhatsApp con un toque.</p>' +
-      '<div class="card"><h2>Acceso autorizado</h2><p>Elige cómo ingresar para iniciar tu jornada.</p>' +
-      (CFG.GOOGLE_CLIENT_ID ? '<div id="gbtn"></div>' : '<div class="aviso info" style="margin-top:12px">El ingreso con Google se activará al terminar la configuración.</div>') +
-      '<button class="btn suave" id="bSU">' + ico('lista') + 'Ingresar con Código SU</button>' +
-      '<div id="panelSU" class="oculto"><label for="iSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="iSU" inputmode="numeric" maxlength="6" placeholder="006123" autocomplete="username"></div>' +
+      '<div class="card"><h2>Acceso autorizado</h2><p>Ingresa con tu código SU y tu contraseña.</p>' +
+      '<div id="panelSU"><label for="iSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="iSU" inputmode="numeric" maxlength="6" placeholder="006123" autocomplete="username"></div>' +
       '<label for="iClave">Contraseña</label><div class="campo"><input id="iClave" type="password" autocomplete="current-password" placeholder="Tu contraseña"></div>' +
       '<button class="btn" id="bEntrar">Ingresar</button><p class="ayuda">¿Olvidaste tu contraseña? Pídele al administrador que la restablezca.</p></div>' +
       '<button class="btn sec" id="bCrear">' + ico('persona_mas') + 'Crear usuario</button>' +
       '<p class="ayuda" style="text-align:center;margin-top:14px">Funciona sin señal: tus registros se guardan en el celular.</p></div></div>';
-    document.getElementById('bSU').onclick = () => { document.getElementById('panelSU').classList.toggle('oculto'); document.getElementById('iSU').focus(); };
     document.getElementById('bCrear').onclick = () => { setRegistro({ metodo: 'su', datos: { sede: 'Tumbes', cargo: 'Inspector' } }); ir('registro'); };
     document.getElementById('bEntrar').onclick = e => conCarga(e.currentTarget, async () => {
       const su = document.getElementById('iSU').value.replace(/\D/g, ''), clave = document.getElementById('iClave').value;
@@ -107,28 +104,8 @@
       const r = await api('ingresoSU', { su: 'SU' + su, clave });
       setSesion(r.token, r.usuario); ir(destino());
     });
-    if (CFG.GOOGLE_CLIENT_ID) cargarGoogle();
   };
 
-  function cargarGoogle() {
-    const pintar = () => {
-      google.accounts.id.initialize({ client_id: CFG.GOOGLE_CLIENT_ID, callback: alGoogle, auto_select: false, ux_mode: 'popup' });
-      const c = document.getElementById('gbtn');
-      if (c) google.accounts.id.renderButton(c, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'es', width: Math.min(c.clientWidth || 320, 360) });
-    };
-    if (window.google && google.accounts) return pintar();
-    if (!navigator.onLine) { document.getElementById('gbtn').innerHTML = '<p class="ayuda">Necesitas señal para ingresar con Google.</p>'; return; }
-    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = pintar; document.head.appendChild(s);
-  }
-  async function alGoogle(resp) {
-    try {
-      const r = await api('ingresoGoogle', { idToken: resp.credential });
-      if (r.registrar) {
-        setRegistro({ metodo: 'google', idToken: resp.credential, correo: r.correo, datos: { nombres: r.nombres, apellidos: r.apellidos, sede: 'Tumbes', cargo: 'Inspector' } });
-        ir('registro');
-      } else { setSesion(r.token, r.usuario); ir(destino()); }
-    } catch (e) { toast(e.message); }
-  }
 
   V.registro = function () {
     if (!registro) return ir('ingreso');
@@ -315,7 +292,7 @@
       '<div class="campo" style="margin-top:14px"><input id="aBusca" placeholder="Buscar usuario o código SU" value="' + esc(admBusca) + '"></div>' +
       '<div class="filtros">' + [['pendiente', 'Pendientes'], ['habilitado', 'Activos'], ['deshabilitado', 'Deshabilitados']].map(f => '<button data-f="' + f[0] + '" class="' + (admFiltro === f[0] ? 'on' : '') + '">' + f[1] + '</button>').join('') + '</div>' +
       (lista.length ? lista.map(u => '<div class="card' + (u.su === resaltar ? ' resaltado' : '') + '" id="u-' + esc(u.su) + '"><div class="u-head"><div><b>' + esc(nombreCompleto(u)) + '</b><div class="u-sub">' + esc(u.su) + ' · ' + esc(u.cargo) + ' · ' + esc(u.sede) + '</div>' +
-        '<div class="u-sub">+51 ' + esc(u.telefono) + (u.correo ? ' · ' + esc(u.correo) : ' · Ingresa con Código SU') + '</div></div><span class="tag ' + est[u.estado][0] + '">' + est[u.estado][1] + '</span></div>' +
+        '<div class="u-sub">+51 ' + esc(u.telefono) + (u.correo ? ' · ' + esc(u.correo) : '') + '</div></div><span class="tag ' + est[u.estado][0] + '">' + est[u.estado][1] + '</span></div>' +
         (u.rol === 'administrador' ? '<span class="tag info" style="margin-top:8px">Administrador</span>' : '') +
         '<div class="btn-row"><button class="btn sec" data-editar="' + esc(u.su) + '">Editar</button>' +
         (u.estado === 'habilitado' ? (u.su === usuario.su ? '' : '<button class="btn peligro" data-estado="deshabilitado" data-su="' + esc(u.su) + '">Deshabilitar</button>')
@@ -380,7 +357,6 @@
   async function salir() {
     const t = token; setSesion(null, null);
     if (t && navigator.onLine && CFG.API_URL) api('salir', { token: t }).catch(() => {});
-    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
     ir('ingreso');
   }
 

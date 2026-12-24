@@ -7,7 +7,7 @@
  */
 const CONFIG = {
   ADMIN_EMAIL: 'PON_AQUI_EL_CORREO_DEL_ADMINISTRADOR',
-  GOOGLE_CLIENT_ID: 'PON_AQUI_EL_ID_DE_CLIENTE_DE_GOOGLE',
+  ADMIN_SU: 'PON_AQUI_TU_CODIGO_SU',
   APP_URL: 'https://joelnavarro133-png.github.io/inspectores-tumbes/'
 };
 
@@ -54,13 +54,6 @@ function doPost(e) {
 }
 
 const ACCIONES = {
-  ingresoGoogle: function (p) {
-    const g = verificarGoogle(p.idToken);
-    const u = buscar(HOJA_USUARIOS, 'correo', g.email);
-    if (!u) return { registrar: true, correo: g.email, nombres: g.given_name || '', apellidos: g.family_name || '' };
-    return { token: nuevaSesion(u.su), usuario: publico(u) };
-  },
-
   ingresoSU: function (p) {
     const su = normalizaSU(p.su);
     const u = buscar(HOJA_USUARIOS, 'su', su);
@@ -78,21 +71,12 @@ const ACCIONES = {
     if (!/^9\d{8}$/.test(tel)) throw err('El teléfono debe tener 9 dígitos y empezar con 9.');
     if (CARGOS.indexOf(d.cargo) < 0) throw err('Elige un cargo válido.');
     const sede = SEDES.indexOf(d.sede) >= 0 ? d.sede : 'Tumbes';
-    let correo = '', metodo, hash = '', salt = '';
-    if (p.metodo === 'google') {
-      correo = verificarGoogle(p.idToken).email;
-      metodo = 'google';
-      if (buscar(HOJA_USUARIOS, 'correo', correo)) throw err('Esta cuenta de Google ya está registrada.');
-    } else {
-      if (String(p.clave || '').length < 6) throw err('La contraseña debe tener al menos 6 caracteres.');
-      metodo = 'su';
-      salt = Utilities.getUuid();
-      hash = hashClave(p.clave, salt);
-    }
+    if (String(p.clave || '').length < 6) throw err('La contraseña debe tener al menos 6 caracteres.');
+    const correo = '', metodo = 'su', salt = Utilities.getUuid(), hash = hashClave(p.clave, salt);
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       if (buscar(HOJA_USUARIOS, 'su', su)) throw err('Ese código SU ya está registrado.');
-      const esAdmin = correo && correo.toLowerCase() === CONFIG.ADMIN_EMAIL.toLowerCase();
+      const esAdmin = su === normalizaSU(CONFIG.ADMIN_SU);
       const ahora = new Date();
       const u = { su: su, nombres: nombres, apellidos: apellidos, telefono: tel, cargo: d.cargo, sede: sede, correo: correo, metodo: metodo,
         hash: hash, salt: salt, estado: esAdmin ? 'habilitado' : 'pendiente', rol: esAdmin ? 'administrador' : 'inspector', creado: ahora, actualizado: ahora };
@@ -225,16 +209,6 @@ function administrador(token) {
   const u = sesion(token).u;
   if (u.estado !== 'habilitado' || u.rol !== 'administrador') throw err('Solo el administrador puede hacer esto.');
   return u;
-}
-function verificarGoogle(idToken) {
-  if (!idToken) throw err('No se recibió la cuenta de Google.');
-  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw err('No se pudo verificar la cuenta de Google. Intenta de nuevo.');
-  const g = JSON.parse(r.getContentText());
-  if (g.aud !== CONFIG.GOOGLE_CLIENT_ID) throw err('La cuenta de Google no corresponde a esta app.');
-  if (String(g.email_verified) !== 'true') throw err('El correo de Google no está verificado.');
-  g.email = String(g.email).toLowerCase();
-  return g;
 }
 function avisarAdministrador(u) {
   const link = CONFIG.APP_URL + '#admin/' + u.su;
