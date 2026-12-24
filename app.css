@@ -363,3 +363,8 @@ main.con-pie { padding-bottom: 180px; }
 .chip-insp small { font-weight: 500; font-size: 12px; color: var(--muted); }
 .paso-n > span small.grp { display: block; font-weight: 600; font-size: 12px; color: #15803d; margin-top: 2px; }
 .paso-n > span small.grp:empty { display: none; }
+
+.act-grupo { width: 100%; margin-top: 4px; }
+.act-fila { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.act-fila .ayuda { flex: 1; margin: 0; }
+.act-fila .act-grupo { width: auto; margin: 0; flex: none; }

@@ -632,17 +632,20 @@
   }
   // Con un grupo abierto, se sincroniza cada minuto mientras la app está abierta: los borrados y correcciones
   // del personal llegan solos a la app del responsable, y lo pendiente del inspector sube al volver la señal.
-  // Cada 15 segundos, con la app abierta y un grupo activo, se pregunta al servidor si algo cambió (consulta
+  // Cada 30 segundos, con la app abierta y un grupo activo, se pregunta al servidor si algo cambió (consulta
   // ligera, sin leer la hoja). Solo si cambió, o si hay algo propio por subir, se sincroniza completo.
   let verGrupos = null, consultando = false, vueltas = 0;
+  // Botón "Actualizar": trae al instante lo nuevo del grupo, sin esperar los 30 segundos
+  const botonActualizar = id => '<button type="button" class="btn sec chico act-grupo" id="' + id + '">' + ico('historial', 18) + 'Actualizar</button>';
+  const enlazarActualizar = (id, sync, vista) => { const b = document.getElementById(id); if (b) b.onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await sync(); toast('Actualizado.'); vista(); }); };
   setInterval(async () => {
     const g = miGrupo(), c = cebGrupo();
     if ((!g && !c) || document.visibilityState !== 'visible' || !navigator.onLine || !CFG.API_URL || consultando) return;
     consultando = true;
     try {
       const pendTer = g && turno().vehiculos.some(x => !x.sync), pendCeb = c && (cebTurno().aportes || []).some(a => !a.sync);
-      let cambio = pendTer || pendCeb || (++vueltas % 8 === 0);
-      if (!cambio) { const r = await api('gruposVersion', {}); cambio = verGrupos !== null && r.v !== verGrupos; verGrupos = r.v; }
+      let cambio = pendTer || pendCeb || (++vueltas % 4 === 0);
+      if (!cambio) { const r = await api('gruposVersion', {}); cambio = verGrupos === null || r.v !== verGrupos; verGrupos = r.v; }
       if (!cambio) return;
       const antesT = JSON.stringify(miGrupo()), antesC = JSON.stringify(cebGrupo());
       await Promise.all([g ? syncGrupo() : null, c ? syncCeb() : null]);
@@ -652,7 +655,7 @@
       if (JSON.stringify(miGrupo()) !== antesT) { if (h === '#terminales') V.terminales(); else if (h === '#ter-vehiculos') V['ter-vehiculos'](); else if (h === '#ter-grupo') V['ter-grupo'](); else if (h === '#ter-crono') V['ter-crono'](); }
       if (JSON.stringify(cebGrupo()) !== antesC) { if (h === '#cebaf' || h === '') V.cebaf(); else if (h === '#ceb-hora') V['ceb-hora'](); }
     } catch (e) { } finally { consultando = false; }
-  }, 15000);
+  }, 30000);
   addEventListener('online', () => { if (miGrupo()) syncGrupo(); if (cebGrupo()) syncCeb(); });
   // Intervenciones del personal que llegaron a la app del responsable (sin las propias)
   function intervsGrupo() {
@@ -1110,6 +1113,7 @@
     const orden = v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora)));
     app.innerHTML = top('Vehículos del turno', 'Terminales · ' + fechaLarga(t.dia), 'terminales') + '<main class="con-pie">' +
       (!t.inicio ? '<div class="aviso pend">Aún no envías el reporte inicial de este turno.</div>' : '') +
+      (g0 && g0.soyResponsable ? '<div class="act-fila"><span class="ayuda">Lo de tu personal se actualiza solo cada 30 segundos.</span>' + botonActualizar('vAct') + '</div>' : '') +
       '<div class="dos"><div class="kpi3"><div><small>Reportados</small><b class="c-ok">' + p2(rep) + '</b></div><span class="kico ok">' + ico('ok', 28) + '</span></div>' +
       '<div class="kpi3"><div><small>Pendientes</small><b class="c-pend">' + p2(v.length - rep) + '</b></div><span class="kico pend">' + ico('reloj', 28) + '</span></div></div>' +
       (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt"><b class="placa">' + esc(x.placa) + '</b><span class="tag ' + (x.enviado ? 'ok' : 'pend') + '">' + (x.enviado ? 'Reportado' : 'Pendiente') + '</span></div>' +
@@ -1118,6 +1122,7 @@
       '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio');
     const pill = app.querySelector('.top .red'); if (pill) { pill.textContent = p2(v.length) + ' registros'; pill.removeAttribute('data-red'); pill.className = 'red info'; }
     document.getElementById('bNuevo').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
+    enlazarActualizar('vAct', syncGrupo, () => V['ter-vehiculos']());
   };
 
   // ---------- 5. Mi grupo (responsable) ----------
@@ -1165,7 +1170,7 @@
       persona(usuario.su, nombreCompleto(usuario), 'en_grupo', true) + g.miembros.map(m => persona(m.su, m.nombre, m.estado, false)).join('') +
       '<button class="btn sec" id="gAgregar">' + ico('persona_mas', 20) + 'Agregar personal</button>' +
       '<section class="card"><button class="btn ok" data-ir="ter-termino">' + ico('bandera', 20) + 'Ir al reporte de término</button><p class="ayuda" style="text-align:center">El término suma las intervenciones de todo el grupo.</p></section>' +
-      '<button class="link" id="gAct" style="width:100%">Actualizar</button></main>' + nav('inicio');
+      botonActualizar('gAct') + '</main>' + nav('inicio');
     const q = s => app.querySelectorAll(s);
     q('[data-abrir]').forEach(b => b.onclick = () => { grupoAbierto[b.dataset.abrir] = !grupoAbierto[b.dataset.abrir]; V['ter-grupo'](); });
     document.getElementById('gVer').onchange = e => conCarga(document.getElementById('gAct'), async () => { const r = await api('grupoVer', { token, ver: e.target.checked }); guardar('ter_grupo', r.grupo); });
@@ -1766,7 +1771,7 @@
     };
     const faltan = ms.filter(m => m.estado === 'en_grupo' && !llegaron.some(a => a.su === m.su)).length;
     return '<section class="card"><div class="u-head"><h2>Personal del corte</h2><span class="tag ' + (faltan ? 'pend' : 'ok') + '">' + (faltan ? 'Faltan ' + p2(faltan) : 'Todos enviaron') + '</span></div>' +
-      '<div class="chips-insp">' + ms.map(chip).join('') + '</div><p class="ayuda" style="margin-bottom:0">Verde: ya envió · Rojo: falta. Toca un inspector para ver lo que envió o recordarle. Se actualiza solo.</p></section>';
+      '<div class="chips-insp">' + ms.map(chip).join('') + '</div><p class="ayuda">Verde: ya envió · Rojo: falta. Toca un inspector para ver lo que envió o recordarle. Se actualiza solo cada 30 segundos.</p>' + botonActualizar('hAct') + '</section>';
   }
   function verInspCorte(g, su, desde, hasta, alRecordar) {
     const m = (g.miembros || []).find(x => x.su === su); if (!m) return;
@@ -1949,7 +1954,7 @@
       $('hTot').textContent = totalCorte(g ? sumarQ(d.q, apsG) : d.q); guardarB();
       if (g) {
         CEB_ALL.forEach(x => { const e = $('gq_' + x[0]); if (e) e.textContent = delGrupo[x[0]] ? '+' + delGrupo[x[0]] + ' del personal = ' + (d.q[x[0]] + delGrupo[x[0]]) : ''; });
-        $('hTotDet').textContent = 'Tú: ' + p2(totalCorte(d.q)) + ' · Personal: ' + p2(totalCorte(delGrupo)) + ' (' + apsG.length + ' envió' + (apsG.length === 1 ? '' : 'ron') + ')';
+        $('hTotDet').textContent = 'Tú: ' + p2(totalCorte(d.q)) + ' · Personal: ' + p2(totalCorte(delGrupo)) + ' (' + apsG.length + (apsG.length === 1 ? ' envió' : ' enviaron') + ')';
       }
     };
     app.querySelector('main').addEventListener('input', leerH); enlazarSteppers(app, leerH); leerH();
@@ -2025,6 +2030,7 @@
         const tl = telDe(su); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, envía tus cantidades del corte de ' + d.desde + ' a ' + d.hasta + ' horas en InspectApp (CEBAF).'), '_blank');
         await syncCeb(); V['ceb-hora']();
       };
+      enlazarActualizar('hAct', syncCeb, () => V['ceb-hora']());
       app.querySelectorAll('[data-insp]').forEach(b => b.onclick = () => verInspCorte(cebGrupo() || g, b.dataset.insp, d.desde, d.hasta, recordar));
       const firma = JSON.stringify(g);
       syncCeb().then(() => { const g2 = cebGrupo(); if (location.hash === '#ceb-hora' && JSON.stringify(g2) !== firma && !document.querySelector('.velo') && !(document.activeElement && document.activeElement.matches('input'))) V['ceb-hora'](); });
