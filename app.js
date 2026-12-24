@@ -1578,6 +1578,7 @@
   const frecDe = t => Number((t.inicio && t.inicio.frec) || 60);
   function corteSiguiente(t) {
     const ult = t.horas[t.horas.length - 1];
+    if (t.corteManual) return { desde: t.corteManual.desde, hasta: t.corteManual.hasta };
     const desde = ult ? ult.hasta : (t.inicio ? t.inicio.hIni : horaTxt().slice(0, 3) + '00');
     return { desde, hasta: sumaMin(desde, frecDe(t)) };
   }
@@ -1905,6 +1906,7 @@
       '<div class="total-azul"><div><b>Total de intervenciones</b><small>Calculado automáticamente</small></div><span id="hTot">0</span></div>' +
       '<section class="card"><h2>Rango de tiempo</h2><label>Frecuencia</label>' + seg('hFrec', FRECS.map(f => [String(f[0]), f[1]]), String(frecDe(t))) +
       '<div class="dos" style="margin-top:12px"><div>' + campo('hDe', 'Desde', '<input id="hDe" type="time" value="' + esc(d.desde) + '" readonly>') + '</div><div>' + campo('hA', 'Hasta', '<input id="hA" type="time" value="' + esc(d.hasta) + '" readonly>') + '</div></div>' +
+      '<button class="btn sec chico" id="hCambiar" style="margin-top:10px">' + ico('editar', 18) + 'Cambiar horas de este corte</button>' +
       '<div class="aviso pend chico" style="margin:12px 0 0">' + ico('reloj', 20) + '<span>La app avisa 3 minutos antes del corte' + (g ? ', a ti y a tu grupo' : '') + '. Pon también una alarma en tu teléfono para las <b>' + esc(sumaMin(d.hasta, -3)) + ' horas</b>: con el teléfono bloqueado, el aviso puede llegar tarde.</span></div>' + botonAvisos() + '</section>' +
       (g ? personalCorte(g, d.desde, d.hasta) : '') +
       '<section class="card"><div class="u-head"><h2>' + (g ? 'Mis intervenciones' : 'Categorías CEBAF') + '</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div><div class="pasos-n">' + CEB_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
@@ -1912,7 +1914,7 @@
       '<div id="hAcBox" class="pasos-n' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
       '<section class="card"><h2>Observación</h2><div class="obs-ops">' + obsOps.map(o => '<button type="button" data-obs="' + o + '" class="' + (d.obsTipo === o ? 'on' : '') + '">' + o + '</button>').join('') + '</div>' +
       '<div id="hOtroBox"' + (d.obsTipo === 'Otros' ? '' : ' class="oculto"') + '><div class="campo" style="margin-top:10px"><input id="hOtro" placeholder="Especificar observación" value="' + esc(d.obsOtro) + '"></div></div></section>' +
-      (t.horas.length ? '<div class="sec-title">Cortes enviados (' + t.horas.length + ')</div>' + t.horas.slice().reverse().map(x => '<div class="card corte"><b>' + esc(x.desde) + ' a ' + esc(x.hasta) + ' horas</b><span>' + p2(totalCorte(x.q)) + ' intervenciones</span></div>').join('') : '') +
+      (t.horas.length ? '<div class="sec-title">Cortes enviados (' + t.horas.length + ')</div>' + t.horas.slice().reverse().map((x, i) => '<div class="card corte"><b>' + esc(x.desde) + ' a ' + esc(x.hasta) + ' horas</b><span>' + p2(totalCorte(x.q)) + ' intervenciones</span>' + (i === 0 && !t.partes.length ? '<button class="link" id="hDeshacer">Deshacer</button>' : '') + '</div>').join('') : '') +
       '</main>' + pie('<button class="btn sec" id="hVista">' + ico('ojo', 20) + 'Vista previa</button><button class="btn ok" id="hEnv">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio');
     const $ = s => document.getElementById(s);
     const leerH = () => {
@@ -1949,9 +1951,37 @@
       if (!faltan.length) return alSeguir();
       ventana('<h3>Faltan cantidades</h3><p>Aún no envían: <b>' + faltan.map(m => esc(m.nombre)).join(', ') + '</b>.</p><p class="ayuda">Puedes esperar o enviar el corte con lo que llegó.</p><div class="btn-row"><button class="btn sec" data-cerrar>Esperar</button><button class="btn" id="fSeg">Enviar con lo que llegó</button></div>', w => { w.querySelector('#fSeg').onclick = () => { w.remove(); alSeguir(); }; });
     };
-    const enviar = f => { const tt = cebTurno(); tt.horas.push(f); tt.horaBorrador = null; guardarCeb(tt); enviarWhatsApp('CEBAF', 'Reporte por hora · ' + f.desde + ' a ' + f.hasta, textoCebHora(f)); toast('Corte enviado.'); V['ceb-hora'](); };
-    $('hVista').onclick = () => { try { const f = final(); vistaWsp('Reporte por hora · CEBAF', textoCebHora(f), () => siFaltan(() => enviar(f))); } catch (e) { toast(e.message); } };
-    $('hEnv').onclick = () => { try { const f = final(); siFaltan(() => enviar(f)); } catch (e) { toast(e.message); } };
+    // Aviso si el corte aún no termina (por ejemplo, enviar a las 10:46 el corte de 11:00 a 12:00)
+    const siNoTermina = alSeguir => {
+      const n = minDe(horaTxt()), ini = minDe(d.desde), fin = minDe(d.hasta), dur = (fin - ini + 1440) % 1440 || 1440, falta = (fin - n + 1440) % 1440;
+      if (!falta || falta > dur + 120) return alSeguir();
+      ventana('<h3>El corte aún no termina</h3><p>El corte de <b>' + esc(d.desde) + ' a ' + esc(d.hasta) + ' horas</b> termina en ' + (falta >= 60 ? Math.floor(falta / 60) + ' h ' + (falta % 60) + ' min' : falta + ' min') + '.</p><p class="ayuda">Si lo envías ahora, las intervenciones de lo que falta irán en el corte siguiente.</p>' +
+        '<div class="btn-row"><button class="btn sec" data-cerrar>Esperar</button><button class="btn" id="nSeg">Enviar igual</button></div>', w => { w.querySelector('#nSeg').onclick = () => { w.remove(); alSeguir(); }; });
+    };
+    const enviar = f => { const tt = cebTurno(); tt.horas.push(f); tt.horaBorrador = null; tt.corteManual = null; guardarCeb(tt); enviarWhatsApp('CEBAF', 'Reporte por hora · ' + f.desde + ' a ' + f.hasta, textoCebHora(f)); toast('Corte enviado.'); V['ceb-hora'](); };
+    $('hVista').onclick = () => { try { const f = final(); vistaWsp('Reporte por hora · CEBAF', textoCebHora(f), () => siNoTermina(() => siFaltan(() => enviar(f)))); } catch (e) { toast(e.message); } };
+    $('hEnv').onclick = () => { try { const f = final(); siNoTermina(() => siFaltan(() => enviar(f))); } catch (e) { toast(e.message); } };
+    $('hCambiar').onclick = () => ventana('<h3>Cambiar horas de este corte</h3><div class="dos"><div>' + campo('cDe', 'Desde', '<input id="cDe" type="time" value="' + esc(d.desde) + '">') + '</div><div>' + campo('cA', 'Hasta', '<input id="cA" type="time" value="' + esc(d.hasta) + '">') + '</div></div>' +
+      '<p class="ayuda">Los cortes siguientes seguirán la frecuencia (' + frecTxt(frecDe(t)) + ') desde la nueva hora de término.' + (g ? ' Tu grupo verá el nuevo rango.' : '') + '</p><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="cOk">Guardar</button></div>', w => {
+      w.querySelector('#cOk').onclick = () => {
+        const de = w.querySelector('#cDe').value, a = w.querySelector('#cA').value;
+        if (!/^\d{2}:\d{2}$/.test(de) || !/^\d{2}:\d{2}$/.test(a)) return toast('Escribe las dos horas.');
+        if (de === a) return toast('La hora de inicio y la de término no pueden ser iguales.');
+        const tt = cebTurno(); tt.corteManual = { desde: de, hasta: a }; tt.horaBorrador = d; guardarCeb(tt); w.remove(); toast('Horas del corte cambiadas.'); V['ceb-hora']();
+      };
+    });
+    if ($('hDeshacer')) $('hDeshacer').onclick = () => {
+      const ult = t.horas[t.horas.length - 1];
+      ventana('<h3>Deshacer el último corte</h3><p>El corte de <b>' + esc(ult.desde) + ' a ' + esc(ult.hasta) + ' horas</b> volverá a quedar pendiente, con sus cantidades, para que lo corrijas y lo envíes de nuevo.</p><p class="ayuda">El mensaje que ya salió por WhatsApp no se borra: avisa en el grupo que enviarás la corrección.</p>' +
+        '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="dOk">Deshacer</button></div>', w => {
+        w.querySelector('#dOk').onclick = () => {
+          const tt = cebTurno(), x = tt.horas.pop();
+          const obsOps = ['Baja afluencia vehicular', 'Ninguna'];
+          tt.horaBorrador = { q: Object.assign({}, x.propio || x.q), hayAc: !!((x.propio || x.q).acTtp || (x.propio || x.q).acTtm), obsTipo: obsOps.indexOf(x.obs) >= 0 ? x.obs : 'Otros', obsOtro: obsOps.indexOf(x.obs) >= 0 ? '' : x.obs };
+          tt.corteManual = { desde: x.desde, hasta: x.hasta }; guardarCeb(tt); w.remove(); toast('Corte de ' + x.desde + ' a ' + x.hasta + ' listo para corregir.'); V['ceb-hora']();
+        };
+      });
+    };
     if (g) {
       // El rango que elige el responsable es el que llena su personal
       let tRango = null;
