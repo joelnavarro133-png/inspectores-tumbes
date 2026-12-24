@@ -338,3 +338,5 @@ main.con-pie { padding-bottom: 180px; }
 .persona-a .tag { display: inline-block; margin-top: 4px; }
 .fila-add .campo { min-width: 0; }
 .fila-add .btn { width: auto; flex: none; margin: 0; padding-left: 18px; padding-right: 18px; }
+.card.crono.actual { border: 2px solid var(--warning); }
+.crono-c .gb small { display: block; }

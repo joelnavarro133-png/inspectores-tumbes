@@ -291,7 +291,7 @@
   const ESTADO_U = { habilitado: ['ok', 'Activo'], pendiente: ['pend', 'Pendiente'], deshabilitado: ['off', 'Deshabilitado'] };
   V.admin = async function (param) {
     if (usuario.rol !== 'administrador') return ir('inicio');
-    if (param && ['usuarios', 'funciones', 'inspectores', 'empresas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
+    if (param && ['usuarios', 'funciones', 'inspectores', 'empresas', 'cronograma', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
     if (param) admPest = 'usuarios';
     if (!ADM) pintarAdmin(null, true);
     try { ADM = await api('adminDatos', { token }); }
@@ -300,7 +300,7 @@
   };
   const recargarAdm = async () => { ADM = await api('adminDatos', { token }); pintarAdmin(); };
   function pintarAdmin(resaltar, cargando) {
-    const pest = [['usuarios', 'usuarios', 'Usuarios'], ['funciones', 'ajustes', 'Funciones'], ['inspectores', 'credencial', 'Inspectores'], ['empresas', 'bus', 'Empresas'], ['rutas', 'ruta', 'Rutas'], ['historial', 'historial', 'Historial']];
+    const pest = [['usuarios', 'usuarios', 'Usuarios'], ['funciones', 'ajustes', 'Funciones'], ['inspectores', 'credencial', 'Inspectores'], ['empresas', 'bus', 'Empresas'], ['cronograma', 'reloj', 'Cronograma'], ['rutas', 'ruta', 'Rutas'], ['historial', 'historial', 'Historial']];
     app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Volver</button>' + redPill() + '</div>' +
       '<div class="adm-tit"><span class="adm-ico">' + ico('escudo', 30) + '</span><div><h1>Administrador</h1><small>Región Tumbes · Control operativo</small></div></div>' +
       '<div class="adm-tabs">' + pest.map(p => '<button data-pest="' + p[0] + '" class="' + (admPest === p[0] ? 'on' : '') + '">' + ico(p[1], 18) + p[2] + '</button>').join('') + '</div></header><main id="admMain">' +
@@ -341,8 +341,15 @@
     if (admPest === 'empresas') {
       const lista = ADM.empresas.filter(e => !q('e') || (e.razon + ' ' + e.ruc + ' ' + e.direccion).toLowerCase().includes(q('e'))).sort((a, b) => a.razon.localeCompare(b.razon, 'es'));
       html += '<div class="u-head"><h2 class="sec-h">Empresas autorizadas</h2><button class="btn-mini" id="aNuevaE">' + ico('mas_circulo', 16) + 'Agregar</button></div>' + buscador('e', 'Buscar por razón social, RUC o dirección…') +
-        (lista.length ? lista.map(e => '<div class="card"><div class="u-head"><div><b>' + esc(e.razon) + '</b><div class="u-sub">' + (e.ruc ? 'RUC ' + esc(e.ruc) : '<span class="c-pend">RUC por completar</span>') + '</div><div class="u-sub">' + esc(e.direccion) + '</div></div>' +
+        (lista.length ? lista.map(e => '<div class="card"><div class="u-head"><div><b>' + esc(e.razon) + '</b><div class="u-sub">' + (e.ruc ? 'RUC ' + esc(e.ruc) : '<span class="c-pend">RUC por completar</span>') + '</div><div class="u-sub">' + esc(e.direccion) + '</div>' + (e.zona ? '<span class="tag ' + (e.zona === 'cercano' ? 'ok' : 'info') + '" style="margin-top:6px">' + (e.zona === 'cercano' ? 'Cercano' : 'Lejano') + '</span>' : '') + '</div>' +
           '<button class="btn-mini" data-edit-e="' + e.id + '">' + ico('editar', 16) + 'Editar</button></div></div>').join('') : '<div class="card" style="text-align:center"><p>No hay empresas con ese dato.</p></div>');
+    }
+    if (admPest === 'cronograma') {
+      const c = ADM.cronograma || { filas: [] };
+      html += '<div class="u-head"><h2 class="sec-h">Cronograma de terminales</h2><button class="btn-mini" id="aNuevaF">' + ico('mas_circulo', 16) + 'Agregar</button></div>' +
+        '<div class="card"><div class="u-head"><div><b>Vigencia</b><div class="u-sub">' + (c.inicio ? 'Del ' + esc(c.inicio) + ' al ' + esc(c.fin) : 'Sin fechas') + '</div></div><button class="btn-mini" id="aVig">' + ico('editar', 16) + 'Editar</button></div><p class="ayuda" style="margin:8px 0 0">Fuera de estas fechas, Terminales funciona sin cronograma. La zona (cercano o lejano) se cambia en Empresas.</p></div>' +
+        (c.filas.length ? '<div class="card lista-cat">' + c.filas.map(f => '<div class="cat"><div><span class="tag ' + (f.zona === 'cercano' ? 'ok' : 'info') + '">' + (f.zona === 'cercano' ? 'Cercano' : 'Lejano') + '</span><b>' + esc(f.desde) + ' a ' + esc(f.hasta) + ' · ' + esc(f.razon) + '</b><div class="u-sub">' + esc(f.direccion) + '</div></div><button class="btn-mini" data-edit-f="' + f.id + '">' + ico('editar', 16) + 'Editar</button></div>').join('') + '</div>'
+          : '<div class="card" style="text-align:center"><p>Aún no hay horarios.</p></div>');
     }
     if (admPest === 'rutas') {
       const grupo = (tipo, titulo) => { const l = ADM.catalogo.filter(c => c.tipo === tipo); return '<div class="sec-title">' + titulo + ' (' + l.length + ')</div>' + (l.length ? '<div class="card lista-cat">' + l.map(c => '<div class="cat"><div><span class="tag ' + (tipo === 'ruta' ? 'info' : 'ok') + '">' + (tipo === 'ruta' ? 'Ruta' : 'Institución') + '</span><b>' + esc(c.nombre) + '</b></div><button class="btn-mini" data-edit-c="' + c.id + '">' + ico('editar', 16) + 'Editar</button></div>').join('') + '</div>' : '<p class="ayuda">Aún no hay ' + titulo.toLowerCase() + '.</p>'); };
@@ -384,6 +391,9 @@
         '<div class="aviso info chico">' + ico('candado', 18) + 'Solo lectura. Este reporte no se puede cambiar.</div><div class="burbuja">' + wsp(h.texto) + '</div><div class="btn-row"><button class="btn sec" data-cerrar>Cerrar</button><button class="btn" id="hCop">Copiar</button></div>', v => {
         v.querySelector('#hCop').onclick = () => copiarTexto(h.texto); }); });
     const ne = document.getElementById('aNuevaE'); if (ne) ne.onclick = () => editarEmpresaAdm(null);
+    m.querySelectorAll('[data-edit-f]').forEach(x => x.onclick = () => editarFilaCrono(ADM.cronograma.filas.find(f => String(f.id) === x.dataset.editF)));
+    const nf = document.getElementById('aNuevaF'); if (nf) nf.onclick = () => editarFilaCrono(null);
+    const av = document.getElementById('aVig'); if (av) av.onclick = () => editarVigencia();
     const nc = document.getElementById('aNuevoC'); if (nc) nc.onclick = () => editarCatalogo(null);
     if (resaltar) { const el = document.getElementById('u-' + resaltar); el && el.scrollIntoView({ block: 'center' }); }
   }
@@ -417,12 +427,31 @@
     ventana('<div class="u-head"><h3>' + (e ? 'Editar empresa' : 'Agregar empresa') + '</h3><button class="cerrar" data-cerrar>×</button></div>' +
       fila('eRaz', 'Razón social', '<input id="eRaz" value="' + esc(e ? e.razon : '') + '">') + fila('eRuc', 'RUC', '<input id="eRuc" inputmode="numeric" maxlength="11" value="' + esc(e ? e.ruc : '') + '">', 'Si aún no lo tienes, déjalo vacío: la app lo completa con la primera acta.', true) +
       fila('eDir', 'Dirección del terminal', '<input id="eDir" value="' + esc(e ? e.direccion : '') + '">') +
+      '<label>Zona del terminal</label>' + seg('eZona', [['cercano', 'Cercano'], ['lejano', 'Lejano'], ['', 'No es terminal']], e ? (e.zona || '') : '') +
       '<div class="btn-row">' + (e ? '<button class="btn peligro" id="eBorrar">Borrar</button>' : '<button class="btn sec" data-cerrar>Cancelar</button>') + '<button class="btn" id="eOk">Guardar</button></div>', v => {
+      let zona = e ? (e.zona || '') : ''; enlazarSeg(v, (n, x) => { zona = x; });
       v.querySelector('#eOk').onclick = x => conCarga(x.currentTarget, async () => {
-        await api('adminEmpresa', { token, id: e ? e.id : 0, razon: v.querySelector('#eRaz').value, ruc: v.querySelector('#eRuc').value, direccion: v.querySelector('#eDir').value });
+        await api('adminEmpresa', { token, id: e ? e.id : 0, razon: v.querySelector('#eRaz').value, ruc: v.querySelector('#eRuc').value, direccion: v.querySelector('#eDir').value, zona });
         v.remove(); toast('Empresa guardada.'); await recargarAdm(); bajarBases();
       });
       if (e) v.querySelector('#eBorrar').onclick = x => { if (x.currentTarget.dataset.seguro) return conCarga(x.currentTarget, async () => { await api('adminEmpresa', { token, id: e.id, borrar: true }); v.remove(); toast('Empresa borrada.'); await recargarAdm(); }); x.currentTarget.dataset.seguro = '1'; x.currentTarget.textContent = 'Toca otra vez para borrar'; };
+    });
+  }
+  function editarFilaCrono(f) {
+    const terms = ADM.empresas.filter(e => e.zona).map(e => e.razon).sort((a, b) => a.localeCompare(b, 'es'));
+    ventana('<div class="u-head"><h3>' + (f ? 'Editar horario' : 'Agregar horario') + '</h3><button class="cerrar" data-cerrar>×</button></div>' +
+      '<div class="dos"><div>' + fila('fDe', 'Desde', '<input id="fDe" type="time" value="' + esc(f ? f.desde : '') + '">') + '</div><div>' + fila('fA', 'Hasta', '<input id="fA" type="time" value="' + esc(f ? f.hasta : '') + '">') + '</div></div>' +
+      fila('fRaz', 'Terminal', '<select id="fRaz"><option value="">Elige el terminal</option>' + terms.map(r => '<option' + (f && r === f.razon ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>', 'Solo aparecen las empresas marcadas como cercano o lejano.', true) +
+      '<div class="btn-row">' + (f ? '<button class="btn peligro" id="fBorrar">Borrar</button>' : '<button class="btn sec" data-cerrar>Cancelar</button>') + '<button class="btn" id="fOk">Guardar</button></div>', v => {
+      v.querySelector('#fOk').onclick = x => conCarga(x.currentTarget, async () => { const r = await api('adminCronograma', { token, id: f ? f.id : 0, desde: v.querySelector('#fDe').value, hasta: v.querySelector('#fA').value, razon: v.querySelector('#fRaz').value }); ADM.cronograma = r.cronograma; v.remove(); toast('Horario guardado.'); pintarAdmin(); bajarBases(); });
+      if (f) v.querySelector('#fBorrar').onclick = x => { if (x.currentTarget.dataset.seguro) return conCarga(x.currentTarget, async () => { const r = await api('adminCronograma', { token, id: f.id, borrar: true }); ADM.cronograma = r.cronograma; v.remove(); toast('Horario borrado.'); pintarAdmin(); bajarBases(); }); x.currentTarget.dataset.seguro = '1'; x.currentTarget.textContent = 'Toca otra vez para borrar'; };
+    });
+  }
+  function editarVigencia() {
+    const c = ADM.cronograma || {}, iso = f => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }, dmy = f => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+    ventana('<div class="u-head"><h3>Vigencia del cronograma</h3><button class="cerrar" data-cerrar>×</button></div><div class="dos"><div>' + fila('vIni', 'Desde', '<input id="vIni" type="date" value="' + iso(c.inicio) + '">') + '</div><div>' + fila('vFin', 'Hasta', '<input id="vFin" type="date" value="' + iso(c.fin) + '">') + '</div></div>' +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="vOk">Guardar</button></div>', v => {
+      v.querySelector('#vOk').onclick = x => conCarga(x.currentTarget, async () => { const r = await api('adminCronograma', { token, vigencia: true, inicio: dmy(v.querySelector('#vIni').value), fin: dmy(v.querySelector('#vFin').value) }); ADM.cronograma = r.cronograma; v.remove(); toast('Vigencia guardada.'); pintarAdmin(); bajarBases(); });
     });
   }
   function editarCatalogo(c) {
@@ -474,15 +503,24 @@
       guardar('empresas', e); guardar('empresas_nombre', n);
       if (r.rutas && r.rutas.length) { guardar('rutas', r.rutas); RUTAS = r.rutas; }
       if (r.instituciones) guardar('instituciones', r.instituciones);
+      if (r.cronograma) guardar('cronograma', r.cronograma);
     } catch (e) { /* sin señal o sin permiso: se usa lo guardado */ }
   }
 
   const claveRazon = r => String(r || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
+  // "EMPRESA DE TRANSPORTES EL DORADO S.A.C." y "EL DORADO S.A.C." son la misma empresa
+  function mismaRazon(a, b) {
+    const x = claveRazon(a), y = claveRazon(b);
+    if (!x || !y) return false; if (x === y) return true;
+    const corta = x.length < y.length ? x : y, larga = corta === x ? y : x;
+    return corta.length >= 8 && larga.slice(-corta.length) === corta;
+  }
   // Empresa por RUC; si el RUC aún no tiene dirección, se busca por razón social
   function empresaDe(ruc, razon) {
     const e = (leer('empresas') || {})[ruc];
     if (e && e.direccion) return e;
-    const n = (leer('empresas_nombre') || {})[claveRazon(razon || (e && e.razon))];
+    const nombres = leer('empresas_nombre') || {}, buscada = razon || (e && e.razon);
+    const n = nombres[claveRazon(buscada)] || Object.values(nombres).find(x => mismaRazon(x.razon, buscada));
     return n ? { razon: (e && e.razon) || razon || n.razon, direccion: n.direccion } : (e || null);
   }
   // ---- Historial: se guarda en el celular y sube a la hoja cuando hay señal ----
@@ -542,7 +580,7 @@
       try {
         const t = turno();
         if (t.grupoPendiente && t.inicio) {
-          const r = await api('grupoAbrir', { token, miembros: t.inicio.personal });
+          const r = await api('grupoAbrir', { token, miembros: t.inicio.personal, crono: t.inicio.crono || '' });
           const tt = turno(); tt.grupoPendiente = false; guardarTurno(tt); guardar('ter_grupo', r.grupo); avisosGrupo(r.avisos);
         }
         const g0 = miGrupo();
@@ -555,8 +593,12 @@
             tt.vehiculos = tt.vehiculos.filter(x => !(x.borrado && x.sync)); guardarTurno(tt);
           }
         }
+        // Marcas "Sin vehículos" guardadas sin señal
+        const tm = turno().cronoMarcas || {};
+        for (const k of Object.keys(tm)) { if (!tm[k].sync && miGrupo()) { try { await api('cronoMarcar', { token, clave: k, motivo: tm[k].motivo }); const t2 = turno(); delete t2.cronoMarcas[k]; guardarTurno(t2); } catch (e) { } } }
         const t1 = turno();
-        const r = await api('grupoEstado', { token, pendientes: t1.vehiculos.filter(x => !x.sync).length, porEnviar: vivos(t1.vehiculos).filter(x => !x.enviado).length });
+        const r = await api('grupoEstado', { token, pendientes: t1.vehiculos.filter(x => !x.sync).length, porEnviar: vivos(t1.vehiculos).filter(x => !x.enviado).length,
+          horas: esResponsable() ? vivos(t1.vehiculos).map(x => ({ razon: x.razon, hora: x.hora })) : undefined });
         guardar('ter_grupo', r.grupo);
         // Correcciones del responsable a mis intervenciones: se copian a mi celular
         if (r.grupo && r.grupo.miEstado === 'en_grupo') {
@@ -1124,6 +1166,7 @@
     const t = turno(), v = vivos(t.vehiculos), g = miGrupo();
     const firma = JSON.stringify(g);
     const luego = () => syncGrupo().then(() => { if (location.hash === '#terminales' && JSON.stringify(miGrupo()) !== firma) V.terminales(); else revisarInvitacion(); });
+    refrescarCrono(() => { if (location.hash === '#terminales') V.terminales(); });
     if (g && g.miEstado === 'en_grupo') { vistaMiembro(t, g); luego(); return; }
     const resp = g && g.soyResponsable;
     const todas = v.concat(intervsGrupo()), k = kpiTurno(todas), pend = v.filter(x => !x.enviado).length;
@@ -1135,6 +1178,7 @@
       '<div class="kpi4"><small>Intervenciones</small><b>' + p2(k.n) + '</b></div><div class="kpi4"><small>Pasajeros</small><b>' + k.pax + '</b></div>' +
       '<div class="kpi4"><small>Embarques</small><b>' + p2(k.emb) + '</b></div><div class="kpi4"><small>Desembarques</small><b>' + p2(k.des) + '</b></div></div></section>' +
       tarjeta('ter-inicio', 'reloj', 'Reporte inicial', t.inicioEnviado ? 'Enviado' : t.inicio ? 'Por enviar' : 'Pendiente', t.inicioEnviado ? '01' : '00', t.inicio ? 'Turno iniciado a las ' + esc(t.inicio.hIni) + ' horas' : 'Horas, personal a cargo y apoyo', t.inicioEnviado ? 'ok' : 'pend') +
+      tarjetaCrono() +
       tarjeta('ter-vehiculos', 'bus', 'Reporte por vehículo', pend ? pend + ' por enviar' : 'Activo', p2(v.length), 'Vehículos registrados hoy', pend ? 'pend' : 'info') +
       tarjeta('ter-termino', 'bandera', 'Reporte de término', t.partes.length === 3 ? 'Enviado' : t.partes.length ? t.partes.length + ' de 3 partes' : 'Pendiente', p2(t.partes.length), 'Tres partes con los totales ya sumados', t.partes.length === 3 ? 'ok' : 'pend') +
       (resp ? tarjeta('ter-grupo', 'persona_mas', 'Mi grupo', 'Responsable', p2(g.miembros.length), 'Personal en tu grupo · ' + intervsGrupo().length + ' intervenciones recibidas', 'info') : '') +
@@ -1156,7 +1200,7 @@
       (yo.recordar && (pendEnv || sinSync || yo.pendientes) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda: tienes ' + Math.max(pendEnv, sinSync, yo.pendientes || 0) + ' intervención(es) pendiente(s) de enviar.</span></div>' : '') +
       (g.verGrupo ? '<div class="tabs3 dos-t"><button class="' + (pest === 'mias' ? 'on' : '') + '" data-pest="mias">Mis intervenciones</button><button class="' + (pest === 'grupo' ? 'on' : '') + '" data-pest="grupo">Grupo</button></div>' : '') +
       (pest === 'mias' ?
-        '<button class="btn" id="bReg">' + ico('mas_circulo', 22) + 'Registrar intervención</button>' +
+        '<button class="btn" id="bReg">' + ico('mas_circulo', 22) + 'Registrar intervención</button>' + tarjetaCrono() +
         '<section class="card"><div class="u-head"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2><small class="ayuda">' + esc(t.dia) + '</small></div><div class="dos">' +
         '<div class="kpi4 ok"><small>Enviadas</small><b>' + p2(env) + '</b></div><div class="kpi4 pend"><small>Pendientes de enviar</small><b>' + p2(pendEnv) + '</b></div></div>' +
         (sinSync ? '<p class="ayuda" style="margin-top:10px">' + sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.</p>' : '<p class="ayuda" style="margin-top:10px">Todas tus intervenciones ya están en la app del responsable.</p>') + '</section>' +
@@ -1205,7 +1249,9 @@
     let cuerpo = '';
     if (p === 1) cuerpo = '<p class="ayuda">La fecha se asigna automáticamente.</p><label>Fecha automática</label><div class="campo"><input id="tFecha" readonly value="' + esc(fechaLarga(t.dia)) + '"></div>' +
       '<div class="dos"><div>' + campo('tIni', 'Hora de inicio', '<input id="tIni" type="time" value="' + esc(d.hIni) + '">') + '</div><div>' + campo('tFin', 'Hora de término', '<input id="tFin" type="time" value="' + esc(d.hFin) + '">') + '</div></div>' +
-      '<div class="aviso info chico" style="margin-top:14px">Responsable: <b>' + esc(nombreCompleto(usuario)) + '</b> · Cell Inst: ' + esc(usuario.telefono) + '</div>';
+      '<div class="aviso info chico" style="margin-top:14px">Responsable: <b>' + esc(nombreCompleto(usuario)) + '</b> · Cell Inst: ' + esc(usuario.telefono) + '</div>' +
+      (cronoHoy() ? '<label style="margin-top:16px">Terminales a fiscalizar según el cronograma</label>' + seg('tCrono', [['cercanos', 'Cercanos'], ['lejanos', 'Lejanos'], ['todos', 'Todos']], d.crono || '') +
+        '<p class="ayuda" id="tCronoAy">' + (d.crono ? esc(listaZona(d.crono)) : 'Lo que elijas vale para todo tu grupo.') + '</p>' : '');
     if (p === 2) cuerpo = '<p class="ayuda">Eres el responsable de este operativo. Agrega a tu personal: recibirán una invitación a tu grupo y sus intervenciones llegarán a tu app.</p>' +
       '<div class="campo buscar">' + ico('lupa', 20) + '<input id="tBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="tRes" class="resultados"></div>' +
       '<button class="btn sec" id="bSinApp">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button>' +
@@ -1224,7 +1270,7 @@
       (t.inicioEnviado !== false && t.inicio ? '<div class="aviso info chico">Ya enviaste el reporte inicial. Si lo corriges, vuelve a enviarlo.</div>' : '') +
       '</main>' + pie((p > 1 ? '<button class="btn sec" id="bAnt">Anterior</button>' : '') + '<button class="btn" id="bSig">' + (p < 4 ? 'Guardar y seguir' : 'Ver vista previa') + '</button>', true) + nav('inicio');
     const $ = s => document.getElementById(s);
-    enlazarSeg(app, (n, x) => { if (n === 'tPnpSN') { d.hayPnp = x === 'si'; $('pnpBox').classList.toggle('oculto', !d.hayPnp); } if (n === 'tInstSN') { d.hayInst = x === 'si'; $('instBox').classList.toggle('oculto', !d.hayInst); if (d.hayInst && !$('insts').children.length) filaInst('', 1); } guardarB(); });
+    enlazarSeg(app, (n, x) => { if (n === 'tCrono') { d.crono = x; $('tCronoAy').textContent = listaZona(x); campoErr('tCrono', ''); } if (n === 'tPnpSN') { d.hayPnp = x === 'si'; $('pnpBox').classList.toggle('oculto', !d.hayPnp); } if (n === 'tInstSN') { d.hayInst = x === 'si'; $('instBox').classList.toggle('oculto', !d.hayInst); if (d.hayInst && !$('insts').children.length) filaInst('', 1); } guardarB(); });
     let filaInst = () => {};
     if (p === 4) {
       const insts = $('insts');
@@ -1261,15 +1307,17 @@
         };
       });
     }
+    if (p === 1 && !leer('cronograma')) bajarBases().then(() => { if (cronoHoy() && location.hash.indexOf('#ter-inicio') === 0 && !$('tCrono')) { leerP(); V['ter-inicio'](1); } });
     if ($('bAnt')) $('bAnt').onclick = () => { leerP(); ir('ter-inicio/' + (p - 1)); };
     $('bSig').onclick = () => {
       leerP();
-      if (p === 1) { campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) return; }
+      if (p === 1) { campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) return;
+        if (cronoHoy() && !d.crono) return toast('Elige cercanos, lejanos o todos.'); }
       if (p === 3 && d.hayPnp && !d.pnp) return campoErr('tPnp', 'Escribe cuántos efectivos hay.');
       if (p < 4) return ir('ter-inicio/' + (p + 1));
       if (d.hayInst && !d.insts.length) return toast('Escribe al menos una institución o marca "No".');
       const tt = turno();
-      const fin = { fecha: tt.dia, hIni: d.hIni, hFin: d.hFin, pnp: d.hayPnp ? d.pnp : 0, insts: d.hayInst ? d.insts : [], personal: d.personal.map(x => { const o = { su: x.su, nombre: x.nombre }; if (x.sinApp) o.sinApp = true; return o; }),
+      const fin = { fecha: tt.dia, hIni: d.hIni, hFin: d.hFin, crono: d.crono || '', pnp: d.hayPnp ? d.pnp : 0, insts: d.hayInst ? d.insts : [], personal: d.personal.map(x => { const o = { su: x.su, nombre: x.nombre }; if (x.sinApp) o.sinApp = true; return o; }),
         resp: { su: usuario.su, nombre: nombreCompleto(usuario), tel: usuario.telefono } };
       if (!fin.hIni || !fin.hFin) return ir('ter-inicio/1');
       tt.inicio = fin; tt.inicioBorrador = null; tt.inicioEnviado = false; guardarTurno(tt);
@@ -1284,6 +1332,96 @@
     enviarWhatsApp('Terminales', 'Reporte de inicio', textoInicio(d));
     if (abrirGrupo) syncGrupo();
   }
+
+  const listaZona = z => { const c = cronoHoy(); if (!c) return ''; const l = [...new Set(filasCrono(z).map(f => f.razon))]; return l.length ? 'Terminales: ' + l.join(', ') + '.' : ''; };
+  // ---------- Cronograma de terminales (lo envía la UD; el administrador lo edita) ----------
+  const ZONA_TXT = { cercanos: 'Terminales cercanos', lejanos: 'Terminales lejanos', todos: 'Todos los terminales' };
+  const isoDe = f => String(f || '').split('/').reverse().join('');
+  function cronoHoy() {
+    const c = leer('cronograma'); if (!c || !(c.filas || []).length) return null;
+    const hoy = isoDe(hoyTxt());
+    if (c.inicio && hoy < isoDe(c.inicio)) return null;
+    if (c.fin && hoy > isoDe(c.fin)) return null;
+    return c;
+  }
+  // Zona elegida para el turno: la del responsable (grupo) o la propia
+  function zonaTurno() {
+    const g = miGrupo();
+    if (g && g.miEstado === 'en_grupo') return g.crono || '';
+    const t = turno(); return (t.inicio && t.inicio.crono) || (t.inicioBorrador && t.inicioBorrador.crono) || '';
+  }
+  function filasCrono(zona, hIni, hFin) {
+    const c = cronoHoy(); if (!c || !zona) return [];
+    return c.filas.filter(f => zona === 'todos' || (zona === 'cercanos' ? f.zona === 'cercano' : f.zona !== 'cercano'))
+      .filter(f => !hIni || !hFin || hFin <= hIni || (f.hasta > hIni && f.desde < hFin));
+  }
+  const marcasCrono = () => { const g = miGrupo(); return Object.assign({}, (g && g.marcas) || {}, turno().cronoMarcas || {}); };
+  function vehiculosCrono() {
+    const g = miGrupo(), t = turno(), mios = vivos(t.vehiculos);
+    if (g && g.soyResponsable) return mios.concat(intervsGrupo());
+    if (g && g.miEstado === 'en_grupo') return mios.concat(g.horasEmp || []);
+    return mios;
+  }
+  function estadoCrono(filas) {
+    const ahora = horaTxt(), veh = vehiculosCrono(), marcas = marcasCrono();
+    return filas.map(f => {
+      const n = veh.filter(x => x.hora && x.hora >= f.desde && x.hora < f.hasta && mismaRazon(x.razon, f.razon)).length;
+      const m = marcas[f.desde];
+      const est = n ? 'cumplido' : m ? 'sinveh' : ahora >= f.desde && ahora < f.hasta ? 'ahora' : ahora < f.desde ? 'pendiente' : 'sinreg';
+      return Object.assign({}, f, { n, marca: m, est, actual: ahora >= f.desde && ahora < f.hasta });
+    });
+  }
+  const EST_CRONO = { cumplido: ['ok', 'Cumplido'], sinveh: ['info', 'Sin vehículos'], ahora: ['pend', 'Ahora'], pendiente: ['off', 'Pendiente'], sinreg: ['err', 'Sin registro'] };
+  function tarjetaCrono() {
+    const z = zonaTurno(), t = turno(), g = miGrupo();
+    if (!cronoHoy()) return '';
+    const ini = (t.inicio && t.inicio.hIni) || '', fin = (t.inicio && t.inicio.hFin) || '';
+    if (!z) return '<a class="card grande" href="#ter-crono"><div class="gt"><span class="gi">' + ico('ruta', 26) + '</span><span class="tag pend">Elige la zona</span></div><div class="gb"><div><b>Cronograma de terminales</b><small>' + (g && g.miEstado === 'en_grupo' ? 'El responsable aún no elige cercanos, lejanos o todos.' : 'Elige cercanos, lejanos o todos en el reporte inicial.') + '</small></div></div></a>';
+    const e = estadoCrono(filasCrono(z, ini, fin)), act = e.find(x => x.actual), sig = e.find(x => x.desde > horaTxt());
+    const ok = e.filter(x => x.est === 'cumplido' || x.est === 'sinveh').length;
+    return '<a class="card grande crono-c" href="#ter-crono"><div class="gt"><span class="gi">' + ico('ruta', 26) + '</span><span class="tag info">' + ZONA_TXT[z] + '</span></div>' +
+      '<div class="gb"><div><b>Cronograma de terminales</b><small>' + (act ? 'Ahora: ' + esc(act.razon) + ' · ' + esc(act.desde) + ' a ' + esc(act.hasta) + ' horas' : 'Ahora no toca ningún terminal') + '</small>' +
+      (sig ? '<small>Sigue: ' + esc(sig.razon) + ' · ' + esc(sig.desde) + ' horas</small>' : '') + '</div><span class="gn">' + p2(ok) + '/' + p2(e.length) + '</span></div></a>';
+  }
+  // El cronograma se actualiza una vez por sesión al abrir Terminales (el administrador puede cambiarlo)
+  let cronoBajado = false;
+  function refrescarCrono(alCambiar) {
+    if (cronoBajado) return; cronoBajado = true;
+    const antes = JSON.stringify(leer('cronograma'));
+    bajarBases().then(() => { if (JSON.stringify(leer('cronograma')) !== antes) alCambiar(); });
+  }
+  V['ter-crono'] = function () {
+    refrescarCrono(() => { if (location.hash === '#ter-crono') V['ter-crono'](); });
+    const c = cronoHoy(), z = zonaTurno(), t = turno(), g = miGrupo(), miembro = g && g.miEstado === 'en_grupo';
+    const ini = (t.inicio && t.inicio.hIni) || '', fin = (t.inicio && t.inicio.hFin) || '';
+    let cuerpo;
+    if (!c) cuerpo = '<div class="card" style="text-align:center"><p>No hay un cronograma vigente hoy.</p></div>';
+    else if (!z) cuerpo = '<div class="card" style="text-align:center"><p>' + (miembro ? 'El responsable aún no elige cercanos, lejanos o todos.' : 'Primero elige cercanos, lejanos o todos en el reporte inicial.') + '</p>' + (miembro ? '' : '<button class="btn" data-ir="ter-inicio">Ir al reporte inicial</button>') + '</div>';
+    else {
+      const e = estadoCrono(filasCrono(z, ini, fin));
+      cuerpo = '<div class="aviso info chico">' + ico('ruta', 20) + '<span><b>' + ZONA_TXT[z] + '</b> · Vigente del ' + esc(c.inicio) + ' al ' + esc(c.fin) + '. Es una guía: puedes reportar vehículos de cualquier terminal.</span></div>' +
+        (e.length ? e.map(f => '<div class="card crono' + (f.actual ? ' actual' : '') + '"><div class="u-head"><div><b>' + esc(f.desde) + ' a ' + esc(f.hasta) + ' horas</b><div class="u-sub">' + esc(f.razon) + '</div><div class="u-sub">' + esc(f.direccion) + '</div></div><span class="tag ' + EST_CRONO[f.est][0] + '">' + EST_CRONO[f.est][1] + (f.n ? ' · ' + f.n : '') + '</span></div>' +
+          (f.marca ? '<p class="ayuda" style="margin:8px 0 0">Motivo: ' + esc(f.marca.motivo) + (f.marca.por ? ' · ' + esc(f.marca.por) : '') + (f.marca.hora ? ' · ' + esc(f.marca.hora) + ' horas' : '') + '</p><button class="link" data-quitam="' + esc(f.desde) + '">Quitar marca</button>' : '') +
+          (!f.n && !f.marca && (f.est === 'ahora' || f.est === 'sinreg') ? '<button class="btn sec chico" data-sinveh="' + esc(f.desde) + '" style="margin-top:10px">Sin vehículos</button>' : '') + '</div>').join('')
+          : '<div class="card" style="text-align:center"><p>No hay terminales de esta zona dentro del horario de tu turno.</p></div>');
+    }
+    app.innerHTML = top('Cronograma', 'Terminales · ' + fechaLarga(t.dia), 'terminales') + '<main>' + cuerpo + '</main>' + nav('inicio');
+    const marcar = async (clave, motivo, borrar) => {
+      const tt = turno(); tt.cronoMarcas = tt.cronoMarcas || {};
+      if (borrar) delete tt.cronoMarcas[clave]; else tt.cronoMarcas[clave] = { motivo, por: nombreCompleto(usuario), hora: horaTxt(), sync: false };
+      guardarTurno(tt);
+      if (miGrupo() && navigator.onLine && CFG.API_URL) {
+        try { const r = await api('cronoMarcar', { token, clave, motivo, borrar: !!borrar }); guardar('ter_grupo', r.grupo); const t2 = turno(); if (t2.cronoMarcas) delete t2.cronoMarcas[clave]; guardarTurno(t2); }
+        catch (e) { toast(e.message); }
+      }
+    };
+    app.querySelectorAll('[data-sinveh]').forEach(b => b.onclick = () => ventana('<h3>Sin vehículos</h3><p class="ayuda">Escribe el motivo. Quedará como cumplido en el cronograma.</p>' + campo('mMot', 'Motivo', '<textarea id="mMot" rows="3" placeholder="Ejemplo: El terminal estaba cerrado."></textarea>') +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="mOk">Guardar</button></div>', v => {
+      v.querySelector('#mOk').onclick = x => { const mot = v.querySelector('#mMot').value.replace(/\s+/g, ' ').trim(); if (!mot) return toast('Escribe el motivo.'); conCarga(x.currentTarget, async () => { await marcar(b.dataset.sinveh, mot); v.remove(); V['ter-crono'](); }); };
+    }));
+    app.querySelectorAll('[data-quitam]').forEach(b => b.onclick = () => conCarga(b, async () => { await marcar(b.dataset.quitam, '', true); V['ter-crono'](); }));
+    if (g) syncGrupo().then(() => { if (location.hash === '#ter-crono' && JSON.stringify(miGrupo()) !== JSON.stringify(g) && !document.querySelector('.velo')) V['ter-crono'](); });
+  };
 
   // ---------- Reporte de término ----------
   V['ter-termino'] = function () {

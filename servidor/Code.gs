@@ -16,11 +16,11 @@ const HOJA_SESIONES = 'Sesiones';
 const COL_U = ['su', 'nombres', 'apellidos', 'telefono', 'cargo', 'sede', 'correo', 'metodo', 'hash', 'salt', 'estado', 'rol', 'creado', 'actualizado', 'sinAcceso'];
 const COL_S = ['token', 'su', 'creado', 'ultimoUso'];
 const HOJA_EMPRESAS = 'Empresas';
-const COL_E = ['ruc', 'razon', 'direccion', 'actualizado', 'por'];
+const COL_E = ['ruc', 'razon', 'direccion', 'actualizado', 'por', 'zona'];
 const HOJA_HISTORIAL = 'Historial';
 const COL_H = ['id', 'su', 'inspector', 'fecha', 'hora', 'apartado', 'tipo', 'texto', 'guardado'];
 const HOJA_GRUPOS = 'Grupos';
-const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado', 'apartado', 'corte'];
+const COL_G = ['id', 'fecha', 'responsable', 'nombreResponsable', 'estado', 'verGrupo', 'creado', 'actualizado', 'apartado', 'corte', 'crono', 'marcas', 'horasResp'];
 const HOJA_MIEMBROS = 'Miembros';
 const COL_M = ['grupo', 'su', 'nombre', 'estado', 'pendientes', 'actualizado', 'recordar'];
 const HOJA_INTERV = 'Intervenciones';
@@ -29,6 +29,16 @@ const HOJA_CORTES = 'CortesCebaf';
 const COL_K = ['grupo', 'su', 'nombre', 'desde', 'hasta', 'datos', 'actualizado'];
 const CEB_CLAVES = ['ttmC', 'ttp', 'mat', 'ttmV', 'ttpV', 'matV', 'acTtp', 'acTtm'];
 const HOJA_CATALOGO = 'Catalogo';
+// Cronograma de terminales que envía la UD: horario y terminal. La dirección y la zona salen de Empresas.
+const HOJA_CRONO = 'Cronograma';
+const COL_R = ['desde', 'hasta', 'razon', 'actualizado', 'por'];
+const CRONO_INICIAL = {
+  inicio: '14/12/2026', fin: '04/01/2027',
+  filas: [['06:40', '08:40', 'EL DORADO S.A.C.'], ['08:40', '09:40', 'EMPRESA DE TRANSPORTES FLORES HERMANOS S.C.R.LTDA.'], ['09:40', '10:15', 'TRANSPORTES CHICLAYO'],
+    ['10:15', '11:30', 'EL DORADO S.A.C.'], ['11:30', '12:15', 'TURISMO CIVA S.A.C.'], ['12:15', '13:15', 'ETTISSA'], ['13:15', '14:30', 'EXPRESO RONCO PERU S.A.C.'],
+    ['14:30', '15:30', 'TRANSPORTE TURISTICO OLANO S.A.'], ['15:30', '16:30', 'TURISMO CIVA S.A.C.'], ['16:30', '17:40', 'EL DORADO S.A.C.'],
+    ['17:40', '19:30', 'INTERNACIONAL DE TRANSPORTE TURISTICO Y SERVICIOS SRL'], ['19:30', '20:00', 'AVE FENIX S.A.C.'], ['20:00', '22:00', 'TRANSPORTES CHICLAYO']]
+};
 const COL_C = ['tipo', 'nombre', 'actualizado', 'por'];
 // Lista inicial de rutas (la aprobada); el administrador puede cambiarla desde el panel
 const RUTAS_INICIALES = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'Lima - Tumbes', 'Tumbes - Chiclayo', 'Chiclayo - Tumbes', 'Tumbes - Trujillo', 'Trujillo - Tumbes', 'Tumbes - Ancash', 'Ancash - Tumbes'];
@@ -42,7 +52,7 @@ const ITERACIONES = 500;
 /** Ejecútala una vez desde el editor: crea las pestañas y pide los permisos. */
 function configurar() {
   const ss = SpreadsheetApp.getActive();
-  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I], [HOJA_CATALOGO, COL_C]].forEach(function (par) {
+  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I], [HOJA_CATALOGO, COL_C], [HOJA_CRONO, COL_R], [HOJA_CORTES, COL_K]].forEach(function (par) {
     asegurarHoja(par[0], par[1]);
   });
   const h0 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
@@ -166,10 +176,10 @@ const ACCIONES = {
     asegurarHoja(HOJA_EMPRESAS, COL_E);
     sembrarTerminales();
     const emp = todos(HOJA_EMPRESAS).map(function (e) {
-      return { ruc: e.ruc, razon: e.razon, direccion: e.direccion };
+      return { ruc: e.ruc, razon: e.razon, direccion: e.direccion, zona: e.zona || '' };
     });
     const cat = catalogo();
-    return { inspectores: ins, empresas: emp, rutas: cat.filter(function (c) { return c.tipo === 'ruta'; }).map(function (c) { return c.nombre; }),
+    return { inspectores: ins, empresas: emp, cronograma: cronograma(), rutas: cat.filter(function (c) { return c.tipo === 'ruta'; }).map(function (c) { return c.nombre; }),
       instituciones: cat.filter(function (c) { return c.tipo === 'institucion'; }).map(function (c) { return c.nombre; }) };
   },
 
@@ -236,6 +246,7 @@ const ACCIONES = {
         g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date(), apartado: ap === 'cebaf' ? 'cebaf' : '', corte: '' };
         hoja(HOJA_GRUPOS).appendRow(COL_G.map(function (c) { return c === 'responsable' ? "'" + g[c] : c === 'fecha' ? "'" + g[c] : g[c]; }));
       }
+      if (p.crono != null) { const c = ['cercanos', 'lejanos', 'todos'].indexOf(p.crono) >= 0 ? p.crono : ''; escribirEn(HOJA_GRUPOS, COL_G, buscar(HOJA_GRUPOS, 'id', g.id)._fila, { crono: c }); g.crono = c; }
       const res = ajustarMiembros(g, p.miembros || [], hoy);
       return { grupo: vistaGrupo(g, u.su), avisos: res };
     } finally { lock.releaseLock(); }
@@ -253,6 +264,11 @@ const ACCIONES = {
       escribirEn(HOJA_MIEMBROS, COL_M, m._fila, cambios);
     }
     const g = grupoDe(u.su, hoy, ap);
+    // El responsable comparte la empresa y la hora de sus vehículos para el cronograma del grupo
+    if (g && g.responsable === u.su && Array.isArray(p.horas)) {
+      const hs = JSON.stringify(p.horas.slice(0, 300).map(function (x) { return { razon: limpio(x.razon).slice(0, 120), hora: String(x.hora || '').slice(0, 5) }; }));
+      if (hs !== String(g.horasResp || '')) { escribirEn(HOJA_GRUPOS, COL_G, g._fila, { horasResp: hs }); g.horasResp = hs; }
+    }
     return { grupo: g ? vistaGrupo(g, u.su) : null };
   },
 
@@ -381,7 +397,8 @@ const ACCIONES = {
     const hist = todos(HOJA_HISTORIAL);
     return {
       usuarios: todos(HOJA_USUARIOS).map(publico),
-      empresas: todos(HOJA_EMPRESAS).map(function (e) { return { id: e._fila, ruc: e.ruc, razon: e.razon, direccion: e.direccion }; }),
+      empresas: todos(HOJA_EMPRESAS).map(function (e) { return { id: e._fila, ruc: e.ruc, razon: e.razon, direccion: e.direccion, zona: e.zona || '' }; }),
+      cronograma: cronograma(),
       catalogo: catalogo().map(function (c) { return { id: c.id, tipo: c.tipo, nombre: c.nombre }; }),
       reportesHoy: hist.filter(function (r) { return r.fecha === hoy; }).length,
       historial: hist.slice(-400).reverse().map(function (r) { return { id: r.id, su: r.su, inspector: r.inspector, fecha: r.fecha, hora: r.hora, apartado: r.apartado, tipo: r.tipo, texto: r.texto }; })
@@ -400,10 +417,60 @@ const ACCIONES = {
       if (ruc && !/^\d{11}$/.test(ruc)) throw err('El RUC debe tener 11 dígitos.');
       if (!razon || !dir) throw err('Completa la razón social y la dirección.');
       if (ruc) { const otra = buscar(HOJA_EMPRESAS, 'ruc', ruc); if (otra && otra._fila !== fila) throw err('Ese RUC ya está registrado.'); }
-      const valores = [ruc ? "'" + ruc : '', razon, dir, new Date(), "'" + adm.su];
+      const zona = p.zona === 'cercano' ? 'cercano' : p.zona === 'lejano' ? 'lejano' : '';
+      const valores = [ruc ? "'" + ruc : '', razon, dir, new Date(), "'" + adm.su, zona];
       if (fila) h.getRange(fila, 1, 1, valores.length).setValues([valores]); else h.appendRow(valores);
     } finally { lock.releaseLock(); }
     return {};
+  },
+
+  // Cronograma de terminales: filas (hora y terminal) y fechas de vigencia
+  adminCronograma: function (p) {
+    const adm = administrador(p.token);
+    asegurarHoja(HOJA_EMPRESAS, COL_E); cronograma();
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      if (p.vigencia) {
+        const f = /^\d{2}\/\d{2}\/\d{4}$/;
+        if (!f.test(p.inicio || '') || !f.test(p.fin || '')) throw err('Escribe las fechas de inicio y fin.');
+        const iso = function (x) { return x.split('/').reverse().join(''); };
+        if (iso(p.fin) < iso(p.inicio)) throw err('La fecha de fin no puede ser antes del inicio.');
+        const v = catalogo().filter(function (c) { return c.tipo === 'vigencia'; })[0];
+        const valores = ['vigencia', p.inicio + '|' + p.fin, new Date(), "'" + adm.su];
+        if (v) hoja(HOJA_CATALOGO).getRange(v.id, 1, 1, 4).setValues([valores]); else hoja(HOJA_CATALOGO).appendRow(valores);
+        return { cronograma: cronograma() };
+      }
+      const h = hoja(HOJA_CRONO), fila = Number(p.id) || 0;
+      if (fila && (fila < 2 || fila > h.getLastRow())) throw err('Esa fila ya no existe. Actualiza el panel.');
+      if (p.borrar) { if (!fila) throw err('Falta la fila.'); h.deleteRow(fila); return { cronograma: cronograma() }; }
+      if (!/^\d{2}:\d{2}$/.test(p.desde || '') || !/^\d{2}:\d{2}$/.test(p.hasta || '')) throw err('Escribe las horas de inicio y fin.');
+      if (p.hasta <= p.desde) throw err('La hora de fin debe ser después de la hora de inicio.');
+      const razon = limpio(p.razon);
+      if (!todos(HOJA_EMPRESAS).some(function (e) { return mismaRazon(e.razon, razon); })) throw err('Elige un terminal de la lista de empresas.');
+      const valores = ["'" + p.desde, "'" + p.hasta, razon, new Date(), "'" + adm.su];
+      if (fila) h.getRange(fila, 1, 1, valores.length).setValues([valores]); else h.appendRow(valores);
+    } finally { lock.releaseLock(); }
+    return { cronograma: cronograma() };
+  },
+
+  // Terminal del cronograma sin vehículos: lo marca cualquiera del grupo, con su motivo
+  cronoMarcar: function (p) {
+    const u = habilitado(p.token);
+    prepararGrupos();
+    const hoy = hoyLima(), g = grupoDe(u.su, hoy, 'ter');
+    if (!g) throw err('No estás en un grupo operativo hoy.');
+    if (g.responsable !== u.su) { const m = miembroDe(u.su, hoy, 'ter'); if (!m || m.estado !== 'en_grupo') throw err('No estás en un grupo operativo hoy.'); }
+    if (!/^\d{2}:\d{2}$/.test(p.clave || '')) throw err('Horario no válido.');
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const g2 = buscar(HOJA_GRUPOS, 'id', g.id); let marcas = {};
+      try { marcas = JSON.parse(g2.marcas || '{}'); } catch (e) { }
+      if (p.borrar) delete marcas[p.clave];
+      else { const motivo = limpio(p.motivo).slice(0, 300); if (!motivo) throw err('Escribe el motivo.'); marcas[p.clave] = { motivo: motivo, por: u.nombres + ' ' + u.apellidos, hora: Utilities.formatDate(new Date(), 'America/Lima', 'HH:mm') }; }
+      escribirEn(HOJA_GRUPOS, COL_G, g2._fila, { marcas: JSON.stringify(marcas), actualizado: new Date() });
+      g2.marcas = JSON.stringify(marcas);
+      return { grupo: vistaGrupo(g2, u.su) };
+    } finally { lock.releaseLock(); }
   },
 
   adminCatalogo: function (p) {
@@ -598,14 +665,25 @@ function ajustarMiembros(g, lista, hoy) {
 // Direcciones de terminales conocidas por razón social (sin RUC). Cuando un acta
 // trae una de estas empresas, la app usa esta dirección y luego la guarda con su RUC.
 const TERMINALES_TUMBES = [
-  ['AVE FENIX S.A.C.', 'AV. TUMBES NORTE 968'],
-  ['TRANSPORTE TURISTICO OLANO S.A.', 'AV. TUMBES NORTE 936-940'],
-  ['EXPRESO RONCO PERU S.A.C.', 'AV. TUMBES NORTE 1010'],
-  ['INTERNACIONAL DE TRANSPORTE TURISTICO Y SERVICIOS SRL', 'AV. TUMBES (EX CARRETERA PANAMERICANA NORTE KM. 1321-430)'],
-  ['TURISMO CIVA S.A.C.', 'AV. TUMBES NORTE 518'],
-  ['EL DORADO S.A.C.', 'AV. TACNA 351']
+  ['AVE FENIX S.A.C.', 'AV. TUMBES NORTE 968', 'lejano'],
+  ['TRANSPORTE TURISTICO OLANO S.A.', 'AV. TUMBES NORTE 936-940', 'lejano'],
+  ['EXPRESO RONCO PERU S.A.C.', 'AV. TUMBES NORTE 1010', 'lejano'],
+  ['INTERNACIONAL DE TRANSPORTE TURISTICO Y SERVICIOS SRL', 'AV. TUMBES (EX CARRETERA PANAMERICANA NORTE KM. 1321-430)', 'lejano'],
+  ['TURISMO CIVA S.A.C.', 'AV. TUMBES NORTE 518', 'cercano'],
+  ['EL DORADO S.A.C.', 'AV. TACNA 351', 'cercano'],
+  ['EMPRESA DE TRANSPORTES FLORES HERMANOS S.C.R.LTDA.', 'AV. TUMBES NORTE 980', 'lejano'],
+  ['TRANSPORTES CHICLAYO', 'AV. TUMBES NORTE', 'lejano'],
+  ['ETTISSA', 'AV. TUMBES N° 3', 'cercano']
 ];
 function claveRazon(r) { return String(r || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); }
+// "EMPRESA DE TRANSPORTES EL DORADO S.A.C." y "EL DORADO S.A.C." son la misma empresa: una razón termina con la otra
+function mismaRazon(a, b) {
+  const x = claveRazon(a), y = claveRazon(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const corta = x.length < y.length ? x : y, larga = corta === x ? y : x;
+  return corta.length >= 8 && larga.slice(-corta.length) === corta;
+}
 // Rutas e instituciones que maneja el administrador. La primera vez se carga la lista aprobada de rutas.
 function catalogo() {
   const h = asegurarHoja(HOJA_CATALOGO, COL_C);
@@ -613,10 +691,36 @@ function catalogo() {
   return todos(HOJA_CATALOGO).filter(function (c) { return c.nombre; }).map(function (c) { return { id: c._fila, tipo: c.tipo, nombre: c.nombre }; });
 }
 function sembrarTerminales() {
-  const ya = {};
-  todos(HOJA_EMPRESAS).forEach(function (e) { ya[claveRazon(e.razon)] = true; });
-  const h = hoja(HOJA_EMPRESAS);
-  TERMINALES_TUMBES.forEach(function (t) { if (!ya[claveRazon(t[0])]) h.appendRow(['', t[0], t[1], new Date(), 'carga inicial']); });
+  const lista = todos(HOJA_EMPRESAS), h = hoja(HOJA_EMPRESAS);
+  TERMINALES_TUMBES.forEach(function (t) {
+    const ya = lista.filter(function (e) { return mismaRazon(e.razon, t[0]); })[0];
+    if (!ya) h.appendRow(['', t[0], t[1], new Date(), 'carga inicial', t[2]]);
+    else if (!ya.zona) escribirEn(HOJA_EMPRESAS, COL_E, ya._fila, { zona: t[2] });
+  });
+}
+// Cronograma vigente: filas con la dirección y la zona de su empresa. La primera vez se carga el de la UD.
+function cronograma() {
+  const h = asegurarHoja(HOJA_CRONO, COL_R);
+  const cat = catalogo();
+  if (!cat.some(function (c) { return c.tipo === 'config' && c.nombre === 'cronograma_cargado'; })) {
+    if (h.getLastRow() < 2) CRONO_INICIAL.filas.forEach(function (f) { h.appendRow(["'" + f[0], "'" + f[1], f[2], new Date(), 'carga inicial']); });
+    const hc = hoja(HOJA_CATALOGO);
+    hc.appendRow(['config', 'cronograma_cargado', new Date(), 'carga inicial']);
+    hc.appendRow(['vigencia', CRONO_INICIAL.inicio + '|' + CRONO_INICIAL.fin, new Date(), 'carga inicial']);
+  }
+  const vig = (catalogo().filter(function (c) { return c.tipo === 'vigencia'; })[0] || { nombre: '|' }).nombre.split('|');
+  const emp = todos(HOJA_EMPRESAS);
+  const filas = todos(HOJA_CRONO).filter(function (f) { return f.desde && f.razon; }).map(function (f) {
+    const e = emp.filter(function (x) { return mismaRazon(x.razon, f.razon); })[0] || {};
+    return { id: f._fila, desde: hhmm(f.desde), hasta: hhmm(f.hasta), razon: e.razon || f.razon, direccion: e.direccion || '', zona: e.zona === 'cercano' ? 'cercano' : 'lejano' };
+  }).sort(function (a, b) { return a.desde.localeCompare(b.desde); });
+  return { inicio: vig[0] || '', fin: vig[1] || '', filas: filas };
+}
+// Las horas pueden volver de la hoja como fecha: se dejan como HH:MM
+function hhmm(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'America/Lima', 'HH:mm');
+  const m = /(\d{1,2}):(\d{2})/.exec(String(v || ''));
+  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
 }
 function vistaGrupo(g, su) {
   const esResp = g.responsable === su;
@@ -633,6 +737,14 @@ function vistaGrupo(g, su) {
   });
   const base = { id: g.id, fecha: g.fecha, apartado: apDe(g), responsable: g.responsable, nombreResponsable: g.nombreResponsable, verGrupo: g.verGrupo === 'si',
     soyResponsable: esResp, miEstado: esResp ? 'responsable' : (yo ? yo.estado : ''), miembros: esResp || ver ? miembros : (yo ? [yo] : []), intervenciones: intervs };
+  base.crono = g.crono || '';
+  // Para el cronograma: empresa y hora de todas las intervenciones del grupo (sin más datos)
+  base.horasEmp = todos(HOJA_INTERV).filter(function (i) { return i.grupo === g.id && i.borrado !== 'si'; }).map(function (i) {
+    let d = {}; try { d = JSON.parse(i.datos); } catch (e) { }
+    return { razon: d.razon || '', hora: d.hora || '' };
+  });
+  try { base.horasEmp = base.horasEmp.concat(JSON.parse(g.horasResp || '[]')); } catch (e) { }
+  try { base.marcas = JSON.parse(g.marcas || '{}'); } catch (e) { base.marcas = {}; }
   if (apDe(g) === 'cebaf') {
     const c = String(g.corte || '').split('-');
     base.corte = c.length === 2 ? { desde: c[0], hasta: c[1] } : null;
