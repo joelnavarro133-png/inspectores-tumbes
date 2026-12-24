@@ -584,9 +584,12 @@
   const ESTADO_M = { invitado: ['pend', 'Invitado'], en_grupo: ['ok', 'En el grupo'], rechazo: ['off', 'Rechazó'], sin_app: ['info', 'Sin app'], salio: ['off', 'Salió del grupo'] };
   function avisosGrupo(a) { (a || []).forEach((m, i) => setTimeout(() => toast(m), i * 3600)); }
   let sincronizando = null;
+  // Si llega un pedido mientras ya se sincroniza (por ejemplo, un borrado), se repite al terminar
+  // para que ese cambio también suba y no quede esperando a la próxima vez que se abra la app.
+  let otraVez = false;
   function syncGrupo() {
     if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado') return Promise.resolve(miGrupo());
-    if (sincronizando) return sincronizando;
+    if (sincronizando) { otraVez = true; return sincronizando.then(() => { if (otraVez) { otraVez = false; return syncGrupo(); } return miGrupo(); }); }
     sincronizando = (async () => {
       try {
         const t = turno();
@@ -627,6 +630,30 @@
     })();
     return sincronizando;
   }
+  // Con un grupo abierto, se sincroniza cada minuto mientras la app está abierta: los borrados y correcciones
+  // del personal llegan solos a la app del responsable, y lo pendiente del inspector sube al volver la señal.
+  // Cada 15 segundos, con la app abierta y un grupo activo, se pregunta al servidor si algo cambió (consulta
+  // ligera, sin leer la hoja). Solo si cambió, o si hay algo propio por subir, se sincroniza completo.
+  let verGrupos = null, consultando = false, vueltas = 0;
+  setInterval(async () => {
+    const g = miGrupo(), c = cebGrupo();
+    if ((!g && !c) || document.visibilityState !== 'visible' || !navigator.onLine || !CFG.API_URL || consultando) return;
+    consultando = true;
+    try {
+      const pendTer = g && turno().vehiculos.some(x => !x.sync), pendCeb = c && (cebTurno().aportes || []).some(a => !a.sync);
+      let cambio = pendTer || pendCeb || (++vueltas % 8 === 0);
+      if (!cambio) { const r = await api('gruposVersion', {}); cambio = verGrupos !== null && r.v !== verGrupos; verGrupos = r.v; }
+      if (!cambio) return;
+      const antesT = JSON.stringify(miGrupo()), antesC = JSON.stringify(cebGrupo());
+      await Promise.all([g ? syncGrupo() : null, c ? syncCeb() : null]);
+      try { verGrupos = (await api('gruposVersion', {})).v; } catch (e) { }
+      if (document.querySelector('.velo') || (document.activeElement && document.activeElement.matches('input,textarea,select'))) return;
+      const h = location.hash;
+      if (JSON.stringify(miGrupo()) !== antesT) { if (h === '#terminales') V.terminales(); else if (h === '#ter-vehiculos') V['ter-vehiculos'](); else if (h === '#ter-grupo') V['ter-grupo'](); else if (h === '#ter-crono') V['ter-crono'](); }
+      if (JSON.stringify(cebGrupo()) !== antesC) { if (h === '#cebaf' || h === '') V.cebaf(); else if (h === '#ceb-hora') V['ceb-hora'](); }
+    } catch (e) { } finally { consultando = false; }
+  }, 15000);
+  addEventListener('online', () => { if (miGrupo()) syncGrupo(); if (cebGrupo()) syncCeb(); });
   // Intervenciones del personal que llegaron a la app del responsable (sin las propias)
   function intervsGrupo() {
     const g = miGrupo(); if (!g || !g.soyResponsable) return [];
@@ -900,8 +927,13 @@
         const tt = turno();
         if (esMiembro()) { const x = tt.vehiculos.find(y => y.id === d.id); if (x) { x.borrado = true; x.sync = false; } }
         else tt.vehiculos = tt.vehiculos.filter(x => x.id !== d.id);
-        guardarTurno(tt); if (esMiembro()) syncGrupo();
-        v.remove(); setBorrador(null); toast('Vehículo borrado.'); ir(esMiembro() ? 'terminales' : 'ter-vehiculos');
+        guardarTurno(tt);
+        if (esMiembro()) {
+          await syncGrupo();
+          const queda = turno().vehiculos.some(x => x.id === d.id);
+          v.remove(); setBorrador(null); toast(queda ? 'Borrado en tu celular. Se quitará de la app del responsable cuando tengas señal.' : 'Borrado. Ya se quitó de la app del responsable.'); return ir('terminales');
+        }
+        v.remove(); setBorrador(null); toast('Vehículo borrado.'); ir('ter-vehiculos');
       });
     });
   }
@@ -1073,6 +1105,7 @@
   // ---------- 4. Vehículos del turno ----------
   V['ter-vehiculos'] = function () {
     if (esMiembro()) return ir('terminales');
+    const g0 = miGrupo(); if (g0 && g0.soyResponsable && !V['ter-vehiculos']._sync) { V['ter-vehiculos']._sync = true; syncGrupo().then(() => { V['ter-vehiculos']._sync = false; if (location.hash === '#ter-vehiculos' && JSON.stringify(miGrupo()) !== JSON.stringify(g0) && !document.querySelector('.velo')) V['ter-vehiculos'](); }); }
     const t = turno(), v = vivos(t.vehiculos), rep = v.filter(x => x.enviado).length;
     const orden = v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora)));
     app.innerHTML = top('Vehículos del turno', 'Terminales · ' + fechaLarga(t.dia), 'terminales') + '<main class="con-pie">' +
@@ -1611,10 +1644,10 @@
   const cebMiembro = () => { const g = cebGrupo(); return g && !g.soyResponsable && (g.miEstado === 'en_grupo' || g.miEstado === 'invitado') ? g : null; };
   const telDe = su => ((leer('inspectores') || []).find(i => i.su === su) || {}).telefono;
   const aportesDe = (g, desde, hasta) => ((g && g.aportes) || []).filter(a => a.desde === desde && a.hasta === hasta && a.su !== usuario.su);
-  let cebSync = null;
+  let cebSync = null, cebOtraVez = false;
   function syncCeb() {
     if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado') return Promise.resolve(cebGrupo());
-    if (cebSync) return cebSync;
+    if (cebSync) { cebOtraVez = true; return cebSync.then(() => { if (cebOtraVez) { cebOtraVez = false; return syncCeb(); } return cebGrupo(); }); }
     cebSync = (async () => {
       try {
         let t = cebTurno();

@@ -248,7 +248,7 @@ const ACCIONES = {
       if (g && g.responsable !== u.su) throw err('Ya perteneces al grupo de ' + g.nombreResponsable + '. Sal de ese grupo antes de abrir el tuyo.');
       if (!g) {
         g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date(), apartado: ap === 'cebaf' ? 'cebaf' : '', corte: '' };
-        hoja(HOJA_GRUPOS).appendRow(COL_G.map(function (c) { return c === 'responsable' ? "'" + g[c] : c === 'fecha' ? "'" + g[c] : g[c]; }));
+        tocarGrupos(); hoja(HOJA_GRUPOS).appendRow(COL_G.map(function (c) { return c === 'responsable' ? "'" + g[c] : c === 'fecha' ? "'" + g[c] : g[c]; }));
       }
       if (p.crono != null) { const c = ['cercanos', 'lejanos', 'todos'].indexOf(p.crono) >= 0 ? p.crono : ''; escribirEn(HOJA_GRUPOS, COL_G, buscar(HOJA_GRUPOS, 'id', g.id)._fila, { crono: c }); g.crono = c; }
       const res = ajustarMiembros(g, p.miembros || [], hoy);
@@ -265,7 +265,8 @@ const ACCIONES = {
     if (m && p.pendientes != null) {
       const cambios = { pendientes: Number(p.pendientes) || 0, actualizado: new Date() };
       if (!cambios.pendientes && p.porEnviar != null && !Number(p.porEnviar)) cambios.recordar = '';
-      escribirEn(HOJA_MIEMBROS, COL_M, m._fila, cambios);
+      // Solo se escribe si algo cambió, para no despertar a las demás apps en cada consulta
+      if (cambios.pendientes !== (Number(m.pendientes) || 0) || (cambios.recordar === '' && m.recordar)) escribirEn(HOJA_MIEMBROS, COL_M, m._fila, cambios);
     }
     const g = grupoDe(u.su, hoy, ap);
     // El responsable comparte la empresa y la hora de sus vehículos para el cronograma del grupo
@@ -339,6 +340,14 @@ const ACCIONES = {
     }) };
   },
 
+  // Consulta ligera: no lee la hoja ni la sesión, solo la marca de cambios en caché
+  gruposVersion: function () {
+    const c = CacheService.getScriptCache();
+    let v = c.get('grupos_ver');
+    if (!v) { v = String(Date.now()); c.put('grupos_ver', v, 21600); }
+    return { v: v };
+  },
+
   grupoMiembros: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
@@ -393,6 +402,7 @@ const ACCIONES = {
         const fila = [m.grupo, "'" + u.su, u.nombres + ' ' + u.apellidos, "'" + a.desde, "'" + a.hasta, JSON.stringify(q), new Date()];
         const previa = actuales.filter(function (x) { return x.grupo === m.grupo && x.su === u.su && x.desde === a.desde && x.hasta === a.hasta; })[0];
         if (previa) hoja(HOJA_CORTES).getRange(previa._fila, 1, 1, fila.length).setValues([fila]); else hoja(HOJA_CORTES).appendRow(fila);
+        tocarGrupos();
       });
       escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { recordar: '', pendientes: 0, actualizado: new Date() });
     } finally { lock.releaseLock(); }
@@ -419,6 +429,7 @@ const ACCIONES = {
         if (previa && previa.registradoPor !== u.su && !esResp) return;
         const fila = [String(it.id), g.id, "'" + aNombre, String(it.nombre || ''), "'" + (previa ? previa.registradoPor : u.su), JSON.stringify(it.datos || {}).slice(0, 40000), it.borrado ? 'si' : 'no', new Date()];
         if (previa) hoja(HOJA_INTERV).getRange(previa._fila, 1, 1, fila.length).setValues([fila]); else hoja(HOJA_INTERV).appendRow(fila);
+        tocarGrupos();
         guardadas.push(String(it.id));
       });
     } finally { lock.releaseLock(); }
@@ -660,7 +671,11 @@ function hoyLima() { return Utilities.formatDate(new Date(), 'America/Lima', 'dd
 function escribirEn(n, cols, fila, cambios) {
   const h = hoja(n);
   Object.keys(cambios).forEach(function (k) { h.getRange(fila, cols.indexOf(k) + 1).setValue(cambios[k]); });
+  if (n === HOJA_GRUPOS || n === HOJA_MIEMBROS || n === HOJA_INTERV || n === HOJA_CORTES) tocarGrupos();
 }
+// Marca de cambios de los grupos (en caché, sin leer la hoja). Las apps la consultan cada 15 segundos
+// y solo piden los datos completos cuando cambia.
+function tocarGrupos() { CacheService.getScriptCache().put('grupos_ver', String(Date.now()), 21600); }
 // Grupo abierto de hoy donde el usuario es responsable o miembro (invitado o dentro)
 function grupoDe(su, hoy, ap) {
   ap = ap || 'ter';
@@ -709,7 +724,7 @@ function ajustarMiembros(g, lista, hoy) {
       else if (ya.estado === 'sin_app' && conApp) escribirEn(HOJA_MIEMBROS, COL_M, ya._fila, { estado: 'invitado', actualizado: new Date() });
     } else {
       const nombre = u ? u.nombres + ' ' + u.apellidos : limpio(quiero[su].nombre);
-      hoja(HOJA_MIEMBROS).appendRow([g.id, "'" + su, nombre, conApp ? 'invitado' : 'sin_app', 0, new Date()]);
+      hoja(HOJA_MIEMBROS).appendRow([g.id, "'" + su, nombre, conApp ? 'invitado' : 'sin_app', 0, new Date()]); tocarGrupos();
     }
   });
   return avisos;
