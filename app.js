@@ -104,6 +104,33 @@
     try { await fn(); } catch (e) { toast(e.message); } finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = t; } }
   }
 
+  // ---------- Movimiento ----------
+  // Solo transform, opacity y clip-path, sin bucles: cuida la batería. Si el celular pide menos movimiento, todo es instantáneo.
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SUAVE = 'cubic-bezier(.2,.9,.25,1)';
+  const mover = (el, k, ms, o) => el.animate(k, Object.assign({ duration: ms, easing: SUAVE, fill: 'both' }, o, quieto ? { duration: 1, delay: 0 } : null));
+  const esperar = ms => new Promise(ok => setTimeout(ok, quieto ? 0 : ms));
+  // Cifras que ruedan: cada dígito es una columna del 0 al 9
+  const columnas = n => p2(n).split('').map(c => '<i style="transform:translateY(-' + c * 10 + '%)">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(x => '<span>' + x + '</span>').join('') + '</i>').join('');
+  const cifra = n => '<span class="od" role="img" aria-label="' + (Number(n) || 0) + '">' + columnas(n) + '</span>';
+  function ponerCifra(caja, n) {
+    const od = caja && caja.querySelector('.od'); if (!od || od.getAttribute('aria-label') === String(n)) return;
+    od.setAttribute('aria-label', n);
+    const cols = od.children, t = p2(n);
+    if (cols.length !== t.length) { od.innerHTML = columnas(n); return; }
+    t.split('').forEach((c, i) => { cols[i].style.transform = 'translateY(-' + c * 10 + '%)'; });
+  }
+  // Al enviar se abre WhatsApp y la app queda detrás: la animación espera a que el inspector vuelva para que la vea
+  let salioA = 0;
+  function alVolver(fn) {
+    const ver = () => {
+      if (!document.hidden) return requestAnimationFrame(() => fn());
+      const f = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', f); salioA = 0; setTimeout(fn, 250); };
+      document.addEventListener('visibilitychange', f);
+    };
+    if (Date.now() - salioA < 1500) setTimeout(ver, 450); else ver();
+  }
+
   // ---------- Firma de autor (BJ PROYECTOS) ----------
   // Firma 1 al final de cada pantalla; Firma 4 (monograma) en el ingreso. Nunca en los mensajes de WhatsApp.
   const MONO_BJ = '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#1E3A5F"/><path d="M7 8.5H12.2C13.7 8.5 14.6 9.3 14.6 10.6C14.6 11.6 14 12.2 13.1 12.5C14.2 12.7 14.9 13.5 14.9 14.7C14.9 16.2 13.8 17 12.1 17H7V8.5ZM9.2 11.8H11.7C12.3 11.8 12.6 11.5 12.6 11C12.6 10.5 12.3 10.2 11.7 10.2H9.2V11.8ZM9.2 15.3H11.9C12.5 15.3 12.8 15 12.8 14.4C12.8 13.8 12.5 13.5 11.9 13.5H9.2V15.3Z" fill="#FFFFFF"/><path d="M18.6 8.5H20.8V14.3C20.8 16.2 19.7 17.2 17.9 17.2C16.8 17.2 16 16.7 15.6 15.9L17.2 14.8C17.4 15.2 17.7 15.4 18.1 15.4C18.5 15.4 18.6 15.1 18.6 14.5V8.5Z" fill="#D5E3FF"/></svg>';
@@ -557,6 +584,7 @@
   }
   function enviarWhatsApp(apartado, tipo, texto) {
     registrarEnvio(apartado, tipo, texto);
+    salioA = Date.now();
     window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
   }
   async function copiarTexto(t) {
@@ -1105,21 +1133,74 @@
     if (enviar) document.getElementById('bWsp').onclick = e => conCarga(e.currentTarget, async () => { await enviar(); });
   };
 
+  // ---------- Tablero del turno: aro de avance, luz en lo que toca y envío desde la tarjeta ----------
+  let aroAntes = null, luzEn = '';
+  addEventListener('hashchange', () => { luzEn = ''; });
+  const aroTurno = (n, total, etq) => {
+    const a = aroAntes || { n: 0, total };
+    return '<div class="aro" id="aro"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90"/><circle class="p" cx="100" cy="100" r="90" pathLength="100" style="' + trazoAro(a.n, a.total) + '"/></svg>' +
+      '<div><b class="aro-n">' + cifra(a.n) + '</b><small>de ' + p2(total) + ' ' + etq + '</small>' + (total ? '<small class="' + (n < total ? 'c-pend' : 'c-ok') + '">' + (n < total ? 'Falta' + (total - n > 1 ? 'n ' : ' ') + p2(total - n) : 'Todo al día') + '</small>' : '') + '</div></div>';
+  };
+  const trazoAro = (n, total) => 'stroke-dashoffset:' + (100 - (total ? n / total * 100 : 0)) + ';opacity:' + (n && total ? 1 : 0);
+  function moverTablero(n, total) {
+    const aro = document.getElementById('aro'); if (!aro) return;
+    alVolver(() => {
+      if (!aro.isConnected) return;
+      const p = aro.querySelector('.p'); p.getBoundingClientRect(); p.style.cssText = trazoAro(n, total); p.classList.toggle('lleno', !!total && n === total);
+      ponerCifra(aro, n); aroAntes = { n, total };
+    });
+    // La luz recorre una sola vez el primer vehículo pendiente
+    const c = app.querySelector('.veh.pendiente[data-veh]'), id = c ? c.dataset.veh : '';
+    if (!c || id === luzEn || quieto) return;
+    luzEn = id;
+    c.insertAdjacentHTML('beforeend', '<svg class="luz" aria-hidden="true"><rect x="1" y="1" rx="19" pathLength="100"/></svg>');
+    alVolver(() => { const l = c.querySelector('.luz'); if (l) mover(l.firstChild, [{ strokeDashoffset: 100, opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .85 }, { strokeDashoffset: 0, opacity: 0 }], 1500, { easing: 'ease-in-out' }).onfinish = () => l.remove(); });
+  }
+  // El vehículo ya se guardó como enviado: su tarjeta entra al aro y las demás suben
+  function entrarAlAro(id, pintar) {
+    const h = location.hash, tarjetas = () => [...app.querySelectorAll('[data-veh]')], c = tarjetas().find(x => x.dataset.veh === id), aro = document.getElementById('aro');
+    if (!c || !aro) return pintar();
+    c.querySelectorAll('[data-enviar]').forEach(b => b.remove());
+    alVolver(async () => {
+      if (!c.isConnected || location.hash !== h) return;
+      const r = c.getBoundingClientRect(), a = aro.getBoundingClientRect(), antes = new Map(tarjetas().map(x => [x.dataset.veh, x.getBoundingClientRect().top]));
+      c.style.zIndex = 4;
+      mover(c, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(' + (a.top + a.height / 2 - r.top - r.height / 2) + 'px) scale(.12)', opacity: 0 }], 460, { easing: 'cubic-bezier(.5,0,.3,1)' });
+      await esperar(380);
+      if (!c.isConnected || location.hash !== h) return;
+      pintar();
+      tarjetas().forEach(x => {
+        if (x.dataset.veh === id) return mover(x, [{ opacity: 0 }, { opacity: 1 }], 300, { fill: 'backwards' });
+        const dy = antes.has(x.dataset.veh) ? antes.get(x.dataset.veh) - x.getBoundingClientRect().top : 0;
+        if (dy) mover(x, [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], 380, { fill: 'backwards' });
+      });
+    });
+  }
+
   // ---------- 4. Vehículos del turno ----------
   V['ter-vehiculos'] = function () {
     if (esMiembro()) return ir('terminales');
     const g0 = miGrupo(); if (g0 && g0.soyResponsable && !V['ter-vehiculos']._sync) { V['ter-vehiculos']._sync = true; syncGrupo().then(() => { V['ter-vehiculos']._sync = false; if (location.hash === '#ter-vehiculos' && JSON.stringify(miGrupo()) !== JSON.stringify(g0) && !document.querySelector('.velo')) V['ter-vehiculos'](); }); }
     const t = turno(), v = vivos(t.vehiculos), rep = v.filter(x => x.enviado).length;
     const orden = v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora)));
-    app.innerHTML = top('Vehículos del turno', 'Terminales · ' + fechaLarga(t.dia), 'terminales') + '<main class="con-pie">' +
+    const tarjeta = x => '<div class="card veh' + (x.enviado ? '' : ' pendiente') + '" data-veh="' + esc(x.id) + '"><a href="#ter-vehiculo/' + esc(x.id) + '"><b class="placa">' + esc(x.placa) + '</b>' +
+      '<div class="vemp">' + esc(x.razon) + '</div><small>' + (x.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + ' · ' + esc(rutaBonita(x.ruta)) + ' · ' + esc(x.pasajeros) + ' pax · ' + esc(x.hora) + ' horas' + (x.acta === 'control' ? ' · Acta de control' : '') + (x.aNombre ? '<br>A nombre de ' + esc(x.aNombre.nombre) : '') + '</small><span class="vf">' + ico('flecha') + '</span></a>' +
+      (x.enviado ? '<span class="tag ok">Reportado</span>' : '<button class="btn ok" data-enviar="' + esc(x.id) + '">' + ico('enviar', 18) + 'Enviar</button>') + '</div>';
+    const pend = orden.filter(x => !x.enviado), listos = orden.filter(x => x.enviado);
+    app.innerHTML = '<div class="tv">' + top('Vehículos del turno', 'Terminales · ' + fechaLarga(t.dia), 'terminales') + '<main class="con-pie">' +
       (!t.inicio ? '<div class="aviso pend">Aún no envías el reporte inicial de este turno.</div>' : '') +
+      aroTurno(rep, v.length, 'reportados') +
       (g0 && g0.soyResponsable ? '<div class="act-fila"><span class="ayuda">Lo de tu personal se actualiza solo cada 30 segundos.</span>' + botonActualizar('vAct') + '</div>' : '') +
-      '<div class="dos"><div class="kpi3"><div><small>Reportados</small><b class="c-ok">' + p2(rep) + '</b></div><span class="kico ok">' + ico('ok', 28) + '</span></div>' +
-      '<div class="kpi3"><div><small>Pendientes</small><b class="c-pend">' + p2(v.length - rep) + '</b></div><span class="kico pend">' + ico('reloj', 28) + '</span></div></div>' +
-      (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt"><b class="placa">' + esc(x.placa) + '</b><span class="tag ' + (x.enviado ? 'ok' : 'pend') + '">' + (x.enviado ? 'Reportado' : 'Pendiente') + '</span></div>' +
-        '<div class="vemp">' + esc(x.razon) + '</div><small>' + (x.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + ' · ' + esc(rutaBonita(x.ruta)) + ' · ' + esc(x.pasajeros) + ' pax · ' + esc(x.hora) + ' horas' + (x.acta === 'control' ? ' · Acta de control' : '') + (x.aNombre ? '<br>A nombre de ' + esc(x.aNombre.nombre) : '') + '</small><span class="vf">' + ico('flecha') + '</span></a>').join('')
-        : '<div class="card" style="text-align:center"><p>Todavía no registras vehículos en este turno.</p></div>') +
-      '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio');
+      (pend.length ? '<div class="sec-title">Por enviar</div>' + pend.map(tarjeta).join('') : '') +
+      (listos.length ? '<div class="sec-title">Reportados</div>' + listos.map(tarjeta).join('') : '') +
+      (orden.length ? '' : '<div class="card" style="text-align:center"><p>Todavía no registras vehículos en este turno.</p></div>') +
+      '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio') + '</div>';
+    moverTablero(rep, v.length);
+    app.querySelectorAll('[data-enviar]').forEach(b => b.onclick = () => conCarga(b, async () => {
+      const d = cargarVehiculo(b.dataset.enviar); if (!d) return;
+      const g = await guardarVehiculo(d, true); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + g.placa, textoVehiculo(g));
+      entrarAlAro(g.id, V['ter-vehiculos']);
+    }));
     const pill = app.querySelector('.top .red'); if (pill) { pill.textContent = p2(v.length) + ' registros'; pill.removeAttribute('data-red'); pill.className = 'red info'; }
     document.getElementById('bNuevo').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
     enlazarActualizar('vAct', syncGrupo, () => V['ter-vehiculos']());
@@ -1240,28 +1321,29 @@
   function vistaMiembro(t, g) {
     const v = vivos(t.vehiculos), env = v.filter(x => x.enviado).length, yo = (g.miembros || []).find(m => m.su === usuario.su) || {};
     const sinSync = v.filter(x => !x.sync).length, pendEnv = v.length - env;
-    const tarjeta = (d, mia) => '<div class="card veh' + (d.enviado ? '' : ' pendiente') + '"><div class="vt"><b class="placa">' + esc(d.placa) + '</b><span class="tag ' + (d.enviado ? 'ok' : 'pend') + '">' + (d.enviado ? 'Enviado' : 'Pendiente de enviar') + '</span></div><div class="vemp">' + esc(d.razon) + '</div>' +
+    const tarjeta = (d, mia) => '<div class="card veh' + (d.enviado ? '' : ' pendiente') + '"' + (mia ? ' data-veh="' + esc(d.id) + '"' : '') + '><div class="vt"><b class="placa">' + esc(d.placa) + '</b><span class="tag ' + (d.enviado ? 'ok' : 'pend') + '">' + (d.enviado ? 'Enviado' : 'Pendiente de enviar') + '</span></div><div class="vemp">' + esc(d.razon) + '</div>' +
       '<div class="grid2 mini"><div><small>Movimiento</small><b>' + (d.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + '</b></div><div><small>Hora</small><b>' + esc(d.hora) + ' horas</b></div><div><small>Ruta</small><b>' + esc(rutaBonita(d.ruta)) + '</b></div><div><small>Pasajeros</small><b>' + esc(d.pasajeros) + '</b></div></div>' +
       (mia ? '<div class="dos"><button class="btn sec" data-ir="ter-vehiculo/' + esc(d.id) + '">' + ico('editar', 18) + 'Corregir</button>' + (d.enviado ? '' : '<button class="btn ok" data-enviar="' + esc(d.id) + '">' + ico('enviar', 18) + 'Enviar</button>') + '</div>' : '<small class="ayuda">De ' + esc(d._nombre || '') + '</small>') + '</div>';
     const delGrupo = (g.intervenciones || []).filter(i => i.su !== usuario.su).map(i => Object.assign({}, i.datos, { _nombre: i.nombre }));
     const pest = g.verGrupo ? pestanaMiembro : 'mias';
-    app.innerHTML = '<header class="top"><button class="back" data-ir="reportes" aria-label="Volver">' + ico('atras') + '</button><div class="tt"><h1>Terminales · Grupo operativo</h1><small>Responsable: ' + esc(g.nombreResponsable) + '</small></div>' + redPill() + '</header><main>' +
+    app.innerHTML = '<div class="tv"><header class="top"><button class="back" data-ir="reportes" aria-label="Volver">' + ico('atras') + '</button><div class="tt"><h1>Terminales · Grupo operativo</h1><small>Responsable: ' + esc(g.nombreResponsable) + '</small></div>' + redPill() + '</header><main>' +
       (yo.recordar && (pendEnv || sinSync || yo.pendientes) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda: tienes ' + Math.max(pendEnv, sinSync, yo.pendientes || 0) + ' intervención(es) pendiente(s) de enviar.</span></div>' : '') +
       (g.verGrupo ? '<div class="tabs3 dos-t"><button class="' + (pest === 'mias' ? 'on' : '') + '" data-pest="mias">Mis intervenciones</button><button class="' + (pest === 'grupo' ? 'on' : '') + '" data-pest="grupo">Grupo</button></div>' : '') +
       (pest === 'mias' ?
         '<button class="btn" id="bReg">' + ico('mas_circulo', 22) + 'Registrar intervención</button>' + tarjetaCrono() +
-        '<section class="card"><div class="u-head"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2><small class="ayuda">' + esc(t.dia) + '</small></div><div class="dos">' +
-        '<div class="kpi4 ok"><small>Enviadas</small><b>' + p2(env) + '</b></div><div class="kpi4 pend"><small>Pendientes de enviar</small><b>' + p2(pendEnv) + '</b></div></div>' +
+        '<section class="card"><div class="u-head"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2><small class="ayuda">' + esc(t.dia) + '</small></div>' +
+        aroTurno(env, v.length, 'enviadas') +
         (sinSync ? '<p class="ayuda" style="margin-top:10px">' + sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.</p>' : '<p class="ayuda" style="margin-top:10px">Todas tus intervenciones ya están en la app del responsable.</p>') + '</section>' +
         '<div class="sec-title">Mis registros del turno</div>' + (v.length ? v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora))).map(d => tarjeta(d, true)).join('') : '<div class="card" style="text-align:center"><p>Aún no registras intervenciones.</p></div>')
         : '<div class="sec-title">Intervenciones del grupo (solo lectura)</div>' + (delGrupo.length ? delGrupo.map(d => tarjeta(d, false)).join('') : '<div class="card" style="text-align:center"><p>Aún no hay intervenciones de tus compañeros.</p></div>')) +
-      '<p class="ayuda" style="text-align:center">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p><button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio');
+      '<p class="ayuda" style="text-align:center">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p><button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio') + '</div>';
+    moverTablero(env, v.length);
     document.getElementById('bSalirG').onclick = () => salirDelGrupo('ter', g);
     app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { pestanaMiembro = b.dataset.pest; V.terminales(); });
     const bReg = document.getElementById('bReg'); if (bReg) bReg.onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
     app.querySelectorAll('[data-enviar]').forEach(b => b.onclick = () => {
       const tt = turno(), x = tt.vehiculos.find(y => y.id === b.dataset.enviar); if (!x) return;
-      x.enviado = true; x.sync = false; guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + x.placa, textoVehiculo(x)); syncGrupo(); V.terminales();
+      x.enviado = true; x.sync = false; guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + x.placa, textoVehiculo(x)); syncGrupo(); entrarAlAro(x.id, V.terminales);
     });
   }
 
@@ -1642,12 +1724,56 @@
   const botonAvisos = () => 'Notification' in window && Notification.permission === 'default' ? '<button class="btn sec chico" id="bAvisos" style="margin-top:10px">' + ico('campana', 18) + 'Activar avisos del celular</button>' : '';
   function enlazarAvisos() { const b = document.getElementById('bAvisos'); if (b) b.onclick = () => Notification.requestPermission().then(r => { toast(r === 'granted' ? 'Avisos activados.' : 'No se activaron los avisos.'); b.remove(); }); }
 
-  const stepper = (k, l, v) => '<div class="paso-n"><span>' + l + '</span><div class="pn"><button type="button" data-menos="' + k + '" aria-label="Menos">−</button><input id="q_' + k + '" type="number" min="0" inputmode="numeric" value="' + (v || 0) + '"><button type="button" data-mas="' + k + '" aria-label="Más">+</button></div></div>';
-  function enlazarSteppers(raiz, alCambiar) {
-    raiz.querySelectorAll('[data-mas],[data-menos]').forEach(b => b.onclick = () => {
-      const k = b.dataset.mas || b.dataset.menos, i = raiz.querySelector('#q_' + k);
-      i.value = Math.max(0, (parseInt(i.value, 10) || 0) + (b.dataset.mas ? 1 : -1)); alCambiar();
-    });
+  // Conteo: cada categoría es una fila; al tocarla crece y se vuelve la ventana para contar, y al cerrar vuelve a su sitio
+  const filaConteo = (k, l, v) => '<button type="button" class="cuenta" data-cuenta="' + k + '"><span>' + l + '</span>' + cifra(v) + '</button><input id="q_' + k + '" type="hidden" value="' + (v || 0) + '">';
+  function enlazarConteo(raiz, alCambiar) { raiz.querySelectorAll('[data-cuenta]').forEach(b => b.onclick = () => abrirConteo(raiz, b, alCambiar)); }
+  function abrirConteo(raiz, fila, alCambiar) {
+    if (document.querySelector('.velo')) return;
+    const filas = [...raiz.querySelectorAll('[data-cuenta]')].filter(x => x.offsetParent), nombre = f => f.querySelector('span').firstChild.textContent;
+    const v = document.createElement('div'); v.className = 'velo conteo';
+    v.innerHTML = '<div class="fondo"></div><div class="det"><div class="det-in" role="dialog" aria-modal="true"><div class="u-head"><h3></h3><small class="det-tot"></small></div>' +
+      '<label class="gran">' + cifra(0) + '<input type="number" min="0" max="999" inputmode="numeric" aria-label="Escribir la cantidad"></label><p class="ayuda det-ay"></p>' +
+      '<div class="mm"><button type="button" data-d="-1" aria-label="Menos">−</button><button type="button" data-d="1" aria-label="Más">+</button></div>' +
+      '<div class="btn-row"><button type="button" class="btn sec" id="cnListo">Listo</button><button type="button" class="btn" id="cnSig"></button></div></div></div>';
+    document.body.appendChild(v);
+    const $ = s => v.querySelector(s), det = $('.det'), dentro = $('.det-in'), fondo = $('.fondo'), gran = $('.gran'), inp = $('.gran input'), oculto = () => document.getElementById('q_' + fila.dataset.cuenta);
+    const pintar = () => {
+      const n = Number(oculto().value) || 0, grp = fila.querySelector('.grp'), sig = filas[filas.indexOf(fila) + 1], tot = raiz.querySelector('.total-azul .od');
+      $('h3').textContent = nombre(fila); ponerCifra(gran, n); if (document.activeElement !== inp) inp.value = n;
+      $('.det-tot').textContent = tot ? 'Total ' + p2(tot.getAttribute('aria-label')) : '';
+      $('.det-ay').textContent = (grp && grp.textContent) || 'Toca el número para escribirlo.';
+      $('#cnSig').classList.toggle('oculto', !sig); if (sig) $('#cnSig').textContent = 'Sigue ' + nombre(sig);
+    };
+    const poner = n => { n = Math.min(999, Math.max(0, n || 0)); oculto().value = n; ponerCifra(fila, n); alCambiar(); pintar(); };
+    v.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { poner((Number(oculto().value) || 0) + Number(b.dataset.d)); try { navigator.vibrate && navigator.vibrate(10); } catch (e) { } });
+    inp.onfocus = () => { gran.classList.add('escr'); inp.select(); };
+    inp.onblur = () => { gran.classList.remove('escr'); pintar(); };
+    inp.oninput = () => poner(parseInt(inp.value, 10));
+    inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+    // La forma va del rectángulo de la fila al de la ventana
+    const recorte = () => {
+      let r = fila.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight) { fila.scrollIntoView({ block: 'center' }); r = fila.getBoundingClientRect(); }
+      const d = det.getBoundingClientRect();
+      return ['inset(' + r.top + 'px ' + (d.right - r.right) + 'px ' + (d.bottom - r.bottom) + 'px ' + (r.left - d.left) + 'px round 20px)', 'inset(' + dentro.offsetTop + 'px 0px 0px 0px round 28px)'];
+    };
+    let cerrando = false;
+    const quitar = () => { removeEventListener('hashchange', quitar); document.removeEventListener('keydown', tecla); v.remove(); };
+    const cerrar = async () => {
+      if (cerrando) return; cerrando = true; inp.blur();
+      if (!fila.isConnected) return quitar();
+      const [de, a] = recorte(); det.classList.add('mov');
+      mover(dentro, [{ opacity: 1 }, { opacity: 0 }], 130); mover(fondo, [{ opacity: 1 }, { opacity: 0 }], 260); mover(det, [{ clipPath: a, opacity: 1 }, { opacity: 1, offset: .6 }, { clipPath: de, opacity: 0 }], 300);
+      await esperar(290); quitar(); fila.focus({ preventScroll: true });
+      mover(fila, [{ transform: 'scale(.97)' }, { transform: 'none' }], 220, { fill: 'none' });
+    };
+    const tecla = e => { if (e.key === 'Escape') cerrar(); };
+    $('#cnListo').onclick = cerrar; fondo.onclick = cerrar; addEventListener('hashchange', quitar); document.addEventListener('keydown', tecla);
+    $('#cnSig').onclick = () => { fila = filas[filas.indexOf(fila) + 1]; pintar(); mover($('.u-head'), [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], 220); };
+    pintar();
+    const [de, a] = recorte(); det.classList.add('mov');
+    mover(fondo, [{ opacity: 0 }, { opacity: 1 }], 260); mover(dentro, [{ opacity: 0 }, { opacity: 1 }], 180, { delay: 90 });
+    const an = mover(det, [{ clipPath: de }, { clipPath: a }], 340); an.onfinish = () => { if (!cerrando) { det.classList.remove('mov'); an.cancel(); } };
+    $('[data-d="1"]').focus({ preventScroll: true });
   }
 
   // ---------- CEBAF: grupo operativo ----------
@@ -1718,20 +1844,20 @@
     const pendSync = t.aportes.filter(a => !a.sync).length;
     const fv = leer('ceb_frec_visto'), cambioFrec = fv && g.frec && fv !== g.frec;
     if (!fv && g.frec) guardar('ceb_frec_visto', g.frec);
-    app.innerHTML = '<header class="top"><button class="back" data-ir="internacional" aria-label="Volver">' + ico('atras') + '</button><div class="tt"><h1>CEBAF · Grupo operativo</h1><small>Responsable: ' + esc(g.nombreResponsable) + '</small></div>' + redPill() + '</header><main class="con-pie">' +
+    app.innerHTML = '<div class="continuo"><header class="top"><button class="back" data-ir="internacional" aria-label="Volver">' + ico('atras') + '</button><div class="tt"><h1>CEBAF · Grupo operativo</h1><small>Responsable: ' + esc(g.nombreResponsable) + '</small></div>' + redPill() + '</header><main class="con-pie">' +
       (cambioFrec ? '<div class="aviso info recordar" id="mFrec">' + ico('reloj', 22) + '<span>' + esc(g.nombreResponsable) + ' cambió la frecuencia: ahora el reporte es <b>' + frecTxt(g.frec) + '</b>. Toca para cerrar.</span></div>' : '') +
       (yo.recordar && c && !(mio && mio.sync) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
-      (g.miEstado === 'invitado' ? '<div class="card" style="text-align:center"><p>Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.</p><button class="btn" id="mInv">Ver invitación</button></div></main>' + nav('inicio') :
+      (g.miEstado === 'invitado' ? '<div class="card" style="text-align:center"><p>Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.</p><button class="btn" id="mInv">Ver invitación</button></div></main>' + nav('inicio') + '</div>' :
       (!c ? '<div class="card" style="text-align:center"><h2>Esperando el rango del corte</h2><p class="ayuda">Cuando el responsable fije el rango, aquí llenarás tus cantidades.</p><button class="btn sec" id="mAct">Actualizar</button></div>' :
-        '<div class="total-azul"><div><b>Corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas</b><small>Frecuencia: ' + frecTxt(g.frec || 60) + '</small><small>' + (mio ? (mio.sync ? 'Ya enviado al responsable · puedes corregirlo' : 'Guardado · se envía al tener señal') : 'Llena tus cantidades de este rango') + '</small></div><span id="mTot">0</span></div>' +
-        '<section class="card"><div class="u-head"><h2>Mis intervenciones</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div><div class="pasos-n">' + CEB_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
+        '<div class="total-azul"><div><b>Corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas</b><small>Frecuencia: ' + frecTxt(g.frec || 60) + '</small><small>' + (mio ? (mio.sync ? 'Ya enviado al responsable · puedes corregirlo' : 'Guardado · se envía al tener señal') : 'Llena tus cantidades de este rango') + '</small></div><span id="mTot">' + cifra(0) + '</span></div>' +
+        '<section class="card"><div class="u-head"><h2>Mis intervenciones</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div><div class="cuentas">' + CEB_IC.map(x => filaConteo(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
         '<section class="card"><h2>Actas de control</h2><p class="ayuda">¿Cuenta con actas de control?</p>' + seg('mAcSN', [['si', 'Sí'], ['no', 'No']], d.hayAc ? 'si' : 'no') +
-        '<div id="mAcBox" class="pasos-n' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>') +
+        '<div id="mAcBox" class="cuentas' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => filaConteo(x[0], x[1], d.q[x[0]])).join('') + '</div></section>') +
       (t.aportes.length ? '<div class="sec-title">Mis cortes enviados (' + t.aportes.length + ') · toca para ver el detalle</div>' + listaMisCortes(t.aportes, 'ap') : '') +
       (pendSync ? '<p class="ayuda">' + pendSync + ' corte(s) aún no llegan al responsable: se envían solos cuando tengas señal.</p>' : '') +
       '<p class="ayuda" style="text-align:center">El responsable suma las cantidades de todos y envía los reportes por WhatsApp.</p>' + botonAvisos() +
       '<button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' +
-      (c ? pie('<button class="btn ok" id="mEnv">' + ico('enviar', 20) + (mio ? 'Enviar corrección' : 'Enviar al responsable') + '</button>', true) : '') + nav('inicio'));
+      (c ? pie('<button class="btn ok" id="mEnv">' + ico('enviar', 20) + (mio ? 'Enviar corrección' : 'Enviar al responsable') + '</button>', true) : '') + nav('inicio') + '</div>');
     const $ = s => document.getElementById(s);
     if ($('mInv')) $('mInv').onclick = () => { invCebAbierta = false; revisarInvitacionCeb(); };
     if ($('mFrec')) $('mFrec').onclick = () => { guardar('ceb_frec_visto', g.frec); $('mFrec').remove(); };
@@ -1743,9 +1869,9 @@
     const leerM = () => {
       CEB_ALL.forEach(x => { d.q[x[0]] = Math.max(0, parseInt(($('q_' + x[0]) || {}).value, 10) || 0); });
       if (!d.hayAc) CEB_AC.forEach(x => { d.q[x[0]] = 0; });
-      $('mTot').textContent = totalCorte(d.q); const tt = cebTurno(); tt.aporteBorrador = d; guardarCeb(tt);
+      ponerCifra($('mTot'), totalCorte(d.q)); const tt = cebTurno(); tt.aporteBorrador = d; guardarCeb(tt);
     };
-    app.querySelector('main').addEventListener('input', leerM); enlazarSteppers(app, leerM); leerM();
+    app.querySelector('main').addEventListener('input', leerM); enlazarConteo(app, leerM); leerM();
     enlazarSeg(app, (n, x) => { if (n === 'mAcSN') { d.hayAc = x === 'si'; $('mAcBox').classList.toggle('oculto', !d.hayAc); leerM(); } });
     $('mEnv').onclick = e => conCarga(e.currentTarget, async () => {
       leerM(); const tt = cebTurno(); tt.aportes = (tt.aportes || []).filter(a => !(a.desde === c.desde && a.hasta === c.hasta));
@@ -1931,33 +2057,33 @@
     const guardarB = () => { const tt = cebTurno(); tt.horaBorrador = d; guardarCeb(tt); };
     const obsOps = ['Baja afluencia vehicular', 'Ninguna', 'Otros'];
     const apsG = g ? aportesDe(g, d.desde, d.hasta) : [], delGrupo = sumarQ({}, apsG), grupoAc = CEB_AC.reduce((s, x) => s + delGrupo[x[0]], 0);
-    const stepperG = (k, l, v) => !g ? stepper(k, l, v) : stepper(k, l, v).replace('<span>' + l + '</span>', '<span>' + l + '<small class="grp" id="gq_' + k + '"></small></span>');
-    app.innerHTML = top('Reporte por hora', 'CEBAF · Corte horario', 'cebaf') + '<main class="con-pie">' +
-      '<div class="total-azul"><div><b>' + (g ? 'Total general del corte' : 'Total de intervenciones') + '</b><small id="hTotDet">Calculado automáticamente</small></div><span id="hTot">0</span></div>' +
+    const filaG = (k, l, v) => !g ? filaConteo(k, l, v) : filaConteo(k, l, v).replace('<span>' + l + '</span>', '<span>' + l + '<small class="grp" id="gq_' + k + '"></small></span>');
+    app.innerHTML = '<div class="continuo">' + top('Reporte por hora', 'CEBAF · Corte horario', 'cebaf') + '<main class="con-pie">' +
+      '<div class="total-azul"><div><b>' + (g ? 'Total general del corte' : 'Total de intervenciones') + '</b><small>Corte de ' + esc(d.desde) + ' a ' + esc(d.hasta) + ' horas</small><small id="hTotDet"></small></div><span id="hTot">' + cifra(0) + '</span></div>' +
       (g ? personalCorte(g, d.desde, d.hasta) : '') +
+      '<section class="card"><div class="u-head"><h2>' + (g ? 'Intervenciones del corte' : 'Categorías CEBAF') + '</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div>' + (g ? '<p class="ayuda">Pon tus cantidades. Debajo de cada apartado se suma lo que ya envió tu personal.</p>' : '') + '<div class="cuentas">' + CEB_IC.map(x => filaG(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
+      '<section class="card"><h2>Actas de control</h2><p class="ayuda">¿Cuenta con actas de control?</p>' + seg('hAcSN', [['si', 'Sí'], ['no', 'No']], d.hayAc ? 'si' : 'no') +
+      '<div id="hAcBox" class="cuentas' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => filaG(x[0], x[1], d.q[x[0]])).join('') + '</div>' + (g && !d.hayAc && grupoAc ? '<p class="ayuda" id="hAcGrupo">Tu personal registró ' + p2(grupoAc) + ' acta(s) de control: ya están en el total.</p>' : '') + '</section>' +
+      '<section class="card"><h2>Observación</h2><div class="obs-ops">' + obsOps.map(o => '<button type="button" data-obs="' + o + '" class="' + (d.obsTipo === o ? 'on' : '') + '">' + o + '</button>').join('') + '</div>' +
+      '<div id="hOtroBox"' + (d.obsTipo === 'Otros' ? '' : ' class="oculto"') + '><div class="campo" style="margin-top:10px"><input id="hOtro" placeholder="Especificar observación" value="' + esc(d.obsOtro) + '"></div></div></section>' +
       '<section class="card"><h2>Rango de tiempo</h2><label>Frecuencia</label>' + seg('hFrec', FRECS.map(f => [String(f[0]), f[1]]), String(frecDe(t))) +
       '<div class="dos" style="margin-top:12px"><div>' + campo('hDe', 'Desde', '<input id="hDe" type="time" value="' + esc(d.desde) + '" readonly>') + '</div><div>' + campo('hA', 'Hasta', '<input id="hA" type="time" value="' + esc(d.hasta) + '" readonly>') + '</div></div>' +
       '<button class="btn sec chico" id="hCambiar" style="margin-top:10px">' + ico('editar', 18) + 'Cambiar horas de este corte</button>' +
       '<div class="aviso pend chico" style="margin:12px 0 0">' + ico('reloj', 20) + '<span>La app avisa 3 minutos antes del corte' + (g ? ', a ti y a tu grupo' : '') + '. Pon también una alarma en tu teléfono para las <b>' + esc(sumaMin(d.hasta, -3)) + ' horas</b>: con el teléfono bloqueado, el aviso puede llegar tarde.</span></div>' + botonAvisos() + '</section>' +
-      '<section class="card"><div class="u-head"><h2>' + (g ? 'Intervenciones del corte' : 'Categorías CEBAF') + '</h2><span class="tag ok">' + p2(CEB_IC.length) + '</span></div>' + (g ? '<p class="ayuda">Pon tus cantidades. Debajo de cada apartado se suma lo que ya envió tu personal.</p>' : '') + '<div class="pasos-n">' + CEB_IC.map(x => stepperG(x[0], x[1], d.q[x[0]])).join('') + '</div></section>' +
-      '<section class="card"><h2>Actas de control</h2><p class="ayuda">¿Cuenta con actas de control?</p>' + seg('hAcSN', [['si', 'Sí'], ['no', 'No']], d.hayAc ? 'si' : 'no') +
-      '<div id="hAcBox" class="pasos-n' + (d.hayAc ? '' : ' oculto') + '" style="margin-top:12px">' + CEB_AC.map(x => stepperG(x[0], x[1], d.q[x[0]])).join('') + '</div>' + (g && !d.hayAc && grupoAc ? '<p class="ayuda" id="hAcGrupo">Tu personal registró ' + p2(grupoAc) + ' acta(s) de control: ya están en el total.</p>' : '') + '</section>' +
-      '<section class="card"><h2>Observación</h2><div class="obs-ops">' + obsOps.map(o => '<button type="button" data-obs="' + o + '" class="' + (d.obsTipo === o ? 'on' : '') + '">' + o + '</button>').join('') + '</div>' +
-      '<div id="hOtroBox"' + (d.obsTipo === 'Otros' ? '' : ' class="oculto"') + '><div class="campo" style="margin-top:10px"><input id="hOtro" placeholder="Especificar observación" value="' + esc(d.obsOtro) + '"></div></div></section>' +
       (t.horas.length ? '<div class="sec-title">Cortes enviados (' + t.horas.length + ')</div>' + t.horas.slice().reverse().map((x, i) => '<div class="card corte"><b>' + esc(x.desde) + ' a ' + esc(x.hasta) + ' horas</b><span>' + p2(totalCorte(x.q)) + ' intervenciones</span>' + (i === 0 && !t.partes.length ? '<button class="link" id="hDeshacer">Deshacer</button>' : '') + '</div>').join('') : '') +
-      '</main>' + pie('<button class="btn sec" id="hVista">' + ico('ojo', 20) + 'Vista previa</button><button class="btn ok" id="hEnv">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio');
+      '</main>' + pie('<button class="btn sec" id="hVista">' + ico('ojo', 20) + 'Vista previa</button><button class="btn ok" id="hEnv">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio') + '</div>';
     const $ = s => document.getElementById(s);
     const leerH = () => {
       CEB_ALL.forEach(x => { d.q[x[0]] = Math.max(0, parseInt(($('q_' + x[0]) || {}).value, 10) || 0); });
       if (!d.hayAc) CEB_AC.forEach(x => { d.q[x[0]] = 0; });
       d.desde = val('hDe'); d.hasta = val('hA'); d.obsOtro = val('hOtro');
-      $('hTot').textContent = totalCorte(g ? sumarQ(d.q, apsG) : d.q); guardarB();
+      ponerCifra($('hTot'), totalCorte(g ? sumarQ(d.q, apsG) : d.q)); guardarB();
       if (g) {
         CEB_ALL.forEach(x => { const e = $('gq_' + x[0]); if (e) e.textContent = delGrupo[x[0]] ? '+' + delGrupo[x[0]] + ' del personal = ' + (d.q[x[0]] + delGrupo[x[0]]) : ''; });
         $('hTotDet').textContent = 'Tú: ' + p2(totalCorte(d.q)) + ' · Personal: ' + p2(totalCorte(delGrupo)) + ' (' + apsG.length + (apsG.length === 1 ? ' envió' : ' enviaron') + ')';
       }
     };
-    app.querySelector('main').addEventListener('input', leerH); enlazarSteppers(app, leerH); leerH();
+    app.querySelector('main').addEventListener('input', leerH); enlazarConteo(app, leerH); leerH();
     enlazarSeg(app, (n, x) => {
       if (n === 'hFrec') {
         const nueva = Number(x); if (nueva === frecDe(t)) return;
