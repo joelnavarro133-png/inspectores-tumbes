@@ -52,6 +52,16 @@
       else bloques.push({ yMax: i.y, yMin: i.y, l: [i.t] });
     });
     const usados = new Set();
+    // Un valor con una línea en blanco en medio queda en varios bloques. La etiqueta va a la mitad de su valor:
+    // se juntan los bloques seguidos cuyo centro coincide con ella, sin pasar por encima de otra etiqueta.
+    labels.forEach((L, n) => {
+      const techo = n ? labels[n - 1].y : 1e9, piso = n + 1 < labels.length ? labels[n + 1].y : -1e9;
+      for (let i = 0; i < bloques.length; i++) for (let j = i + 1; j < bloques.length; j++) {
+        const a = bloques[i], b = bloques[j];
+        if (a.yMax >= techo || b.yMin <= piso || a.yMax <= L.y || b.yMin >= L.y || Math.abs((a.yMax + b.yMin) / 2 - L.y) > 3) continue;
+        bloques.splice(i, j - i + 1, { yMax: a.yMax, yMin: b.yMin, l: [].concat(...bloques.slice(i, j + 1).map(x => x.l)) }); return;
+      }
+    });
     const lineas = labels.map(L => {
       let mejor = null, d = 1e9;
       bloques.forEach((b, k) => {
@@ -143,6 +153,9 @@
     } else {
       const o = /Observaci[oó]n\s*:?([\s\S]*?)(?:Descarga tu acta|$)/i.exec(T);
       obs = o ? o[1] : '';
+      // En una captura la etiqueta puede salir a mitad del texto: se toma también lo que quedó antes, después del fiscalizador
+      const f = /Nombre\s*Fisc[^\n]*\n([\s\S]*?)\n?[^\n]*Observaci[oó]n\s*:/i.exec(T), previo = f ? f[1] : '';
+      if (/EMBARQUE|PASAJ|RUTA/i.test(previo)) obs = previo.slice(previo.search(/(?:DES)?EMBARQUE|RUTA|CANTIDAD|N\S*\s*(?:DE\s*)?PASAJ|\d+\s*PASAJ/i)) + '\n' + obs;
     }
     obs = obs.replace(/\s+/g, ' ').trim();
     r.observacion = obs;
