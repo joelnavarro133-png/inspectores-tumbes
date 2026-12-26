@@ -98,8 +98,23 @@
     if (r.lugar) r.dudoso.push('dir');
     // conductores con su licencia, en orden
     r.conductores = [];
-    const reC = /Conductor\s*0?\d*\s*:?\s*\n?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'-]{4,})\s*\n?(?:[^\n]*\n)?\s*N\s*[°º.o]?\s*Licencia\s*:?\s*\n?\s*([A-Z]\d{7,9})/gi;
-    let m; while ((m = reC.exec(t))) r.conductores.push({ n: m[1].replace(/\s+/g, ' ').trim(), l: m[2].toUpperCase() });
+    // Cada licencia cierra un conductor: su nombre son las líneas en mayúsculas que hay entre la licencia
+    // anterior (o la etiqueta "Conductor 01") y esta. Así se lee aunque el nombre ocupe dos líneas y la
+    // etiqueta "Conductor 02:" quede entre ellas.
+    const p0 = t.search(/Conductor\s*0?1?\s*:/i);
+    if (p0 >= 0) {
+      const reL = /N\s*[°º.o]?\s*Licencia\s*:?\s*\n?\s*([A-Z]\d{7,9})/gi; reL.lastIndex = p0;
+      let m, desde = p0;
+      // si el nombre del conductor 01 empieza en la línea de arriba de su etiqueta, se incluye
+      const antes = t.slice(0, p0).replace(/\n$/, ''), ul = antes.lastIndexOf('\n');
+      if (/^[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'-]{2,}$/.test(antes.slice(ul + 1).trim())) desde = ul + 1;
+      while ((m = reL.exec(t))) {
+        const n = t.slice(desde, m.index).replace(/Conductor\s*0?\d*\s*:?/gi, '\n').split('\n').map(x => x.trim())
+          .filter(x => /^[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'-]*$/.test(x) && x.length > 1).join(' ').replace(/\s+/g, ' ').trim();
+        if (n.length >= 5) r.conductores.push({ n, l: m[1].toUpperCase() });
+        desde = reL.lastIndex;
+      }
+    }
     if (!r.conductores.length) {
       const lic = [...t.matchAll(/\b([A-Z]\d{8})\b/g)].map(x => x[1]);
       const lineas = t.split('\n').map(x => x.trim());
@@ -134,7 +149,8 @@
     const O = obs.toUpperCase();
     r.tipo = /DESEMBAR(?:QUE|CAN|CARON|CO)/.test(O) ? 'DESEMBARQUE' : /\bEMBAR(?:QUE|CAN|CARON|CO)/.test(O) ? 'EMBARQUE' : '';
     // pasajeros: número junto a "pasajeros", "embarque/embarcan" o "desembarque"; nunca números de asiento
-    const pas = /(\d{1,3})\s*(?:PASAJEROS|PAX|PSJ)/.exec(O) || /(?:PASAJEROS|EMBARCAN|EMBARQUE|DESEMBARCAN|DESEMBARQUE)\s*(?:DE|:|-)?\s*(\d{1,3})\b(?!\s*(?:HORAS|:))/.exec(O);
+    const PAX = '(?:PASAJEROS?|PASAJ\\.?|PAS\\.?|PAX|PSJS?\\.?|PJS\\.?|PSJ)';
+    const pas = new RegExp('(\\d{1,3})\\s*' + PAX + '(?![A-Z])').exec(O) || new RegExp('(?:' + PAX + '|EMBARCAN|EMBARQUE|DESEMBARCAN|DESEMBARQUE)\\s*(?:DE|:|-|=)?\\s*(\\d{1,3})\\b(?!\\s*(?:HORAS|:))').exec(O);
     r.pasajeros = pas ? Number(pas[1]) : '';
     // ruta: la otra ciudad que aparece junto a Tumbes
     const otras = [];
@@ -148,6 +164,19 @@
       if (/DESDE\s+TUMBES|ORIGEN\s*:?\s*TUMBES|TUMBES\s*[-–]\s*[A-Z]/.test(quitarTildes(O)) && !r.tipo) r.tipo = 'EMBARQUE';
       if (r.tipo) r.ruta = r.tipo === 'EMBARQUE' ? 'Tumbes - ' + otra : otra + ' - Tumbes';
       r.dudoso.push('ruta');
+    }
+    if (!r.ruta) {
+      const rf = /\bRuta\s*:?\s*([\s\S]*?)(?=\n[^\n]*(?:Modalidad|CITV|Conductor|Fecha\s*Venc|SOAT)|$)/i.exec(T);
+      const txt = rf ? rf[1].toUpperCase().split(/\bY\s*VIC|\(E\.?C|\bY\s*VV/)[0] : '';
+      const ciu = []; let c3; const re3 = new RegExp('\\b(' + CIUDADES.join('|') + ')\\b', 'gi');
+      while ((c3 = re3.exec(txt))) ciu.push(c3[1][0].toUpperCase() + c3[1].slice(1).toLowerCase());
+      const fuera = ciu.filter(x => x !== 'Tumbes'), dest = fuera[fuera.length - 1];
+      if (dest && ciu.indexOf('Tumbes') >= 0) {
+        const otra = A_LISTA[dest] || dest;
+        if (!r.tipo) { r.tipo = ciu[0] === 'Tumbes' ? 'EMBARQUE' : 'DESEMBARQUE'; r.dudoso.push('tipo'); }
+        r.ruta = r.tipo === 'EMBARQUE' ? 'Tumbes - ' + otra : otra + ' - Tumbes';
+        r.dudoso.push('ruta');
+      }
     }
     if (r.tipo === 'EMBARQUE' && r.acta === 'control') r.dudoso.push('tipo');
     if (r.pasajeros !== '') r.dudoso.push('pasajeros');
