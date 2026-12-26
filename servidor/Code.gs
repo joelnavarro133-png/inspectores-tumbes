@@ -116,7 +116,7 @@ const ACCIONES = {
     const d = p.datos || {};
     const su = normalizaSU(d.su);
     if (!/^SU\d{6}$/.test(su)) throw err('El código SU debe tener 6 dígitos.');
-    const nombres = limpio(d.nombres), apellidos = limpio(d.apellidos);
+    const nombres = nombrePropio(d.nombres), apellidos = nombrePropio(d.apellidos);
     if (!nombres || !apellidos) throw err('Completa nombres y apellidos.');
     const tel = String(d.telefono || '').replace(/\D/g, '');
     if (!/^9\d{8}$/.test(tel)) throw err('El teléfono debe tener 9 dígitos y empezar con 9.');
@@ -149,7 +149,7 @@ const ACCIONES = {
 
   actualizarPerfil: function (p) {
     const u = sesion(p.token).u;
-    const nombres = limpio(p.nombres), apellidos = limpio(p.apellidos);
+    const nombres = nombrePropio(p.nombres), apellidos = nombrePropio(p.apellidos);
     const tel = String(p.telefono || '').replace(/\D/g, '');
     if (!nombres || !apellidos) throw err('Completa nombres y apellidos.');
     if (!/^9\d{8}$/.test(tel)) throw err('El teléfono debe tener 9 dígitos y empezar con 9.');
@@ -176,7 +176,7 @@ const ACCIONES = {
   datosTurno: function (p) {
     habilitado(p.token);
     const ins = todos(HOJA_USUARIOS).filter(function (u) { return u.estado === 'habilitado'; }).map(function (u) {
-      return { su: u.su, nombres: u.nombres, apellidos: u.apellidos, telefono: u.telefono };
+      return { su: u.su, nombres: nombrePropio(u.nombres), apellidos: nombrePropio(u.apellidos), telefono: u.telefono };
     });
     asegurarHoja(HOJA_EMPRESAS, COL_E);
     sembrarTerminales();
@@ -248,7 +248,7 @@ const ACCIONES = {
       let g = grupoDe(u.su, hoy, ap);
       if (g && g.responsable !== u.su) throw err('Ya perteneces al grupo de ' + g.nombreResponsable + '. Sal de ese grupo antes de abrir el tuyo.');
       if (!g) {
-        g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date(), apartado: ap === 'ter' ? '' : ap, corte: '' };
+        g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: nombrePropio(u.nombres + ' ' + u.apellidos), estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date(), apartado: ap === 'ter' ? '' : ap, corte: '' };
         tocarGrupos(); hoja(HOJA_GRUPOS).appendRow(COL_G.map(function (c) { return c === 'responsable' ? "'" + g[c] : c === 'fecha' ? "'" + g[c] : g[c]; }));
       }
       if (p.crono != null) { const c = ['cercanos', 'lejanos', 'todos'].indexOf(p.crono) >= 0 ? p.crono : ''; escribirEn(HOJA_GRUPOS, COL_G, buscar(HOJA_GRUPOS, 'id', g.id)._fila, { crono: c }); g.crono = c; }
@@ -580,7 +580,7 @@ const ACCIONES = {
     if (p.cargo) { if (CARGOS.indexOf(p.cargo) < 0) throw err('Cargo no válido.'); c.cargo = p.cargo; }
     if (p.sede) { if (SEDES.indexOf(p.sede) < 0) throw err('Sede no válida.'); c.sede = p.sede; }
     if (p.nombres != null || p.apellidos != null) {
-      const no = limpio(p.nombres), ap = limpio(p.apellidos);
+      const no = nombrePropio(p.nombres), ap = nombrePropio(p.apellidos);
       if (!no || !ap) throw err('Escribe los nombres y los apellidos.');
       c.nombres = no; c.apellidos = ap;
     }
@@ -616,6 +616,24 @@ const ACCIONES = {
 function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function err(m) { const e = new Error(m); e.publico = true; return e; }
 function limpio(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+// Formato único de nombres de inspectores: "María de la Cruz Pérez" (cada palabra con mayúscula inicial;
+// de, del, la, las, los, y, e en minúscula salvo al inicio)
+function nombrePropio(s) {
+  const chicas = ['de', 'del', 'la', 'las', 'los', 'y', 'e'];
+  return limpio(s).toLocaleLowerCase('es').split(' ').map(function (w, i) {
+    if (i > 0 && chicas.indexOf(w) >= 0) return w;
+    return w.replace(/(^|[-'’.])([a-záéíóúüñ])/g, function (m, a, b) { return a + b.toLocaleUpperCase('es'); });
+  }).join(' ');
+}
+// Ejecutar una sola vez desde el editor: deja en formato único los nombres ya registrados
+function normalizarNombres() {
+  const h = hoja(HOJA_USUARIOS); let n = 0;
+  todos(HOJA_USUARIOS).forEach(function (u) {
+    const no = nombrePropio(u.nombres), ap = nombrePropio(u.apellidos);
+    if (no !== u.nombres || ap !== u.apellidos) { h.getRange(u._fila, COL_U.indexOf('nombres') + 1).setValue(no); h.getRange(u._fila, COL_U.indexOf('apellidos') + 1).setValue(ap); n++; }
+  });
+  Logger.log('Nombres corregidos: ' + n);
+}
 function normalizaSU(s) { const d = String(s || '').toUpperCase().replace(/^SU/, '').replace(/\D/g, ''); return 'SU' + d; }
 function hoja(n) { const h = SpreadsheetApp.getActive().getSheetByName(n); if (!h) throw err('Falta ejecutar "configurar" en el servidor.'); return h; }
 
@@ -636,7 +654,7 @@ function escribir(fila, cambios) {
   Object.keys(cambios).forEach(function (k) { h.getRange(fila, COL_U.indexOf(k) + 1).setValue(cambios[k]); });
 }
 function publico(u) {
-  return { su: u.su, nombres: u.nombres, apellidos: u.apellidos, telefono: u.telefono, cargo: u.cargo, sede: u.sede,
+  return { su: u.su, nombres: nombrePropio(u.nombres), apellidos: nombrePropio(u.apellidos), telefono: u.telefono, cargo: u.cargo, sede: u.sede,
     correo: u.correo, metodo: u.metodo, estado: u.estado, rol: u.rol, tieneClave: !!u.hash,
     creado: u.creado instanceof Date ? u.creado.toISOString() : u.creado,
     sinAcceso: String(u.sinAcceso || '').split(',').filter(function (x) { return FUNCIONES.indexOf(x) >= 0; }) };
@@ -730,7 +748,7 @@ function ajustarMiembros(g, lista, hoy) {
       if (ya.estado === 'quitado') escribirEn(HOJA_MIEMBROS, COL_M, ya._fila, { estado: conApp ? 'invitado' : 'sin_app', actualizado: new Date() });
       else if (ya.estado === 'sin_app' && conApp) escribirEn(HOJA_MIEMBROS, COL_M, ya._fila, { estado: 'invitado', actualizado: new Date() });
     } else {
-      const nombre = u ? u.nombres + ' ' + u.apellidos : limpio(quiero[su].nombre);
+      const nombre = nombrePropio(u ? u.nombres + ' ' + u.apellidos : quiero[su].nombre);
       hoja(HOJA_MIEMBROS).appendRow([g.id, "'" + su, nombre, conApp ? 'invitado' : 'sin_app', 0, new Date()]); tocarGrupos();
     }
   });
@@ -801,15 +819,15 @@ function vistaGrupo(g, su) {
   const miembros = todos(HOJA_MIEMBROS).filter(function (m) { return m.grupo === g.id && m.estado !== 'quitado'; }).map(function (m) {
     // un inspector "sin app" que ya fue habilitado pasa a invitado
     if (m.estado === 'sin_app') { const u = buscar(HOJA_USUARIOS, 'su', m.su); if (u && u.estado === 'habilitado') { escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: 'invitado' }); m.estado = 'invitado'; } }
-    return { su: m.su, nombre: m.nombre, estado: m.estado, pendientes: Number(m.pendientes) || 0, recordar: m.recordar ? String(m.recordar) : '' };
+    return { su: m.su, nombre: nombrePropio(m.nombre), estado: m.estado, pendientes: Number(m.pendientes) || 0, recordar: m.recordar ? String(m.recordar) : '' };
   });
   const yo = miembros.filter(function (m) { return m.su === su; })[0];
   const ver = esResp || (g.verGrupo === 'si' && yo && yo.estado === 'en_grupo');
   const intervs = todos(HOJA_INTERV).filter(function (i) { return i.grupo === g.id && i.borrado !== 'si' && (ver || i.su === su); }).map(function (i) {
     let d = {}; try { d = JSON.parse(i.datos); } catch (e) { }
-    return { id: i.id, su: i.su, nombre: i.nombre, registradoPor: i.registradoPor, datos: d };
+    return { id: i.id, su: i.su, nombre: nombrePropio(i.nombre), registradoPor: i.registradoPor, datos: d };
   });
-  const base = { id: g.id, fecha: g.fecha, apartado: apDe(g), responsable: g.responsable, nombreResponsable: g.nombreResponsable, verGrupo: g.verGrupo === 'si',
+  const base = { id: g.id, fecha: g.fecha, apartado: apDe(g), responsable: g.responsable, nombreResponsable: nombrePropio(g.nombreResponsable), verGrupo: g.verGrupo === 'si',
     soyResponsable: esResp, miEstado: esResp ? 'responsable' : (yo ? yo.estado : ''), miembros: esResp || ver ? miembros : (yo ? [yo] : []), intervenciones: intervs };
   base.crono = g.crono || '';
   // Para el cronograma: empresa y hora de todas las intervenciones del grupo (sin más datos)
@@ -825,7 +843,7 @@ function vistaGrupo(g, su) {
     base.frec = Number(g.frec) || 60;
     base.aportes = todos(HOJA_CORTES).filter(function (k) { return k.grupo === g.id && (esResp || k.su === su); }).map(function (k) {
       let q = {}; try { q = JSON.parse(k.datos); } catch (e) { }
-      return { su: k.su, nombre: k.nombre, desde: k.desde, hasta: k.hasta, q: q };
+      return { su: k.su, nombre: nombrePropio(k.nombre), desde: k.desde, hasta: k.hasta, q: q };
     });
   }
   return base;

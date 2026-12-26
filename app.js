@@ -89,11 +89,18 @@
   const ico = (n, t) => '<svg viewBox="0 -960 960 960" width="' + (t || 24) + '" height="' + (t || 24) + '" fill="currentColor" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
 
   // ---------- Estado ----------
-  let usuario = leer('usuario');
+  // Formato único de nombres. Inspectores: "María de la Cruz Pérez". Conductores: en MAYÚSCULAS, como en el acta.
+  function nombrePropio(x) {
+    const chicas = ['de', 'del', 'la', 'las', 'los', 'y', 'e'];
+    return String(x || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('es').split(' ').map((w, i) => i > 0 && chicas.indexOf(w) >= 0 ? w : w.replace(/(^|[-'’.])([a-záéíóúüñ])/g, (m, a, b) => a + b.toLocaleUpperCase('es'))).join(' ');
+  }
+  const nombreConductor = x => String(x || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('es');
+  const conNombres = u => u ? Object.assign({}, u, { nombres: nombrePropio(u.nombres), apellidos: nombrePropio(u.apellidos) }) : u;
+  let usuario = conNombres(leer('usuario'));
   let token = leer('token');
   let registro = JSON.parse(sessionStorage.getItem('ia_registro') || 'null');
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
-  const setSesion = (t, u) => { token = t; usuario = u; guardar('token', t); guardar('usuario', u); };
+  const setSesion = (t, u) => { u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); };
 
   // ---------- Servidor ----------
   async function api(accion, datos) {
@@ -628,7 +635,7 @@
     if (!navigator.onLine || !CFG.API_URL) return;
     try {
       const r = await api('datosTurno', { token });
-      guardar('inspectores', r.inspectores);
+      guardar('inspectores', (r.inspectores || []).map(conNombres));
       const e = leer('empresas') || {}, n = {};
       r.empresas.forEach(x => { if (x.ruc) e[x.ruc] = { razon: x.razon, direccion: x.direccion }; else if (x.razon) n[claveRazon(x.razon)] = { razon: x.razon, direccion: x.direccion }; });
       guardar('empresas', e); guardar('empresas_nombre', n);
@@ -806,7 +813,7 @@
   function textoVehiculo(d) {
     const g = x => x || '-';
     if (d.tipo === 'EMBARQUE') return '*UD TUMBES INFORMA*\n*REPORTE DE FISCALIZACIÓN EN TERMINALES*\n\n*EMPRESA:* ' + g(d.razon) + '\n*PLACA:* ' + g(d.placa) + '\n*HORA:* ' + g(d.hora) + ' horas\n*FECHA DE SALIDA:* ' + d.fecha + '\n\n' +
-      d.conductores.map((c, i) => '*CONDUCTOR ' + p2(i + 1) + ':* ' + g(c.n) + '\n*N.° DE LICENCIA:* ' + g(c.l)).join('\n\n') +
+      d.conductores.map((c, i) => '*CONDUCTOR ' + p2(i + 1) + ':* ' + g(nombreConductor(c.n)) + '\n*N.° DE LICENCIA:* ' + g(c.l)).join('\n\n') +
       '\n\n*RUTA:* ' + g(d.ruta) + '\n\n*LUGAR DE INTERVENCIÓN:* ' + g(d.dir) + '\n*N.° DE PASAJEROS:* ' + d.pasajeros + '\n\n*OBSERVACIÓN:* EMBARQUE' + d.obs.map((o, i) => '\n' + (i + 1) + '. ' + o).join('');
     return '*UD TUMBES INFORMA*\n*REPORTE DE FISCALIZACIÓN DE TERMINALES:*\n\n*EMPRESA:* ' + g(d.razon) + '\n*PLACA:* ' + g(d.placa) + '\n*HORA:* ' + g(d.hora) + ' horas\n*FECHA DE LLEGADA:* ' + d.fecha + '\n\n*RUTA:* ' + g(d.ruta) + '\n\n*LUGAR DE INTERVENCIÓN:* ' + g(d.dir) + '\n\n*N° PASAJEROS:* ' + d.pasajeros + '\n\n*OBSERVACIÓN:* DESEMBARQUE';
   }
@@ -843,7 +850,7 @@
     const emp = empresaDe(r.ruc, r.razon) || {};
     return { acta: r.acta || 'conforme', tipo: r.tipo || '', razon: r.razon || '', ruc: r.ruc || '', placa: r.placa || '',
       hActa: r.horaFin || '', hora: emb ? redondeaMedia(r.horaFin || '') : (r.tipo ? r.horaIni || '' : ''), fecha: r.fecha || dia,
-      conductores: r.conductores && r.conductores.length ? r.conductores : [{ n: '', l: '' }], ruta: r.ruta || '', dir: emp.direccion || r.lugar || '', dirDeActa: !emp.direccion && !!r.lugar,
+      conductores: r.conductores && r.conductores.length ? r.conductores.map(c => Object.assign({}, c, { n: nombreConductor(c.n) })) : [{ n: '', l: '' }], ruta: r.ruta || '', dir: emp.direccion || r.lugar || '', dirDeActa: !emp.direccion && !!r.lugar,
       pasajeros: r.pasajeros === '' || r.pasajeros == null ? '' : r.pasajeros, codigo: r.codigo || '', obs: [], numActa: r.numero || '', horaIniActa: r.horaIni || '', horaFinActa: r.horaFin || '' };
   }
 
@@ -1118,7 +1125,7 @@
           if (cambioTipo) { d.hora = tipo === 'EMBARQUE' ? redondeaMedia(d.hActa || d.horaFinActa || '') : (d.horaIniActa || ''); d.horaAprobada = tipo !== 'EMBARQUE'; }
         }
         if (id === 'b-hora') { if (q('e_hActa')) d.hActa = val2('e_hActa'); d.hora = val2('e_hora') || ''; d.horaAprobada = !!d.hora; }
-        if (id === 'b-cond') { d.conductores = [...conds.querySelectorAll('.cond')].map(c => ({ n: c.querySelector('.cn').value.trim().replace(/\s+/g, ' '), l: c.querySelector('.cl').value.trim().toUpperCase() })); if (!d.conductores.length) d.conductores = [{ n: '', l: '' }]; d.obs = (val2('e_obs') || '').split('\n').map(s => s.trim()).filter(Boolean); }
+        if (id === 'b-cond') { d.conductores = [...conds.querySelectorAll('.cond')].map(c => ({ n: nombreConductor(c.querySelector('.cn').value), l: c.querySelector('.cl').value.trim().toUpperCase() })); if (!d.conductores.length) d.conductores = [{ n: '', l: '' }]; d.obs = (val2('e_obs') || '').split('\n').map(s => s.trim()).filter(Boolean); }
         ({ 'b-tipo': ['tipo'], 'b-veh': ['razon', 'placa'], 'b-viaje': ['tipo', 'ruta', 'pasajeros'], 'b-hora': ['hora'], 'b-cond': ['conductores'] }[id]).forEach(k => d.revisados.push(k));
         if (JSON.stringify(d) !== antes && d.editados.indexOf(id) < 0) d.editados.push(id);
         setBorrador(d); v.remove(); render();
@@ -1168,7 +1175,7 @@
       if ($('m_hActa')) { const h = g('m_hActa'); if (h !== d.hActa) { d.hActa = h; if (!d.horaManual) { d.hora = redondeaMedia(h); d.horaAprobada = false; } } }
       if ($('m_hora')) d.hora = g('m_hora');
       if ($('m_obs')) d.obs = g('m_obs').split('\n').map(s => s.trim()).filter(Boolean);
-      if ($('m_conds')) d.conductores = [...$('m_conds').querySelectorAll('.cond')].map(c => ({ n: c.querySelector('.cn').value.trim().replace(/\s+/g, ' '), l: c.querySelector('.cl').value.trim().toUpperCase() }));
+      if ($('m_conds')) d.conductores = [...$('m_conds').querySelectorAll('.cond')].map(c => ({ n: nombreConductor(c.querySelector('.cn').value), l: c.querySelector('.cl').value.trim().toUpperCase() }));
       setBorrador(d);
     };
     if ($('m_conds')) {
@@ -1517,7 +1524,7 @@
       $('bSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Podrás registrar sus intervenciones a su nombre.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
         '<label for="sSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="sOk">Agregar</button></div>', v => {
         v.querySelector('#sOk').onclick = () => {
-          const n = v.querySelector('#sNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#sSU').value.replace(/\D/g, '');
+          const n = nombrePropio(v.querySelector('#sNom').value), su = v.querySelector('#sSU').value.replace(/\D/g, '');
           if (!n || su.length !== 6) return toast('Escribe el nombre completo y los 6 dígitos del código SU.');
           if (d.personal.some(x => x.su === 'SU' + su)) return toast('Ese código ya está en tu personal.');
           d.personal.push({ su: 'SU' + su, nombre: n, sinApp: true }); d.personal.sort(porApellido2); guardarB(); v.remove(); V['ter-inicio'](2);
@@ -2033,7 +2040,7 @@
     $('cSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Sus cantidades las sumas tú en el reporte por hora.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
       '<label for="sSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="sOk">Agregar</button></div>', v => {
       v.querySelector('#sOk').onclick = () => {
-        const n = v.querySelector('#sNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#sSU').value.replace(/\D/g, '');
+        const n = nombrePropio(v.querySelector('#sNom').value), su = v.querySelector('#sSU').value.replace(/\D/g, '');
         if (!n || su.length !== 6) return toast('Escribe el nombre completo y los 6 dígitos del código SU.');
         leerC(); d.personal.push({ su: 'SU' + su, nombre: n, sinApp: true }); d.personal.sort(porApellido2); guardarB(); v.remove(); V['ceb-inicio']();
       };
@@ -2548,7 +2555,7 @@
     $('cSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Sus cantidades las sumas tú en el reporte por hora.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
       '<label for="sSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="sOk">Agregar</button></div>', v => {
       v.querySelector('#sOk').onclick = () => {
-        const n = v.querySelector('#sNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#sSU').value.replace(/\D/g, '');
+        const n = nombrePropio(v.querySelector('#sNom').value), su = v.querySelector('#sSU').value.replace(/\D/g, '');
         if (!n || su.length !== 6) return toast('Escribe el nombre completo y los 6 dígitos del código SU.');
         leerC(); d.personal.push({ su: 'SU' + su, nombre: n, sinApp: true }); d.personal.sort(porApellido2); guardarB(); v.remove(); V['can-inicio']();
       };
