@@ -28,6 +28,7 @@
     reporte: 'M349-250h262q13 0 21.5-8.5T641-280q0-13-8.5-21.5T611-310H349q-13 0-21.5 8.5T319-280q0 13 8.5 21.5T349-250Zm0-170h262q13 0 21.5-8.5T641-450q0-13-8.5-21.5T611-480H349q-13 0-21.5 8.5T319-450q0 13 8.5 21.5T349-420ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12 0 23.5 5t19.5 13l183 183q8 8 13 19.5t5 23.5v496q0 24-18 42t-42 18H220Zm331-584q0 13 8.5 21.5T581-634h159L551-820v156Z',
     candado: 'M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.75 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm314.5-222.03Q557-324.06 557-355q0-30-22.67-54.5t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96Z',
     reloj: 'M513-492v-171q0-13-8.5-21.5T483-693q-13 0-21.5 8.5T453-663v183q0 6 2 11t6 10l144 149q9 10 22.5 9.5T650-310q9-9 9-22t-9-22L513-492ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-82 31.5-155t86-127.5Q252-817 325-848.5T480-880q82 0 155 31.5t127.5 86Q817-708 848.5-635T880-480q0 82-31.5 155t-86 127.5Q708-143 635-111.5T480-80Z',
+    pago: 'M120-220q-25 0-42.5-17.5T60-280v-400q0-25 17.5-42.500T120-740h720q25 0 42.5 17.500T900-680v400q0 25-17.5 42.500T840-220H120Zm360-130q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38ZM200-440q17 0 28.5-11.500T240-480q0-17-11.5-28.500T200-520q-17 0-28.5 11.500T160-480q0 17 11.5 28.500T200-440Zm560 0q17 0 28.5-11.500T800-480q0-17-11.5-28.500T760-520q-17 0-28.5 11.500T720-480q0 17 11.5 28.500T760-440Z',
     flecha: 'M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z',
     abajo: 'M469-358q-5-2-10-7L261-563q-9-9-8.5-21.5T262-606q9-9 21.5-9t21.5 9l175 176 176-176q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L501-365q-5 5-10 7t-11 2q-6 0-11-2Z',
     llave: 'M188.5-388.5Q151-426 151-480t37.5-91.5Q226-609 280-609t91.5 37.5Q409-534 409-480t-37.5 91.5Q334-351 280-351t-91.5-37.5ZM280-240q81 0 142.5-46T503-407h32l50 50q5 5 10 7t11 2q6 0 11-2t10-7l63-63 63 63q5 5 10 7t11 2q6 0 11-2t10-7l104-104q5-5 7-10t2-11q0-6-2-11t-7-10l-43-43q-5-5-10-7t-11-2H503q-23-72-80.5-118.5T280-720q-100 0-170 70T40-480q0 100 70 170t170 70Z',
@@ -177,7 +178,7 @@
   function top(titulo, sub, atras, o) {
     o = o || {};
     return '<header class="top' + (o.cls ? ' ' + o.cls : '') + (titulo.length > 13 ? ' largo' : '') + '">' + (atras ? '<button class="back" data-ir="' + atras + '" aria-label="Volver">' + ico('atras') + '</button>' : '') +
-      '<div class="tt">' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '<h1' + (titulo.length > 17 ? ' class="l"' : '') + '>' + esc(titulo) + '</h1></div>' + (o.pill || redPill()) + '</header>';
+      '<div class="tt">' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '<h1' + (titulo.length > 17 ? ' class="l"' : '') + '>' + esc(titulo) + '</h1>' + (o.bajo || '') + '</div>' + (o.pill || redPill()) + '</header>';
   }
   function nav(activo) {
     const a = (r, n, t) => '<a href="#' + r + '" class="' + (activo === r ? 'on' : '') + '"' + (activo === r ? ' aria-current="page"' : '') + '><span class="i">' + ico(n, 22) + '</span>' + t + '</a>';
@@ -246,6 +247,7 @@
   const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-|cancas|can-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
   // ---------- Pantallas ----------
   const V = {};
+  let diaInicio = ''; // día con el que se dibujó Inicio: si la app queda abierta y cambia el día, se vuelve a dibujar
 
   V.ingreso = function () {
     app.innerHTML = '<div class="ingreso"><div class="marca"><div class="logo">' + ico('bus', 36) + '</div><h1>InspectApp</h1>' +
@@ -353,7 +355,8 @@
     const adm = usuario.rol === 'administrador';
     const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede), op = operativoActivo();
     const fuera = op ? 'Estás en el operativo de ' + NOMBRE_OP[op] : '', espera = op ? '' : tag('pend', 'En espera', true);
-    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0]) + '<main>' +
+    const pg = proximoPago(); diaInicio = hoyTxt();
+    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + tarjetaCharla() +
       (op ? aviso('pend', 'info', 'Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.') : '') +
       (puede('transporte') ? (op === 'ceb' ? tarjetaMenu('', 'bus', 'Transporte', fuera, '', true) : tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes', '', false, op ? 'aqui' : '')) : '') +
       (puede('internacional') ? (op === 'ter' || op === 'can' ? tarjetaMenu('', 'mundo', 'Internacional', fuera, '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF', '', false, op ? 'aqui' : '')) : '') +
@@ -362,6 +365,80 @@
       (ningun ? vacio('candado', '', 'No tienes apartados habilitados. Consulta con el administrador.') : '') +
       (adm ? '<div class="sec-title may">Administración</div>' + tarjetaMenu('admin', 'adm', 'Administrador', 'Usuarios, funciones, empresas, rutas e historial') : '') +
       '</main>' + nav('inicio');
+    const ep = document.getElementById('bPago'); if (ep) ep.onclick = () => ventanaPagos(ep);
+    if (pg && !pg.faltan && leer('pago_visto') !== pg.iso) { guardar('pago_visto', pg.iso); setTimeout(lluviaBilletes, 450); }
+  };
+
+  // ---------- Fecha de pago y charla diaria ----------
+  // Las fechas y los temas están en cronogramas.js
+  const crono = () => window.IA_CRONO || { pagos: [], charlas: {} };
+  const isoLocal = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const diasHasta = iso => { const [a, m, d] = iso.split('-').map(Number), h = new Date(); return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); };
+  const DIA_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+  const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const diaMes = (iso, corto) => { const [a, m, d] = iso.split('-').map(Number), s = DIA_L[new Date(a, m - 1, d).getDay()]; return mayus(corto ? s.slice(0, 3) : s) + ' ' + d + ' de ' + MES_L[m - 1]; };
+  function proximoPago() { const iso = crono().pagos.find(x => diasHasta(x) >= 0); return iso ? { iso, faltan: diasHasta(iso) } : null; }
+  const etiquetaPago = p => '<button class="pago-et' + (p.faltan ? '' : ' hoy') + '" id="bPago" aria-haspopup="dialog">' + ico('pago', 18) + (p.faltan > 1 ? 'Pago en ' + p.faltan + ' días' : p.faltan ? 'Pago mañana' : '¡Hoy es día de pago!') + '</button>';
+  // Ventana que crece desde la etiqueta y vuelve a ella al cerrar
+  function ventanaPagos(et) {
+    const p = proximoPago(); if (!p || document.querySelector('.velo')) return;
+    const v = document.createElement('div'); v.className = 'velo pagos';
+    v.innerHTML = '<div class="v-pago" role="dialog" aria-modal="true" aria-label="Fechas de pago ' + crono().pagos.slice(-1)[0].slice(0, 4) + '"><div class="vp-cab"><h3>Fechas de pago ' + crono().pagos.slice(-1)[0].slice(0, 4) + '</h3><button class="vp-x" data-cerrar aria-label="Cerrar">' + ico('cerrar', 22) + '</button></div>' +
+      '<div class="vp-num">' + (p.faltan ? '<span class="n" aria-hidden="true"><i>' + p.faltan + '</i></span><div><b><span class="solo-voz">' + p.faltan + ' </span>' + (p.faltan > 1 ? 'días' : 'día') + ' para tu pago</b>' : '<span class="b">' + ico('pago', 44) + '</span><div><b>¡Hoy es día de pago!</b>') + '<small>' + diaMes(p.iso) + '</small></div></div>' +
+      '<ul class="vp-lista" tabindex="0" aria-label="Fechas del año">' + crono().pagos.map(x => { const f = diasHasta(x); return '<li class="' + (x === p.iso ? 'on' : f < 0 ? 'ya' : '') + '"><b>' + diaMes(x, true) + '</b><small>' + (f < 0 ? 'Ya pasó' : f ? 'en ' + f + (f > 1 ? ' días' : ' día') : 'Hoy') + '</small></li>'; }).join('') + '</ul></div>';
+    document.body.appendChild(v);
+    const c = v.querySelector('.v-pago'), a = et.getBoundingClientRect(), b = c.getBoundingClientRect(), quitar = v.remove.bind(v);
+    c.style.transformOrigin = (a.left + a.width / 2 - b.left) + 'px ' + (a.top + a.height / 2 - b.top) + 'px';
+    const alSalir = () => v.remove(), tecla = e => { if (e.key === 'Escape') return v.remove(); if (e.key !== 'Tab') return; const f = [...v.querySelectorAll('button, ul')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); };
+    v.remove = () => {
+      if (v.dataset.fin) return; v.dataset.fin = '1'; document.removeEventListener('keydown', tecla); removeEventListener('hashchange', alSalir); v.className = 'velo-fin pagos';
+      if (et.isConnected) et.focus({ preventScroll: true });
+      mover(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.12)' }], 180, { easing: 'ease-in', fill: 'forwards' }).onfinish = quitar;
+    };
+    document.addEventListener('keydown', tecla); addEventListener('hashchange', alSalir);
+    v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-cerrar]')) v.remove(); });
+    mover(c, [{ opacity: 0, transform: 'scale(.12)' }, { opacity: 1, offset: .35 }, { opacity: 1, transform: 'none' }], 360);
+    const n = v.querySelector('.n');
+    if (n && !quieto) {
+      const ini = Math.max(31, p.faltan + 12), pasos = [...new Set([0, .25, .45, .6, .72, .82, .9, .96, 1].map(t => Math.round(ini + (p.faltan - ini) * t)))];
+      n.innerHTML = pasos.map(x => '<i>' + x + '</i>').join('');
+      [...n.children].forEach(e => mover(e, [{ transform: 'none' }, { transform: 'translateY(' + -60 * (pasos.length - 1) + 'px)' }], 1100, { delay: 260, fill: 'both', easing: 'cubic-bezier(.2,.7,.15,1)' }));
+    }
+    const l = v.querySelector('ul'), on = v.querySelector('.on'); l.scrollTop = on.offsetTop - l.offsetTop;
+    v.querySelectorAll('li').forEach((e, k) => mover(e, [{ opacity: 0, transform: 'translateX(20px)' }, { opacity: 1, transform: 'none' }], 260, { delay: 220 + Math.min(k, 8) * 35, fill: 'backwards' }));
+    v.querySelector('.vp-x').focus({ preventScroll: true });
+  }
+  // Día de pago: caen billetes una sola vez, sin tapar ni bloquear los botones
+  function lluviaBilletes() {
+    const et = document.getElementById('bPago'); if (quieto || !et) return;
+    const f = document.createElement('div'), al = (a, b) => a + Math.random() * (b - a); f.className = 'billetes'; f.setAttribute('aria-hidden', 'true'); document.body.appendChild(f);
+    mover(et, [{ transform: 'scale(.8)' }, { transform: 'scale(1.08)', offset: .5 }, { transform: 'none' }], 420);
+    for (let i = 0; i < 26; i++) {
+      const e = document.createElement('i'), x = al(0, innerWidth - 40), s = al(14, 34), g = al(0, 6), k = [];
+      if (i % 3 === 0) e.className = 'az'; e.innerHTML = ico('pago', Math.round(al(30, 46))); f.appendChild(e);
+      for (let j = 0; j <= 12; j++) k.push({ opacity: 1, transform: 'translate(' + (x + Math.sin(g + j / 12 * 7) * s) + 'px,' + (-50 + j / 12 * (innerHeight + 70)) + 'px) rotate(' + Math.sin(g + j / 12 * 7) * 24 + 'deg)' });
+      e.animate(k, { duration: al(1800, 2800), delay: al(0, 1000), easing: 'linear' });
+    }
+    setTimeout(() => f.remove(), 4000);
+  }
+
+  const temaDe = d => (crono().charlas[isoLocal(d).slice(0, 7)] || [])[d.getDate() - 1] || '';
+  const charlaEnviada = () => (leer('historial') || []).find(r => r.apartado === 'Charla diaria' && r.fecha === hoyTxt());
+  function tarjetaCharla() {
+    const t = temaDe(new Date()), e = charlaEnviada();
+    if (!t) return '<section class="card charla"><div class="ch-f">' + cuadro('chat', 'gris') + '<div><b>Charla de hoy</b><small>El cronograma no tiene tema para hoy.</small></div></div></section>';
+    return '<section class="card charla"><div class="ch-f">' + cuadro('chat', e ? 'verde' : 'ambar') + '<div><b>Charla de hoy</b>' + (e ? tag('ok', 'Enviada ' + esc(e.hora), true) : tag('pend', 'Pendiente', true)) + '<small>' + esc(t) + '</small></div></div>' +
+      '<a class="btn' + (e ? ' suave' : '') + '" href="#charla">' + (e ? 'Ver charla' : ico('enviar', 20) + 'Revisar y enviar') + '</a></section>';
+  }
+  const textoCharla = t => '*UD TUMBES INFORMA*\n*CHARLA DE 5 MINUTOS*\n\n*Fecha:* ' + hoyTxt() + '\n*Tema:* ' + t + '\n*Responsable:* Insp. ' + nombreCompleto(usuario);
+  V.charla = function () {
+    const h = new Date(), t = temaDe(h), e = charlaEnviada(); if (!t) return ir('inicio');
+    const prox = [1, 2, 3].map(n => new Date(h.getFullYear(), h.getMonth(), h.getDate() + n)).map(d => [d, temaDe(d)]).filter(x => x[1]);
+    app.innerHTML = top('Charla diaria', diaMes(isoLocal(h)), 'inicio') + '<main class="con-pie"><section class="card ch-tema"><p>Tema de hoy, según el cronograma</p><h2>' + esc(t) + '</h2></section>' +
+      '<div class="ch-t"><h2 class="sec-title">' + (e ? 'Mensaje enviado' : 'Así se enviará') + '</h2>' + tag('pend', 'Formato por confirmar') + '</div><div class="burbuja">' + wsp(e ? e.texto : textoCharla(t)) + '</div>' +
+      (prox.length ? '<section class="card"><h2>Próximas charlas</h2><dl class="ch-p">' + prox.map(x => '<div><dt>' + DIAS[x[0].getDay()] + ' ' + x[0].getDate() + '</dt><dd>' + esc(x[1]) + '</dd></div>').join('') + '</dl></section>' : '') +
+      '</main>' + pie('<button class="btn ok" id="bCharla">' + ico('enviar', 20) + (e ? 'Volver a enviar' : 'Enviar por WhatsApp') + '</button>', true) + nav('inicio');
+    document.getElementById('bCharla').onclick = () => { enviarWhatsApp('Charla diaria', 'Charla de 5 minutos', e ? e.texto : textoCharla(t)); V.charla(); };
   };
 
   V.transporte = function () {
@@ -3056,7 +3133,7 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir); } });
   const red = () => document.querySelectorAll('[data-red]').forEach(p => { p.innerHTML = redHTML(); p.classList.toggle('off', !navigator.onLine); });
   addEventListener('online', () => { red(); refrescar(); subirHistorial(); });
-  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion); }); addEventListener('offline', red);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion); }); addEventListener('offline', red);
   addEventListener('hashchange', render);
 
   // Al abrir: la sesión sigue abierta; se actualizan los datos si hay señal.

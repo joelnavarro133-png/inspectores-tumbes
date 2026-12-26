@@ -379,3 +379,21 @@ body:has(.pie.sobre-nav) .toast, body:has(.pie.sobre-nav) .enviado { bottom: cal
 @media (max-width: 374px) { .seg.mov button { font-size: 13px; gap: 5px; } }
 @media (max-width: 374px) { .top.largo h1 { font-size: 19px; line-height: 25px; } }
 .u-head.con-av > div { flex: 1; } .res .avatar { margin-right: 12px; } .res .avatar + span { flex: 1; min-width: 0; }
+
+/* ---------- Fecha de pago y charla diaria ---------- */
+.top.con-pago { align-items: center; } .top .tt > .red { background: none; color: #BBF7D0; padding: 0; margin-top: 2px; } .top .tt > .red svg { display: none; }
+.top .tt > .red.off { background: var(--ambar-c); color: var(--ambar); padding: 2px 10px; margin-top: 4px; } .top .tt > .red.off svg { display: block; }
+.pago-et { flex: none; min-height: 48px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 0 14px; background: var(--azul-c); color: var(--noche); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; } .pago-et.hoy { background: #fff; color: var(--accion); } .pago-et:focus-visible { outline-color: #fff; }
+.velo.pagos, .velo-fin.pagos { align-items: center; padding: 16px; }
+.v-pago { position: relative; background: #fff; width: 100%; max-width: 420px; max-height: min(620px, 82vh); border-radius: 24px; padding: 14px 16px 8px; display: flex; flex-direction: column; }
+.vp-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .vp-cab h3 { margin: 0; font-size: 18px; line-height: 24px; } .vp-x { width: 48px; height: 48px; border: 0; border-radius: 14px; background: var(--fondo); display: flex; align-items: center; justify-content: center; }
+.vp-num { flex: none; display: flex; align-items: center; gap: 14px; background: var(--azul-c); border-radius: 18px; padding: 12px 16px; margin-bottom: 8px; min-height: 84px; color: var(--noche); } .vp-num b { display: block; font-size: 17px; line-height: 22px; } .vp-num small { font-size: 13px; line-height: 18px; color: #334155; font-weight: 500; }
+.vp-num .n { height: 60px; font-size: 60px; line-height: 60px; font-weight: 800; letter-spacing: -1px; color: var(--accion); overflow: hidden; font-variant-numeric: tabular-nums; } .vp-num .n i { display: block; height: 60px; font-style: normal; } .vp-num .b { color: var(--accion); }
+.vp-lista { list-style: none; margin: 0; padding: 0 0 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; } .vp-lista li { display: flex; align-items: center; min-height: 48px; border-top: 1px solid var(--linea); } .vp-lista li:first-child { border: 0; } .vp-lista b { flex: 1; font-weight: 600; } .vp-lista small { font-size: 13px; color: var(--muted); font-weight: 500; }
+.vp-lista .on b, .vp-lista .on small { color: var(--accion); font-weight: 700; } .vp-lista .ya b { color: var(--muted); font-weight: 500; }
+.solo-voz { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.billetes { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; } .billetes i { position: absolute; left: 0; top: 0; opacity: 0; color: var(--verde); } .billetes .az { color: var(--accion); } .billetes svg { display: block; }
+.ch-f { display: flex; gap: 14px; align-items: flex-start; } .ch-f > div { flex: 1; min-width: 0; } .ch-f b { font-size: 17px; line-height: 24px; margin-right: 8px; } .ch-f .tag { vertical-align: 2px; } .ch-f small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+.charla .btn { min-height: 48px; margin-top: 12px; text-decoration: none; }
+.ch-tema p { margin: 0 0 4px; } .card.ch-tema h2 { font-size: 20px; line-height: 26px; } .ch-t { display: flex; justify-content: space-between; align-items: center; } .ch-t .sec-title { margin-top: 4px; } .ch-t + .burbuja { padding-bottom: 16px; margin-bottom: 14px; }
+.ch-p { margin: 8px 0 0; } .ch-p div { display: flex; gap: 14px; padding: 10px 0; border-top: 1px solid var(--linea); font-size: 14px; line-height: 20px; } .ch-p dt { width: 52px; flex: none; font-weight: 700; } .ch-p dd { margin: 0; color: var(--muted); }
