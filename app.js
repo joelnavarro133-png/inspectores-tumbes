@@ -1676,7 +1676,8 @@
       '</section>' +
       '<section class="card" id="kPartes"><div class="u-head"><h2>Envía las tres partes</h2><small class="ayuda" id="kCuenta">' + t.partes.length + ' de 3</small></div><div class="tramos3">' + [1, 2, 3].map(i => '<i class="' + (i <= t.partes.length ? 'ya' : '') + '"></i>').join('') + '</div>' +
       [['Parte 1', 'Resumen'], ['Parte 2', 'Terminales'], ['Parte 3', 'Embarques']].map((x, i) => '<div class="parte"><div class="u-head"><b>' + x[0] + ' ' + x[1] + '</b>' + estado(t.partes.indexOf(i + 1) >= 0) + '</div>' +
-        '<div class="dos"><button class="btn chico blanco" data-ver="' + (i + 1) + '">Vista previa</button><button class="btn chico ok" data-parte="' + (i + 1) + '">' + ico('enviar', 16) + 'Enviar</button></div></div>').join('') + '</section>' +
+        '<div class="dos"><button class="btn chico blanco" data-ver="' + (i + 1) + '">Vista previa</button><button class="btn chico ok" data-parte="' + (i + 1) + '">' + ico('enviar', 16) + 'Enviar</button></div></div>').join('') +
+        '<div class="parte"><button class="btn blanco" id="kVerTodo">Vista previa del término completo</button><button class="btn ok" id="kTodo" style="margin-top:10px">' + ico('enviar', 20) + 'Enviar término completo</button><p class="ayuda" style="margin:8px 0 0">Envía las 3 partes juntas en un solo mensaje.</p></div></section>' +
       '</main>' + pie('<button class="btn rojo" id="bCerrar">' + ico('parar', 22) + 'Terminar turno</button>', true) + nav('inicio');
     const $ = s => document.getElementById(s);
     const leerO = () => {
@@ -1703,6 +1704,16 @@
       b.closest('.parte').querySelector('.tag').outerHTML = estado(true);
       const hechas = turno().partes.length; $('kCuenta').textContent = hechas + ' de 3'; app.querySelectorAll('.tramos3 i').forEach((x, j) => x.classList.toggle('ya', j < hechas));
     });
+    // Término completo: las 3 partes en un solo mensaje, separadas por una línea
+    const terminoCompleto = () => textosTermino(ini, v, leerO()).join('\n\n────────────\n\n');
+    const enviarTodo = () => {
+      const tt = turno(); tt.partes = [1, 2, 3]; guardarTurno(tt);
+      enviarWhatsApp('Terminales', 'Reporte de término completo', terminoCompleto());
+      app.querySelectorAll('.parte .tag').forEach(x => { x.outerHTML = estado(true); });
+      $('kCuenta').textContent = '3 de 3'; app.querySelectorAll('.tramos3 i').forEach(x => x.classList.add('ya'));
+    };
+    $('kTodo').onclick = enviarTodo;
+    $('kVerTodo').onclick = () => vistaWsp('Reporte de término completo · Terminales', terminoCompleto(), enviarTodo);
     $('bCerrar').onclick = () => {
       const faltan = [1, 2, 3].filter(i => turno().partes.indexOf(i) < 0);
       ventana(cabHoja('parar', '¿Terminar el turno?', (faltan.length ? '<b style="color:var(--tinta)">Aún no envías la parte ' + faltan.join(' y ') + '.</b> ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Terminar</button></div>', w => {
