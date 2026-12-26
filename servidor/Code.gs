@@ -28,6 +28,7 @@ const HOJA_INTERV = 'Intervenciones';
 const HOJA_CORTES = 'CortesCebaf';
 const COL_K = ['grupo', 'su', 'nombre', 'desde', 'hasta', 'datos', 'actualizado'];
 const CEB_CLAVES = ['ttmC', 'ttp', 'mat', 'ttmV', 'ttpV', 'matV', 'acTtp', 'acTtm'];
+const CAN_CLAVES = ['acNac', 'acReg', 'acTur', 'acMat', 'acTra', 'acTtmI', 'acTtpI', 'acOtr', 'ncTtpInf', 'ncTtmInf', 'ncTtmNac', 'ncTtmInt', 'ncTtpReg', 'ncTtpTur', 'ncTtpTra'];
 const HOJA_CATALOGO = 'Catalogo';
 // Avisos push programados (Firebase Cloud Messaging). La clave de la cuenta de servicio va en las
 // Propiedades del script con el nombre FCM_CUENTA: nunca en este archivo ni en el repositorio.
@@ -247,7 +248,7 @@ const ACCIONES = {
       let g = grupoDe(u.su, hoy, ap);
       if (g && g.responsable !== u.su) throw err('Ya perteneces al grupo de ' + g.nombreResponsable + '. Sal de ese grupo antes de abrir el tuyo.');
       if (!g) {
-        g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date(), apartado: ap === 'cebaf' ? 'cebaf' : '', corte: '' };
+        g = { id: Utilities.getUuid(), fecha: hoy, responsable: u.su, nombreResponsable: u.nombres + ' ' + u.apellidos, estado: 'abierto', verGrupo: 'no', creado: new Date(), actualizado: new Date(), apartado: ap === 'ter' ? '' : ap, corte: '' };
         tocarGrupos(); hoja(HOJA_GRUPOS).appendRow(COL_G.map(function (c) { return c === 'responsable' ? "'" + g[c] : c === 'fecha' ? "'" + g[c] : g[c]; }));
       }
       if (p.crono != null) { const c = ['cercanos', 'lejanos', 'todos'].indexOf(p.crono) >= 0 ? p.crono : ''; escribirEn(HOJA_GRUPOS, COL_G, buscar(HOJA_GRUPOS, 'id', g.id)._fila, { crono: c }); g.crono = c; }
@@ -295,7 +296,7 @@ const ACCIONES = {
     prepararGrupos();
     const hoy = hoyLima(), m = miembroDe(u.su, hoy, apPedido(p));
     if (!m || m.grupo !== p.grupo) throw err('La invitación ya no está vigente.');
-    if (p.acepta) { const otro = operativoActivo(u.su, hoy, apPedido(p) === 'cebaf' ? 'ter' : 'cebaf'); if (otro) throw err('Primero termina tu operativo de ' + (apPedido(p) === 'cebaf' ? 'Terminales' : 'CEBAF') + '.'); }
+    if (p.acepta) { const NOM = { ter: 'Terminales', cebaf: 'CEBAF', cancas: 'Cancas' }; ['ter', 'cebaf', 'cancas'].filter(function (a) { return a !== apPedido(p); }).forEach(function (a) { if (operativoActivo(u.su, hoy, a)) throw err('Primero termina tu operativo de ' + NOM[a] + '.'); }); }
     escribirEn(HOJA_MIEMBROS, COL_M, m._fila, { estado: p.acepta ? 'en_grupo' : 'rechazo', actualizado: new Date() });
     const g = buscar(HOJA_GRUPOS, 'id', p.grupo);
     return { grupo: p.acepta && g ? vistaGrupo(g, u.su) : null };
@@ -378,7 +379,7 @@ const ACCIONES = {
   cebRango: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
-    const g = grupoPropio(u.su, 'cebaf');
+    const g = grupoPropio(u.su, apCortes(p));
     if (!/^\d{2}:\d{2}$/.test(p.desde || '') || !/^\d{2}:\d{2}$/.test(p.hasta || '')) throw err('Rango no válido.');
     const cambios = { corte: "'" + p.desde + '-' + p.hasta, actualizado: new Date() };
     if ([30, 60, 120, 180, 240].indexOf(Number(p.frec)) >= 0) { cambios.frec = Number(p.frec); g.frec = cambios.frec; }
@@ -387,18 +388,22 @@ const ACCIONES = {
     return { grupo: vistaGrupo(g, u.su) };
   },
 
+  // Cancas usa las mismas acciones de cortes que CEBAF
+  canRango: function (p) { return ACCIONES.cebRango(Object.assign({}, p, { apartado: 'cancas' })); },
+  canAporte: function (p) { return ACCIONES.cebAporte(Object.assign({}, p, { apartado: 'cancas' })); },
+
   // CEBAF: un inspector del grupo envía sus cantidades de uno o más cortes
   cebAporte: function (p) {
     const u = habilitado(p.token);
     prepararGrupos();
-    const m = miembroDe(u.su, hoyLima(), 'cebaf');
-    if (!m || m.estado !== 'en_grupo') throw err('Ya no estás en el grupo operativo de CEBAF.');
+    const m = miembroDe(u.su, hoyLima(), apCortes(p));
+    if (!m || m.estado !== 'en_grupo') throw err('Ya no estás en el grupo operativo de ' + (apCortes(p) === 'cancas' ? 'Cancas' : 'CEBAF') + '.');
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       const actuales = todos(HOJA_CORTES);
       (p.aportes || []).slice(0, 48).forEach(function (a) {
         if (!/^\d{2}:\d{2}$/.test(a.desde || '') || !/^\d{2}:\d{2}$/.test(a.hasta || '')) return;
-        const q = {}; CEB_CLAVES.forEach(function (k) { q[k] = Math.max(0, Math.min(9999, parseInt((a.q || {})[k], 10) || 0)); });
+        const q = {}; (apCortes(p) === 'cancas' ? CAN_CLAVES : CEB_CLAVES).forEach(function (k) { q[k] = Math.max(0, Math.min(9999, parseInt((a.q || {})[k], 10) || 0)); });
         const fila = [m.grupo, "'" + u.su, u.nombres + ' ' + u.apellidos, "'" + a.desde, "'" + a.hasta, JSON.stringify(q), new Date()];
         const previa = actuales.filter(function (x) { return x.grupo === m.grupo && x.su === u.su && x.desde === a.desde && x.hasta === a.hasta; })[0];
         if (previa) hoja(HOJA_CORTES).getRange(previa._fila, 1, 1, fila.length).setValues([fila]); else hoja(HOJA_CORTES).appendRow(fila);
@@ -658,13 +663,15 @@ function sesion(token) {
 }
 // ---------- Ayudantes del grupo operativo ----------
 function prepararGrupos() { asegurarHoja(HOJA_GRUPOS, COL_G); asegurarHoja(HOJA_MIEMBROS, COL_M); asegurarHoja(HOJA_INTERV, COL_I); asegurarHoja(HOJA_CORTES, COL_K); }
-// Terminales ('ter') o CEBAF ('cebaf'). Los grupos antiguos, sin apartado, son de Terminales.
-function apDe(g) { return g.apartado === 'cebaf' ? 'cebaf' : 'ter'; }
-function apPedido(p) { return p.apartado === 'cebaf' ? 'cebaf' : 'ter'; }
+// Terminales ('ter'), CEBAF ('cebaf') o Cancas ('cancas'). Los grupos antiguos, sin apartado, son de Terminales.
+function apDe(g) { return g.apartado === 'cebaf' || g.apartado === 'cancas' ? g.apartado : 'ter'; }
+function apPedido(p) { return p.apartado === 'cebaf' || p.apartado === 'cancas' ? p.apartado : 'ter'; }
+// CEBAF y Cancas trabajan por cortes de hora; sus acciones de cortes usan 'cebaf' si no dicen otra cosa
+function apCortes(p) { return p.apartado === 'cancas' ? 'cancas' : 'cebaf'; }
 // Terminales vive solo el día; CEBAF puede pasar la medianoche, hasta 30 horas desde que se abrió
 function vigente(g, hoy, ap) {
   if (g.estado !== 'abierto' || apDe(g) !== ap) return false;
-  if (ap === 'cebaf') return Date.now() - new Date(g.creado).getTime() < 30 * 3600000;
+  if (ap !== 'ter') return Date.now() - new Date(g.creado).getTime() < 30 * 3600000;
   return g.fecha === hoy;
 }
 function hoyLima() { return Utilities.formatDate(new Date(), 'America/Lima', 'dd/MM/yyyy'); }
@@ -812,7 +819,7 @@ function vistaGrupo(g, su) {
   });
   try { base.horasEmp = base.horasEmp.concat(JSON.parse(g.horasResp || '[]')); } catch (e) { }
   try { base.marcas = JSON.parse(g.marcas || '{}'); } catch (e) { base.marcas = {}; }
-  if (apDe(g) === 'cebaf') {
+  if (apDe(g) !== 'ter') {
     const c = String(g.corte || '').split('-');
     base.corte = c.length === 2 ? { desde: c[0], hasta: c[1] } : null;
     base.frec = Number(g.frec) || 60;

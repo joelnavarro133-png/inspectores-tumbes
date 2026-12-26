@@ -234,7 +234,7 @@
 
   // Apartados que el administrador le quitó al usuario
   const puede = f => !((usuario && usuario.sinAcceso) || []).includes(f);
-  const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
+  const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-|cancas|can-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
   // ---------- Pantallas ----------
   const V = {};
 
@@ -347,7 +347,7 @@
     app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0]) + '<main>' +
       (op ? aviso('pend', 'info', 'Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.') : '') +
       (puede('transporte') ? (op === 'ceb' ? tarjetaMenu('', 'bus', 'Transporte', fuera, '', true) : tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes', '', false, op ? 'aqui' : '')) : '') +
-      (puede('internacional') ? (op === 'ter' ? tarjetaMenu('', 'mundo', 'Internacional', fuera, '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF', '', false, op ? 'aqui' : '')) : '') +
+      (puede('internacional') ? (op === 'ter' || op === 'can' ? tarjetaMenu('', 'mundo', 'Internacional', fuera, '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF', '', false, op ? 'aqui' : '')) : '') +
       (puede('complementarias') ? tarjetaMenu('', 'lista_ok', 'Complementarias', fuera, espera, true) : '') +
       (puede('pesos') ? tarjetaMenu('', 'balanza', 'Pesos y Medidas', fuera, espera, true) : '') +
       (ningun ? vacio('candado', '', 'No tienes apartados habilitados. Consulta con el administrador.') : '') +
@@ -362,9 +362,8 @@
   };
   V.reportes = function () {
     app.innerHTML = top('Reportes', 'Transporte', 'transporte') + '<main>' +
-      tarjetaMenu('terminales', 'terminales', 'Terminales', 'Inicio, por vehículo y término') +
-      tarjetaMenu('', 'cancas', 'Cancas', 'Inicio, por hora, término y Tenores', tag('pend', 'Siguiente etapa', true), true) +
-      aviso('info', 'info', 'Cancas se activa en una próxima entrega.') + '</main>' + nav('inicio');
+      (operativoActivo() === 'can' ? tarjetaMenu('', 'terminales', 'Terminales', 'Estás en el operativo de Cancas', '', true) : tarjetaMenu('terminales', 'terminales', 'Terminales', 'Inicio, por vehículo y término')) +
+      (operativoActivo() === 'ter' ? tarjetaMenu('', 'cancas', 'Cancas', 'Estás en el operativo de Terminales', '', true) : tarjetaMenu('cancas', 'cancas', 'Cancas', 'Inicio, por hora, término y Tenores')) + '</main>' + nav('inicio');
   };
   V.perfil = function () {
     const u = usuario, ini = ((u.nombres || 'I')[0] + (u.apellidos || 'A')[0]).toUpperCase();
@@ -605,6 +604,7 @@
   const p2 = n => pad(Number(n) || 0);
   let RUTAS = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'Lima - Tumbes', 'Tumbes - Chiclayo', 'Chiclayo - Tumbes', 'Tumbes - Trujillo', 'Trujillo - Tumbes', 'Tumbes - Ancash', 'Ancash - Tumbes'];
   if ((leer('rutas') || []).length) RUTAS = leer('rutas');
+  const DIRECTIVA_CAN = 'Cumpliendo lo establecido en la directiva D-005-2021-SUTRAN/06.1-004, se procedió a verificar la funcionalidad del FISCAMOVIL, el cual por motivo de una baja recepción de señal en los teléfonos institucionales, presentaba fallas, es por ello que durante la operativo se compartió datos moviles desde los teléfonos personales.';
   const CELULAR = 'Durante el operativo el celular institucional presento calentamiento y una acelerada descarga de la batería, incluso sin estar usando.';
   const porApellido = (a, b) => String(a.apellidos || a).localeCompare(String(b.apellidos || b), 'es');
   function redondeaMedia(hm) {
@@ -759,24 +759,25 @@
   const botonActualizar = id => '<button type="button" class="btn-mini azul" id="' + id + '">' + ico('actualizar', 16) + 'Actualizar</button>';
   const enlazarActualizar = (id, sync, vista) => { const b = document.getElementById(id); if (b) b.onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await sync(); toast('Actualizado.'); vista(); }); };
   setInterval(async () => {
-    const g = miGrupo(), c = cebGrupo();
-    if ((!g && !c) || document.visibilityState !== 'visible' || !navigator.onLine || !CFG.API_URL || consultando) return;
+    const g = miGrupo(), c = cebGrupo(), k = canGrupo();
+    if ((!g && !c && !k) || document.visibilityState !== 'visible' || !navigator.onLine || !CFG.API_URL || consultando) return;
     consultando = true;
     try {
-      const pendTer = g && turno().vehiculos.some(x => !x.sync), pendCeb = c && (cebTurno().aportes || []).some(a => !a.sync);
-      let cambio = pendTer || pendCeb || (++vueltas % 4 === 0);
+      const pendTer = g && turno().vehiculos.some(x => !x.sync), pendCeb = c && (cebTurno().aportes || []).some(a => !a.sync), pendCan = k && (canTurno().aportes || []).some(a => !a.sync);
+      let cambio = pendTer || pendCeb || pendCan || (++vueltas % 4 === 0);
       if (!cambio) { const r = await api('gruposVersion', {}); cambio = verGrupos === null || r.v !== verGrupos; verGrupos = r.v; }
       if (!cambio) return;
-      const antesT = JSON.stringify(miGrupo()), antesC = JSON.stringify(cebGrupo());
-      await Promise.all([g ? syncGrupo() : null, c ? syncCeb() : null]);
+      const antesT = JSON.stringify(miGrupo()), antesC = JSON.stringify(cebGrupo()), antesK = JSON.stringify(canGrupo());
+      await Promise.all([g ? syncGrupo() : null, c ? syncCeb() : null, k ? syncCan() : null]);
       try { verGrupos = (await api('gruposVersion', {})).v; } catch (e) { }
       if (document.querySelector('.velo') || (document.activeElement && document.activeElement.matches('input,textarea,select'))) return;
       const h = location.hash;
       if (JSON.stringify(miGrupo()) !== antesT) { if (h === '#terminales') V.terminales(); else if (h === '#ter-vehiculos') V['ter-vehiculos'](); else if (h === '#ter-grupo') V['ter-grupo'](); else if (h === '#ter-crono') V['ter-crono'](); }
       if (JSON.stringify(cebGrupo()) !== antesC) { if (h === '#cebaf' || h === '') V.cebaf(); else if (h === '#ceb-hora') V['ceb-hora'](); }
+      if (JSON.stringify(canGrupo()) !== antesK) { if (h === '#cancas') V.cancas(); else if (h === '#can-hora') V['can-hora'](); }
     } catch (e) { } finally { consultando = false; }
   }, 30000);
-  addEventListener('online', () => { if (miGrupo()) syncGrupo(); if (cebGrupo()) syncCeb(); });
+  addEventListener('online', () => { if (miGrupo()) syncGrupo(); if (cebGrupo()) syncCeb(); if (canGrupo()) syncCan(); });
   // Intervenciones del personal que llegaron a la app del responsable (sin las propias)
   function intervsGrupo() {
     const g = miGrupo(); if (!g || !g.soyResponsable) return [];
@@ -1409,21 +1410,24 @@
 
   // ---------- Un solo operativo a la vez ----------
   // Quien está en un grupo (responsable o aceptado) solo puede usar el apartado de ese operativo
-  const NOMBRE_OP = { ter: 'Terminales', ceb: 'CEBAF' };
+  const NOMBRE_OP = { ter: 'Terminales', ceb: 'CEBAF', can: 'Cancas' };
   function operativoActivo() {
     const g = miGrupo(); if (g && (g.miEstado === 'en_grupo' || g.soyResponsable)) return 'ter';
     const c = cebGrupo(); if (c && (c.miEstado === 'en_grupo' || c.soyResponsable)) return 'ceb';
+    const k = canGrupo(); if (k && (k.miEstado === 'en_grupo' || k.soyResponsable)) return 'can';
     return null;
   }
-  const apartadoDe = r => /^(transporte|reportes|terminales|ter-)/.test(r) ? 'ter' : /^(internacional|cebaf|ceb-)/.test(r) ? 'ceb' : null;
+  const apartadoDe = r => /^(terminales|ter-)/.test(r) ? 'ter' : /^(cancas|can-)/.test(r) ? 'can' : /^(cebaf|ceb-)/.test(r) ? 'ceb' : null;
+  const rutaOp = op => op === 'ter' ? 'terminales' : op === 'can' ? 'cancas' : 'cebaf';
   function salirDelGrupo(ap, g) {
     ventana(cabHoja('salir', 'Salir del grupo', 'Dejarás el grupo operativo de <b>' + esc(g.nombreResponsable) + '</b>. El responsable verá que saliste.', 'rojo') + '<p class="ayuda">Lo que ya enviaste se queda en su app. Podrás usar los demás apartados.</p>' +
       '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="sgOk">Salir</button></div>', v => {
       v.querySelector('#sgOk').onclick = e => conCarga(e.currentTarget, async () => {
         if (!navigator.onLine) throw new Error('Necesitas señal para salir del grupo.');
-        await api('grupoSalir', { token, apartado: ap === 'ceb' ? 'cebaf' : 'ter' });
-        if (ap === 'ceb') { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCeb(tt); guardarCebGrupo(null); } else guardar('ter_grupo', null);
-        v.remove(); toast('Saliste del grupo.'); ir(ap === 'ceb' ? 'cebaf' : 'terminales');
+        await api('grupoSalir', { token, apartado: ap === 'ceb' ? 'cebaf' : ap === 'can' ? 'cancas' : 'ter' });
+        if (ap === 'can') { const tt = canTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCan(tt); guardarCanGrupo(null); }
+        else if (ap === 'ceb') { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCeb(tt); guardarCebGrupo(null); } else guardar('ter_grupo', null);
+        v.remove(); toast('Saliste del grupo.'); ir(rutaOp(ap));
       });
     });
   }
@@ -1438,7 +1442,7 @@
       '<p class="ayuda">Si aceptas, solo registrarás tus intervenciones. El responsable envía los reportes de inicio y término.</p>' +
       '<div class="btn-row"><button class="btn sec" id="gNo">Rechazar</button><button class="btn ok" id="gSi">Aceptar</button></div><p class="ayuda" style="margin-top:14px;font-size:12px">Si rechazas, trabajarás solo con tus propios reportes.</p></div>', v => {
       const responder = acepta => conCarga(v.querySelector(acepta ? '#gSi' : '#gNo'), async () => {
-        if (acepta && operativoActivo() === 'ceb') throw new Error('Primero termina tu operativo de CEBAF.');
+        if (acepta && operativoActivo() && operativoActivo() !== 'ter') throw new Error('Primero termina tu operativo de ' + NOMBRE_OP[operativoActivo()] + '.');
         const r = await api('grupoResponder', { token, grupo: g.id, acepta });
         guardar('ter_grupo', r.grupo); v.remove(); invitacionAbierta = false;
         toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
@@ -1841,7 +1845,7 @@
       '<p class="ayuda">Si aceptas, en cada corte solo llenarás tus cantidades y se las enviarás. El responsable suma todo y envía los reportes por WhatsApp.</p>' +
       '<div class="btn-row"><button class="btn sec" id="gNo">Rechazar</button><button class="btn ok" id="gSi">Aceptar</button></div><p class="ayuda" style="margin-top:14px;font-size:12px">Si rechazas, trabajarás solo, con tus propios reportes.</p></div>', v => {
       const responder = acepta => conCarga(v.querySelector(acepta ? '#gSi' : '#gNo'), async () => {
-        if (acepta && operativoActivo() === 'ter') throw new Error('Primero termina tu operativo de Terminales.');
+        if (acepta && operativoActivo() && operativoActivo() !== 'ceb') throw new Error('Primero termina tu operativo de ' + NOMBRE_OP[operativoActivo()] + '.');
         const r = await api('grupoResponder', { token, apartado: 'cebaf', grupo: g.id, acepta });
         guardarCebGrupo(r.grupo); v.remove(); invCebAbierta = false;
         toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
@@ -2243,6 +2247,531 @@
     $('tEnv').onclick = () => { try { validar(); enviar(); } catch (e) { toast(e.message); irAlError(); } };
   };
 
+  // ---------- Cancas (Transporte > Reportes) ----------
+  // Mismo funcionamiento que CEBAF (grupo operativo, cortes por hora), con sus propios formatos.
+  // ======================================================================
+  const CAN_LUGAR = 'Panamericana Norte km. 1196 - Peaje Cancas - Canoas De Punta Sal.';
+  const CAN_UBIC = 'PE-1N PANAMERICANA NORTE KM  1196 - CANCAS';
+  // CAN_IC: actas conformes (AC). CAN_AC: actas no conformes (ANC). [clave, etiqueta en pantalla, etiqueta del reporte por hora]
+  const CAN_IC = [['acNac', 'AC TTM Nacional', 'AC TTM Nacional'], ['acReg', 'AC TTP Regular', 'AC TTP Regular'], ['acTur', 'AC TTP Turístico', 'AC TTP Turistico'], ['acMat', 'AC TTM Matpel', 'AC TTM Matpel'],
+    ['acTra', 'AC TTP Trabajadores', 'AC TTP Trabajadores'], ['acTtmI', 'AC TTM Internacional', 'AC TTM Internacional'], ['acTtpI', 'AC TTP Internacional', 'AC TTP Internacional'], ['acOtr', 'AC Otros', 'AC OTROS']];
+  const CAN_AC = [['ncTtpInf', 'ANC TTP Informal', 'TTP INFORMAL'], ['ncTtmInf', 'ANC TTM Informal', 'TTM INFORMAL'], ['ncTtmNac', 'ANC TTM Nacional', 'TTM NACIONAL'], ['ncTtmInt', 'ANC TTM Internacional', 'TTM INTERNACIONAL'],
+    ['ncTtpReg', 'ANC TTP Regular', 'TTP REGULAR'], ['ncTtpTur', 'ANC TTP Turístico', 'TTP TURÍSTICO'], ['ncTtpTra', 'ANC TTP Trabajadores', 'TTP TRABAJADORES']];
+  const hayAnc = q => CAN_AC.some(x => Number(q[x[0]]) > 0);
+  const CAN_ALL = CAN_IC.concat(CAN_AC);
+  // El turno de Cancas puede pasar la medianoche: dura hasta que se termina o 30 horas desde que empezó
+  function canTurno() {
+    let t = leer('can_turno');
+    if (t && Date.now() - (t.creado || 0) > 30 * 3600000) { t = null; guardar('can_turno', null); }
+    return t || { creado: Date.now(), dia: hoyTxt(), inicio: null, inicioEnviado: false, horas: [], partes: [], cierre: null, rec: { on: false, modo: 'hora' } };
+  }
+  const guardarCan = t => { if (!t.creado) t.creado = Date.now(); guardar('can_turno', t); };
+  const sumaCan = (h, k) => h.reduce((s, x) => s + (Number(x.q[k]) || 0), 0);
+  const totalCorteCan = q => CAN_ALL.reduce((s, x) => s + (Number(q[x[0]]) || 0), 0);
+  // Detalle de lo que un inspector registró en un corte del grupo
+  function detalleCorteCan(a) {
+    const fila = x => { const n = Number(a.q[x[0]]) || 0; return '<div class="fila-det' + (n ? '' : ' cero') + '"><span>' + x[1] + '</span><b>' + p2(n) + '</b></div>'; };
+    ventana('<div class="u-head" style="align-items:flex-start"><div><small class="u-sub azul">Corte de ' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</small><h3>Detalle del corte</h3>' + (a.nombre ? '<p class="ayuda">Enviado por ' + esc(a.nombre) + '</p>' : a.resp ? '<p class="ayuda">Grupo de ' + esc(a.resp) + '</p>' : '') + '</div><span class="total-p">Total ' + p2(totalCorteCan(a.q)) + '</span></div>' +
+      '<div class="det-g"><h4>' + 'Actas conformes (AC)</h4>' + CAN_IC.map(fila).join('') + '</div><div class="det-g"><h4>Actas no conformes (ANC)</h4>' + CAN_AC.map(fila).join('') + '</div>' +
+      (a.nombre ? '' : '<p class="ayuda" style="margin-top:12px">' + (a.sync ? 'Enviado al responsable.' : 'Aún no llega al responsable: se envía al tener señal.') + '</p>') + '<button class="btn" data-cerrar>Cerrar</button>');
+  }
+  const listaMisCortesCan = (lista, id, titulo) => '<section class="card"><h2>' + titulo + ' (' + lista.length + ') · toca para ver el detalle</h2>' + lista.slice().reverse().map((a, i) => '<button class="corte" data-' + id + '="' + (lista.length - 1 - i) + '"><span><b>' + esc(a.desde) + ' a ' + esc(a.hasta) + ' horas</b><small>' + p2(totalCorteCan(a.q)) + ' intervenciones</small></span>' + tag(a.sync ? 'ok' : 'pend', a.sync ? 'Enviado' : 'Por enviar') + '</button>').join('') + '</section>';
+  // Corte que le toca a este celular: el del responsable o el que pidió el responsable del grupo
+  function corteActualCan() {
+    const g = canGrupo();
+    if (g && g.miEstado === 'en_grupo' && !g.soyResponsable) {
+      if (!g.corte) return null;
+      const ya = (canTurno().aportes || []).some(a => a.desde === g.corte.desde && a.hasta === g.corte.hasta && a.sync);
+      return ya ? null : Object.assign({ miembro: true }, g.corte);
+    }
+    const t = leer('can_turno'); if (!t || !t.inicioEnviado || (t.partes || []).length) return null;
+    return corteSiguiente(t);
+  }
+  function estadoCorteCan() {
+    const c = corteActualCan(); if (!c) return null;
+    const ahora = new Date(), n = ahora.getHours() * 60 + ahora.getMinutes(), fin = minDe(c.hasta);
+    const falta = (fin - n + 1440) % 1440, paso = (n - fin + 1440) % 1440;
+    if (falta > 0 && falta <= 3) return Object.assign({ falta }, c);
+    if (paso <= 120) return Object.assign({ falta: 0 }, c);
+    return null;
+  }
+  let corteMovidoCan = '';
+  function avisoCorteCan() {
+    document.querySelectorAll('.aviso-corte.can').forEach(x => x.remove());
+    const c = estadoCorteCan(); if (!c) return;
+    const clave = c.desde + '-' + c.hasta;
+    if (leer('can_avisado') !== clave) {
+      guardar('can_avisado', clave); sonar();
+      const txt = c.falta ? 'Faltan ' + c.falta + ' minuto(s) para el corte de ' + c.desde + ' a ' + c.hasta + ' horas.' : 'Ya toca el corte de ' + c.desde + ' a ' + c.hasta + ' horas.';
+      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.showNotification('Cancas · Reporte por hora', { body: txt, tag: 'corte-can', renotify: true, requireInteraction: true, vibrate: [400, 200, 400] })).catch(() => {});
+    }
+    if (location.hash === '#can-hora' || (c.miembro && /^#(cancas)?$/.test(location.hash) && document.getElementById('mEnv'))) return;
+    const main = document.querySelector('main'); if (!main) return;
+    const d = document.createElement('a'); d.className = 'aviso-corte can'; d.href = c.miembro ? '#cancas' : '#can-hora';
+    d.innerHTML = cuadro('campana', '', 26) + '<span><b>' + (c.falta ? 'En ' + c.falta + ' minuto(s) toca el reporte por hora' : 'Toca enviar el reporte por hora de Cancas') + '</b><small>Corte de ' + c.desde + ' a ' + c.hasta + ' horas. Toca aquí para ' + (c.miembro ? 'enviar tus cantidades.' : 'llenarlo.') + '</small></span>' + ico('flecha', 24);
+    main.prepend(d);
+    // Baja y la campana se mueve tres veces, una sola vez por corte
+    if (corteMovidoCan !== clave) {
+      corteMovidoCan = clave;
+      mover(d, [{ opacity: 0, transform: 'translateY(-24px)' }, { opacity: 1, transform: 'none' }], 250);
+      mover(d.querySelector('svg'), [0, 14, -14, 14, -14, 14, -14, 0].map(x => ({ transform: 'rotate(' + x + 'deg)' })), 900, { delay: 260, easing: 'ease-in-out' });
+    }
+  }
+  setInterval(avisoCorteCan, 15000);
+
+
+  // ---------- Cancas: grupo operativo ----------
+  // El responsable fija el rango del corte; cada inspector del grupo llena sus cantidades y las envía a la app
+  // del responsable, que suma todo y envía el reporte por WhatsApp.
+  const canGrupo = () => { const x = leer('can_grupo'); return x && x.g && Date.now() - x.t < 30 * 3600000 ? x.g : null; };
+  const guardarCanGrupo = g => guardar('can_grupo', g ? { g, t: (leer('can_grupo') || {}).t || Date.now() } : null);
+  const canMiembro = () => { const g = canGrupo(); return g && !g.soyResponsable && (g.miEstado === 'en_grupo' || g.miEstado === 'invitado') ? g : null; };
+  let canSync = null, canOtraVez = false;
+  function syncCan() {
+    if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado') return Promise.resolve(canGrupo());
+    if (canSync) { canOtraVez = true; return canSync.then(() => { if (canOtraVez) { canOtraVez = false; return syncCan(); } return canGrupo(); }); }
+    canSync = (async () => {
+      try {
+        let t = canTurno();
+        if (t.grupoPendiente && t.inicio) {
+          const r = await api('grupoAbrir', { token, apartado: 'cancas', miembros: t.inicio.personal.map(x => ({ su: x.su, nombre: x.nombre })) });
+          const tt = canTurno(); tt.grupoPendiente = false; guardarCan(tt); guardarCanGrupo(r.grupo); avisosGrupo(r.avisos);
+        }
+        const g0 = canGrupo(); t = canTurno();
+        const pend = (t.aportes || []).filter(a => !a.sync);
+        if (g0 && g0.miEstado === 'en_grupo' && pend.length) {
+          const r = await api('canAporte', { token, aportes: pend.map(a => ({ desde: a.desde, hasta: a.hasta, q: a.q })) });
+          const tt = canTurno(); (tt.aportes || []).forEach(a => { if (pend.some(p => p.desde === a.desde && p.hasta === a.hasta && p.env === a.env)) a.sync = true; }); guardarCan(tt);
+          if (r.grupo) guardarCanGrupo(r.grupo);
+        }
+        const r = await api('grupoEstado', { token, apartado: 'cancas' });
+        // El grupo terminó: el inspector vuelve a trabajar solo
+        if (!r.grupo && g0 && !g0.soyResponsable) { const tt = canTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(a => Object.assign({ resp: g0.nombreResponsable }, a))); tt.aportes = []; guardarCan(tt); }
+        if (!r.grupo && g0 && g0.soyResponsable && t.grupoPendiente) return g0;
+        guardarCanGrupo(r.grupo);
+        return r.grupo;
+      } catch (e) { return canGrupo(); } finally { canSync = null; }
+    })();
+    return canSync;
+  }
+  setInterval(() => { if (canGrupo() || canTurno().grupoPendiente) syncCan().then(() => { avisoCorteCan(); if (/^#(cancas)?$/.test(location.hash) && canMiembro() && !document.querySelector('.velo') && !document.activeElement.matches('input')) V.cancas(); }); }, 60000);
+
+  let invCanAbierta = false;
+  function revisarInvitacionCan() {
+    const g = canGrupo();
+    if (!g || g.miEstado !== 'invitado' || invCanAbierta || document.querySelector('.velo')) return;
+    invCanAbierta = true;
+    ventana('<div class="invit"><span class="ii">' + ico('usuarios', 36) + '</span><h3>Invitación a grupo operativo</h3><p><b>' + esc(g.nombreResponsable) + '</b> te agregó a su grupo operativo de Cancas.</p>' +
+      '<p class="ayuda">Si aceptas, en cada corte solo llenarás tus cantidades y se las enviarás. El responsable suma todo y envía los reportes por WhatsApp.</p>' +
+      '<div class="btn-row"><button class="btn sec" id="gNo">Rechazar</button><button class="btn ok" id="gSi">Aceptar</button></div><p class="ayuda" style="margin-top:14px;font-size:12px">Si rechazas, trabajarás solo, con tus propios reportes.</p></div>', v => {
+      const responder = acepta => conCarga(v.querySelector(acepta ? '#gSi' : '#gNo'), async () => {
+        if (acepta && operativoActivo() && operativoActivo() !== 'can') throw new Error('Primero termina tu operativo de ' + NOMBRE_OP[operativoActivo()] + '.');
+        const r = await api('grupoResponder', { token, apartado: 'cancas', grupo: g.id, acepta });
+        guardarCanGrupo(r.grupo); v.remove(); invCanAbierta = false;
+        toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
+        if (/^#(cancas|can-)/.test(location.hash)) V.cancas();
+      });
+      v.querySelector('#gSi').onclick = () => responder(true);
+      v.querySelector('#gNo').onclick = () => responder(false);
+      v.addEventListener('click', e => { if (e.target === v) invCanAbierta = false; });
+    });
+  }
+
+  // Pantalla del inspector que está en el grupo de Cancas
+  function vistaMiembroCan(g) {
+    const t = canTurno(), c = g.corte, yo = (g.miembros || []).find(m => m.su === usuario.su) || {};
+    t.aportes = t.aportes || [];
+    const mio = c ? t.aportes.find(a => a.desde === c.desde && a.hasta === c.hasta) : null;
+    const d = t.aporteBorrador && c && t.aporteBorrador.desde === c.desde && t.aporteBorrador.hasta === c.hasta ? t.aporteBorrador : { desde: c && c.desde, hasta: c && c.hasta, q: mio ? Object.assign({}, mio.q) : {}, hayAc: !!(mio && hayAnc(mio.q)) };
+    const pendSync = t.aportes.filter(a => !a.sync).length;
+    const fv = leer('can_frec_visto'), cambioFrec = fv && g.frec && fv !== g.frec;
+    if (!fv && g.frec) guardar('can_frec_visto', g.frec);
+    app.innerHTML = top('Cancas · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'internacional') + '<main' + (c && g.miEstado !== 'invitado' ? ' class="con-pie"' : '') + '>' +
+      (cambioFrec ? '<div class="aviso info recordar" id="mFrec">' + ico('reloj', 22) + '<span>' + esc(g.nombreResponsable) + ' cambió la frecuencia: ahora el reporte es <b>' + frecTxt(g.frec) + '</b>. Toca para cerrar.</span></div>' : '') +
+      (yo.recordar && c && !(mio && mio.sync) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
+      (g.miEstado === 'invitado' ? vacio('usuarios', 'Invitación pendiente', 'Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.', '', '<button class="btn" id="mInv">Ver invitación</button>') + '</main>' + nav('inicio') :
+      (!c ? '<section class="card vacio"><span class="vi redonda">' + ico('reloj', 34) + '</span><h2>Esperando el rango del corte</h2><p>Cuando el responsable fije el rango, aquí llenarás tus cantidades.</p><button class="btn" id="mAct">' + ico('actualizar', 20) + 'Actualizar</button></section>' :
+        '<div class="total-azul vivo"><div><b>Corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas</b><small>Frecuencia: ' + frecTxt(g.frec || 60) + '</small><small>' + (mio ? (mio.sync ? 'Ya enviado al responsable · puedes corregirlo' : 'Guardado · se envía al tener señal') : 'Llena tus cantidades de este rango') + '</small></div><span id="mTot">00</span></div>' +
+        '<section class="card"><h2>Actas conformes (AC)</h2>' + CAN_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</section>' +
+        '<section class="card preguntas">' + preg('Actas no conformes (ANC)', 'mAcSN', '¿Cuenta con actas no conformes?', d.hayAc) +
+        '<div id="mAcBox"' + (d.hayAc ? '' : ' class="oculto"') + '>' + CAN_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>') +
+      (t.aportes.length ? listaMisCortesCan(t.aportes, 'ap', 'Mis cortes enviados') : '') +
+      (pendSync ? aviso('pend', 'nube', pendSync + ' corte(s) aún no llegan al responsable: se envían solos cuando tengas señal.') : '') +
+      '<p class="ayuda c">El responsable suma las cantidades de todos y envía los reportes por WhatsApp.</p>' + botonAvisos() +
+      '<button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' +
+      (c ? pie('<button class="btn ok" id="mEnv">' + ico('enviar', 20) + (mio ? 'Enviar corrección' : 'Enviar al responsable') + '</button>', true) : '') + nav('inicio'));
+    const $ = s => document.getElementById(s);
+    if ($('mInv')) $('mInv').onclick = () => { invCanAbierta = false; revisarInvitacionCan(); };
+    if ($('mFrec')) $('mFrec').onclick = () => { guardar('can_frec_visto', g.frec); $('mFrec').remove(); };
+    enlazarAvisos();
+    if ($('bSalirG')) $('bSalirG').onclick = () => salirDelGrupo('can', g);
+    app.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => detalleCorteCan(t.aportes[+b.dataset.ap]));
+    if ($('mAct')) $('mAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncCan(); V.cancas(); });
+    if (!c || g.miEstado !== 'en_grupo') return;
+    let totM = null;
+    const leerM = () => {
+      CAN_ALL.forEach(x => { d.q[x[0]] = Math.max(0, parseInt(($('q_' + x[0]) || {}).value, 10) || 0); });
+      if (!d.hayAc) CAN_AC.forEach(x => { d.q[x[0]] = 0; });
+      const n = totalCorteCan(d.q); ponerNumero($('mTot'), p2(n), totM, n); totM = n; const tt = canTurno(); tt.aporteBorrador = d; guardarCan(tt);
+    };
+    app.querySelector('main').addEventListener('input', leerM); leerM();
+    enlazarSeg(app, (n, x) => { if (n === 'mAcSN') { d.hayAc = x === 'si'; $('mAcBox').classList.toggle('oculto', !d.hayAc); leerM(); } });
+    $('mEnv').onclick = e => conCarga(e.currentTarget, async () => {
+      leerM(); const tt = canTurno(); tt.aportes = (tt.aportes || []).filter(a => !(a.desde === c.desde && a.hasta === c.hasta));
+      tt.aportes.push({ desde: c.desde, hasta: c.hasta, q: Object.assign({}, d.q), sync: false, env: Date.now() }); tt.aporteBorrador = null; guardarCan(tt);
+      await syncCan();
+      const ok = (canTurno().aportes || []).find(a => a.desde === c.desde && a.hasta === c.hasta);
+      toast(ok && ok.sync ? 'Tus cantidades llegaron al responsable.' : 'Guardado. Se enviará cuando tengas señal.'); V.cancas();
+    });
+  }
+
+  function personalCorteCan(g, desde, hasta) {
+    const ms = (g.miembros || []);
+    if (!ms.length) return '';
+    const llegaron = aportesDe(g, desde, hasta);
+    const chip = m => {
+      const a = llegaron.find(x => x.su === m.su);
+      const cls = a ? 'ok' : m.estado === 'en_grupo' ? 'falta' : 'off';
+      const sub = a ? p2(totalCorteCan(a.q)) : m.estado === 'sin_app' ? 'Sin app' : m.estado === 'invitado' ? 'No acepta' : m.estado === 'rechazo' ? 'Rechazó' : m.estado === 'salio' ? 'Salió' : 'Falta';
+      return '<button type="button" class="chip-insp ' + cls + '" data-insp="' + esc(m.su) + '">' + (a ? ico('ok_circulo', 16) : cls === 'falta' ? ico('reloj', 16) : '') + '<span>' + esc(nombreCorto(m.nombre)) + ' ' + sub + '</span></button>';
+    };
+    const faltan = ms.filter(m => m.estado === 'en_grupo' && !llegaron.some(a => a.su === m.su)).length;
+    return '<section class="card"><div class="u-head"><h2>Personal del corte</h2><span class="u-der">' + tag(faltan ? 'err' : 'ok', faltan ? 'Faltan ' + p2(faltan) : 'Todos enviaron') + botonActualizar('hAct') + '</span></div>' +
+      '<div class="chips-insp">' + ms.map(chip).join('') + '</div><p class="ayuda">Verde: ya envió · Rojo: falta. Toca un inspector para ver lo que envió o recordarle. Se actualiza solo cada 30 segundos.</p></section>';
+  }
+  function verInspCorteCan(g, su, desde, hasta, alRecordar) {
+    const m = (g.miembros || []).find(x => x.su === su); if (!m) return;
+    const a = aportesDe(g, desde, hasta).find(x => x.su === su);
+    if (a) return detalleCorteCan({ desde, hasta, q: a.q, nombre: m.nombre });
+    const puedeRec = m.estado !== 'sin_app' && m.estado !== 'rechazo' && m.estado !== 'salio';
+    const est = m.estado === 'sin_app' ? 'No tiene la app: suma tú sus cantidades.' : m.estado === 'invitado' ? 'Aún no acepta la invitación al grupo.' : m.estado === 'rechazo' ? 'Rechazó la invitación al grupo.' : m.estado === 'salio' ? 'Salió del grupo.' : 'Aún no envía sus cantidades de este corte.';
+    ventana(cabHoja('reloj', esc(m.nombre), '<b class="t">Corte de ' + esc(desde) + ' a ' + esc(hasta) + ' horas.</b> ' + est, 'ambar') +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cerrar</button>' + (puedeRec ? '<button class="btn" id="iRec">' + ico('campana', 18) + (m.recordar ? 'Recordar otra vez' : 'Recordar') + '</button>' : '') + '</div>' + (m.recordar ? '<p class="ayuda">Recordado a las ' + esc(m.recordar) + '.</p>' : ''), w => {
+      if (w.querySelector('#iRec')) w.querySelector('#iRec').onclick = e => conCarga(e.currentTarget, async () => { await alRecordar(su); w.remove(); });
+    });
+  }
+  const sumarQCan = (propio, aps) => { const q = {}; CAN_ALL.forEach(x => { q[x[0]] = (Number(propio[x[0]]) || 0) + aps.reduce((s, a) => s + (Number(a.q[x[0]]) || 0), 0); }); return q; };
+
+  V.cancas = function () {
+    const gm = canMiembro();
+    if (gm) {
+      vistaMiembroCan(gm); revisarInvitacionCan();
+      const f0 = JSON.stringify(gm);
+      syncCan().then(() => { if (location.hash === '#cancas' && JSON.stringify(canGrupo()) !== f0 && !document.querySelector('.velo') && !(document.activeElement && document.activeElement.matches('input'))) V.cancas(); });
+      return;
+    }
+    const t = canTurno(), h = t.horas, tot = h.reduce((s, x) => s + totalCorteCan(x.q), 0);
+    const e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = !t.inicioEnviado ? '' : t.partes.length ? 'ok' : 'activo', e3 = t.partes.length ? 'ok' : '';
+    app.innerHTML = top('Cancas', 'Reportes', 'reportes') + '<main><section class="linea" aria-label="Reportes del turno">' +
+      hito(e1, 'can-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
+      hito(e2, 'can-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
+      hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') + '</section>' +
+      tarjetaMenu('', 'candado', 'Tenores', 'Disponible próximamente', tag('off', 'En construcción'), true, 'gris').replace(/<span class="flecha">.*?<\/span>/, '') +
+      ((t.misCortes || []).length ? listaMisCortesCan(t.misCortes, 'mc', 'Mis cortes en el grupo') : '') +
+      (canGrupo() && canGrupo().soyResponsable ? aviso('info', 'usuarios', 'Grupo operativo: ' + p2(canGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.') : '') +
+      '</main>' + nav('inicio');
+    app.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => detalleCorteCan(t.misCortes[+b.dataset.mc]));
+    const firma = JSON.stringify(canGrupo());
+    syncCan().then(() => { if (location.hash === '#cancas' && JSON.stringify(canGrupo()) !== firma) V.cancas(); else revisarInvitacionCan(); });
+  };
+
+  // ---------- Cancas: reporte inicial ----------
+  // Nombre en formato del reporte de Cancas: "Apellidos Nombres" (o el nombre tal cual si no está en el directorio)
+  const apNom = (su, nombre) => { const i = (leer('inspectores') || []).find(x => x.su === su) || (su === usuario.su ? usuario : null); return i && i.apellidos ? i.apellidos + ' ' + i.nombres : nombre; };
+  const cel51 = t => { const d = String(t || '').replace(/\D/g, '').slice(-9); return d ? '+51 ' + d : ''; };
+  const ordenPersonal = d => [{ su: d.resp.su, nombre: d.resp.nombre }].concat(d.personal.slice().sort((a, b) => apNom(a.su, a.nombre).localeCompare(apNom(b.su, b.nombre), 'es')));
+  function textoCanInicio(d) {
+    const ext = d.insts.map(i => '*- ' + i.n + ':* ' + p2(i.c));
+    const tot = [d.pnpCom].concat(d.insts.map(i => i.c)).filter(c => c > 0).length;
+    let n = 3;
+    return '*UD TUMBES INFORMA*\n\n*INICIO DE OPERATIVO DE FISCALIZACIÓN AL TRANSPORTE TERRESTRE DE PERSONAS, CARGA Y MERCANCÍAS EN LA VÍA NACIONAL*\n\n' +
+      '*Fecha:* ' + d.fIni + '\n*Inicio:* ' + d.hIni + ' horas\n*Fecha:* ' + d.fFin + '\n*Término:* ' + d.hFin + ' horas\n\n' +
+      '*- Lugar:* ' + CAN_LUGAR + '\n*- Ciudad:* Tumbes.\n\n' +
+      '*- Responsable del Operativo:*\n- ' + d.resp.nombre + ' (Insp.)\n' + cel51(d.resp.tel) + '\n\n' +
+      '*Personal Operativo:*\n' + ordenPersonal(d).map(x => '- ' + apNom(x.su, x.nombre) + ' (Insp.)').join('\n') + '\n\n' +
+      '*Instituciones participantes:* ' + p2(tot) + '\n*- PNP (Convenio):* ' + p2(d.pnpCom) + (ext.length ? '\n' + ext.join('\n') : '') + '\n\n' +
+      '*- Incidencias al inicio del operativo:*\n(1) El operativo comenzó a las ' + d.hIni + ' horas, Panamericana Norte Km. 1196 - Peaje Cancas - Canoas De Punta Sal.\n(2) Se hace uso de los celulares Institucionales para grabar las intervenciones del operativo.\n(3) ' +
+      (d.pnpCom > 0 ? 'Se cuenta con apoyo de ' + p2(d.pnpCom) + ' efectivo(s) policial(es) de acuerdo al convenio.' : 'No se cuenta con apoyo de efectivos policiales de acuerdo al convenio.') + d.incExtra.map(i => '\n(' + (++n) + ') ' + i).join('');
+  }
+  V['can-inicio'] = function () {
+    if (canMiembro()) return ir('cancas');
+    const t = canTurno();
+    const d = t.inicioBorrador || (t.inicio ? JSON.parse(JSON.stringify(t.inicio)) : { fIni: t.dia, hIni: '', fFin: t.dia, hFin: '', personal: [], hayPers: false, hayPol: false, pnpCom: 0, pnpCar: 0, hayInst: false, mpz: 0, senasa: 0, insts: [], incExtra: [] });
+    const guardarB = () => { const tt = canTurno(); tt.inicioBorrador = d; guardarCan(tt); };
+    const fh = (etq, f, h, vf, vh) => '<div><div class="campo tile igual"><small>' + etq + '</small>' + ov(f, 'date', fISO(vf), 'aria-label="Fecha"', 'f') + ov(h, 'time', vh, 'aria-label="Hora"') + '</div><div class="error-txt oculto" id="' + h + '-err"></div></div>';
+    app.innerHTML = top('Reporte inicial', 'Cancas · Inicio de turno', 'cancas') + '<main class="con-pie">' +
+      '<section class="card"><h2>1. Horario y lugar</h2><div class="lugar-fijo">' + ico('lugar', 22) + '<span><small>Lugar fijo</small>' + CAN_LUGAR + '</span></div>' +
+      '<div class="dos">' + fh('Fecha y hora de inicio', 'cFI', 'cHI', d.fIni, d.hIni) + fh('Fecha y hora de término', 'cFF', 'cHF', d.fFin, d.hFin) + '</div>' +
+      '<label style="margin-top:16px">Frecuencia del reporte por hora</label>' + seg('cFrec', FRECS.map(f => [String(f[0]), f[1]]), String(d.frec || 60), 'x5') +
+      '<p class="ayuda" style="margin:10px 0 14px">La puedes cambiar durante el turno. Tu grupo ve la hora de cada corte.</p>' +
+      '<div class="aviso info" style="margin:0"><span><b>Responsable: ' + esc(nombreCompleto(usuario)) + ' · Cell Inst: ' + esc(usuario.telefono) + '</b></span></div></section>' +
+      '<section class="card"><div class="u-head"><h2>2. Inspectores acompañantes</h2>' + tag('info', p2(d.personal.length)) + '</div><p class="pg">¿Cuenta con personal a cargo?</p>' + seg('cPersSN', [['si', 'Sí'], ['no', 'No']], d.hayPers ? 'si' : 'no') +
+      '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '><div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
+      d.personal.map(x => '<div class="persona-a"><span class="avatar c">' + esc(iniciales(x.nombre)) + '</span><div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
+      '<button class="btn chico suave" id="cSinApp" style="margin-top:12px">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button></div></section>' +
+      '<section class="card">' + preg('3. Apoyo policial', 'cPolSN', '¿Se cuenta con PNP de acuerdo al convenio?', d.hayPol) +
+      '<div id="cPolBox"' + (d.hayPol ? '' : ' class="oculto"') + '>' + cantidad('cCom', 'PNP (Convenio)', d.pnpCom) + '</div></section>' +
+      '<section class="card">' + preg('4. Instituciones participantes', 'cInstSN', '¿Cuenta con la presencia de personal de otra institución?', d.hayInst) +
+      '<div id="cInstBox"' + (d.hayInst ? '' : ' class="oculto"') + '>' + '<datalist id="instLista">' + (leer('instituciones') || []).map(i => '<option value="' + esc(i) + '">').join('') + '</datalist><div id="insts"></div><button class="btn chico sec azul-t" id="cInst" style="margin-top:12px">+ Agregar institución</button></div></section>' +
+      '<section class="card"><div class="u-head"><h2>5. Incidencias adicionales</h2>' + tag('info', p2(d.incExtra.length)) + '</div>' +
+      (d.incExtra.length ? d.incExtra.map((x, i) => '<div class="persona-a"><div>(' + (i + 4) + ') ' + esc(x) + '</div><button class="quitar b" data-qinc="' + i + '" aria-label="Quitar incidencia">' + ico('cerrar', 18) + '</button></div>').join('') : '<p class="ayuda">Ninguna incidencia registrada. Agrega una por una para mantener el orden en el reporte.</p>') +
+      '<div class="fila-add"><div class="campo"><input id="cInc" placeholder="Escribe una incidencia…" aria-label="Incidencia"></div><button class="btn" id="cIncAdd">Agregar</button></div></section>' +
+      (t.inicioEnviado ? aviso('info', 'info', 'Ya enviaste el reporte inicial. Si lo corriges, vuelve a enviarlo.') : '') +
+      '</main>' + pie('<button class="btn blanco" id="cVista">Vista previa</button><button class="btn ok" id="cEnv">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s);
+    const insts = $('insts');
+    const filaInst = (n, c) => { const r = document.createElement('div'); r.className = 'dos inst'; r.innerHTML = '<div class="campo"><input class="in" list="instLista" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">' + ico('cerrar', 20) + '</button>'; r.querySelector('.quitar').onclick = () => { r.remove(); leerC(); }; insts.appendChild(r); };
+    d.insts.forEach(i => filaInst(i.n, i.c)); $('cInst').onclick = () => filaInst('', 1);
+    const leerC = () => {
+      d.fIni = fDMY(val('cFI')) || d.fIni; d.hIni = val('cHI'); d.fFin = fDMY(val('cFF')) || d.fFin; d.hFin = val('cHF');
+      d.pnpCom = d.hayPol ? num('cCom') : 0; d.pnpCar = 0; d.mpz = 0; d.senasa = 0;
+      d.insts = d.hayInst ? [...document.querySelectorAll('.inst')].map(r => ({ n: r.querySelector('.in').value.trim(), c: Math.max(0, parseInt(r.querySelector('.ic').value, 10) || 0) })).filter(x => x.n) : [];
+      guardarB();
+    };
+    app.querySelector('main').addEventListener('input', leerC); app.querySelector('main').addEventListener('change', leerC);
+    enlazarSeg(app, (n, x) => { const si = x === 'si';
+      if (n === 'cPersSN') { d.hayPers = si; if (!si) d.personal = []; $('cPersBox').classList.toggle('oculto', !si); }
+      if (n === 'cPolSN') { d.hayPol = si; $('cPolBox').classList.toggle('oculto', !si); }
+      if (n === 'cInstSN') { d.hayInst = si; $('cInstBox').classList.toggle('oculto', !si); }
+      if (n === 'cFrec') d.frec = Number(x);
+      leerC(); });
+    const pintarRes = () => {
+      const q = $('cBus').value.trim().toLowerCase(), ya = new Set(d.personal.map(x => x.su));
+      const lista = (leer('inspectores') || []).filter(i => i.su !== usuario.su && !ya.has(i.su)).sort(porApellido).filter(i => !q || (i.nombres + ' ' + i.apellidos + ' ' + i.su).toLowerCase().indexOf(q) >= 0);
+      $('cRes').innerHTML = lista.slice(0, q ? 20 : 6).map(i => '<button class="res" data-add="' + esc(i.su) + '"><span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('');
+      $('cRes').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const i = (leer('inspectores') || []).find(x => x.su === b.dataset.add); leerC(); d.personal.push({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }); d.personal.sort(porApellido2); guardarB(); V['can-inicio'](); });
+    };
+    $('cBus').oninput = pintarRes; pintarRes(); bajarBases().then(() => { if ($('cRes')) pintarRes(); });
+    app.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => { leerC(); d.personal = d.personal.filter(x => x.su !== b.dataset.quita); guardarB(); V['can-inicio'](); });
+    app.querySelectorAll('[data-qinc]').forEach(b => b.onclick = () => { leerC(); d.incExtra.splice(Number(b.dataset.qinc), 1); guardarB(); V['can-inicio'](); });
+    $('cIncAdd').onclick = () => { const x = val('cInc').replace(/\s+/g, ' '); if (!x) return toast('Escribe la incidencia.'); leerC(); d.incExtra.push(x); guardarB(); V['can-inicio'](); };
+    $('cSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Sus cantidades las sumas tú en el reporte por hora.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
+      '<label for="sSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="sOk">Agregar</button></div>', v => {
+      v.querySelector('#sOk').onclick = () => {
+        const n = v.querySelector('#sNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#sSU').value.replace(/\D/g, '');
+        if (!n || su.length !== 6) return toast('Escribe el nombre completo y los 6 dígitos del código SU.');
+        leerC(); d.personal.push({ su: 'SU' + su, nombre: n, sinApp: true }); d.personal.sort(porApellido2); guardarB(); v.remove(); V['can-inicio']();
+      };
+    });
+    const final = () => {
+      leerC();
+      campoErr('cHI', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('cHF', d.hFin ? '' : 'Escribe la hora de término.');
+      if (!d.hIni || !d.hFin || !d.fIni || !d.fFin) throw new Error('Completa las fechas y horas del turno.');
+      if (d.fFin === d.fIni && d.hFin < d.hIni) { const f = new Date(fISO(d.fIni) + 'T12:00:00'); f.setDate(f.getDate() + 1); d.fFin = fecha(f); }
+      if (d.hayPol && !d.pnpCom) throw new Error('Escribe cuántos efectivos de la PNP hay, o marca "No".');
+      if (d.hayInst && !d.insts.length) throw new Error('Agrega la institución y su personal, o marca "No".');
+      return { fIni: d.fIni, hIni: d.hIni, fFin: d.fFin, hFin: d.hFin, frec: Number(d.frec) || 60, personal: d.personal, pnpCom: d.pnpCom, pnpCar: d.pnpCar, mpz: d.mpz, senasa: d.senasa, insts: d.insts, incExtra: d.incExtra,
+        resp: { su: usuario.su, nombre: nombreCompleto(usuario), tel: usuario.telefono } };
+    };
+    $('cVista').onclick = () => { try { const f = final(); const tt = canTurno(); tt.inicio = f; guardarCan(tt); vistaWsp('Reporte inicial · Cancas', textoCanInicio(f), () => enviarCanInicio()); } catch (e) { toast(e.message); irAlError(); } };
+    $('cEnv').onclick = () => { try { const f = final(); const tt = canTurno(); tt.inicio = f; guardarCan(tt); enviarCanInicio(); } catch (e) { toast(e.message); irAlError(); } };
+  };
+  function enviarCanInicio() {
+    const tt = canTurno(); tt.inicioBorrador = null; tt.inicioEnviado = true;
+    if (tt.inicio.personal.length || canGrupo()) tt.grupoPendiente = true;
+    guardarCan(tt); syncCan();
+    enviarWhatsApp('Cancas', 'Reporte de inicio', textoCanInicio(tt.inicio)); ir('cancas');
+  }
+
+  // ---------- Cancas: reporte por hora ----------
+  function textoCanHora(d) {
+    const f = x => '*' + x[2] + ':* ' + p2(d.q[x[0]]);
+    return '*Intervenciones conformes y actas de control impuestas, por horas:*\n\nDe ' + d.desde + ' a ' + d.hasta + ' horas\n\n' + CAN_IC.map(f).join('\n') + '\n\n*ANC:*\n' + CAN_AC.map(f).join('\n') +
+      '\n\n*TOTAL DE INTERVENCIONES:* ' + p2(totalCorteCan(d.q)) + '\n\n*Observación:*\n' + d.obs + (/[.!]$/.test(d.obs) ? '' : '.');
+  }
+  V['can-hora'] = function () {
+    if (canMiembro()) return ir('cancas');
+    const t = canTurno(), g = canGrupo() && canGrupo().soyResponsable ? canGrupo() : null;
+    if (!t.inicioEnviado) { app.innerHTML = top('Reporte por hora', 'Cancas · Corte horario', 'cancas') + '<main>' + vacio('tarea', 'Primero envía el reporte inicial', 'Los cortes empiezan a la hora de inicio del turno.', 'ambar', '<button class="btn" data-ir="can-inicio">Ir al reporte inicial' + ico('seguir', 20) + '</button>') + '</main>' + nav('inicio'); return; }
+    const sig = corteSiguiente(t);
+    const d = t.horaBorrador || { q: {}, hayAc: false, obsTipo: 'Baja afluencia vehicular', obsOtro: '' };
+    d.desde = sig.desde; d.hasta = sig.hasta;
+    const guardarB = () => { const tt = canTurno(); tt.horaBorrador = d; guardarCan(tt); };
+    const obsOps = ['Baja afluencia vehicular', 'Ninguna', 'Otros'];
+    const apsG = g ? aportesDe(g, d.desde, d.hasta) : [], delGrupo = sumarQCan({}, apsG), grupoAc = CAN_AC.reduce((s, x) => s + delGrupo[x[0]], 0);
+    const stepperG = (k, l, v) => !g ? stepper(k, l, v) : stepper(k, l, v).replace('<span>' + l + '</span>', '<span>' + l + '<small class="grp" id="gq_' + k + '"></small></span>');
+    const reH = v => '<label class="campo tile igual"><small>' + (v === 'hDe' ? 'Desde' : 'Hasta') + '</small>' + ov(v, 'time', v === 'hDe' ? d.desde : d.hasta, 'readonly tabindex="-1"') + '</label>';
+    app.innerHTML = top('Reporte por hora', 'Cancas · Corte horario', 'cancas') + '<main class="con-pie">' +
+      '<div class="total-azul"><div><b>' + (g ? 'Total general del corte' : 'Total de intervenciones') + '</b><small id="hTotDet">Calculado automáticamente</small></div><span id="hTot">00</span></div>' +
+      (g ? personalCorteCan(g, d.desde, d.hasta) : '') +
+      '<section class="card"><h2 style="margin-bottom:12px">Rango de tiempo</h2>' + seg('hFrec', FRECS.map(f => [String(f[0]), f[1]]), String(frecDe(t)), 'x5') +
+      '<div class="dos" style="margin-top:12px">' + reH('hDe') + reH('hA') + '</div>' +
+      '<button class="btn chico sec azul-t" id="hCambiar" style="margin-top:12px">Cambiar horas de este corte</button>' +
+      '<div class="aviso pend" style="margin:12px 0 0">' + ico('alarma', 20) + '<span>La app avisa 3 minutos antes del corte' + (g ? ', a ti y a tu grupo' : '') + '. Pon también una alarma en tu teléfono para las <b>' + esc(sumaMin(d.hasta, -3)) + ' horas</b>: con el teléfono bloqueado, el aviso puede llegar tarde.</span></div>' + botonAvisos() + '</section>' +
+      '<section class="card"><h2>' + 'Actas conformes (AC)' + '</h2>' + (g ? '<p class="ayuda">Pon tus cantidades. Debajo de cada apartado se suma lo que ya envió tu personal.</p>' : '') + CAN_IC.map(x => stepperG(x[0], x[1], d.q[x[0]])).join('') + '</section>' +
+      '<section class="card">' + preg('Actas no conformes (ANC)', 'hAcSN', '¿Cuenta con actas no conformes?', d.hayAc) +
+      '<div id="hAcBox"' + (d.hayAc ? '' : ' class="oculto"') + '>' + CAN_AC.map(x => stepperG(x[0], x[1], d.q[x[0]])).join('') + '</div>' + (g && !d.hayAc && grupoAc ? '<p class="ayuda" id="hAcGrupo" style="margin-top:10px">Tu personal registró ' + p2(grupoAc) + ' acta(s) no conforme(s): ya están en el total.</p>' : '') + '</section>' +
+      '<section class="card"><h2>Observación</h2><div class="obs-ops">' + obsOps.map(o => '<button type="button" data-obs="' + o + '" class="' + (d.obsTipo === o ? 'on' : '') + '">' + o + '</button>').join('') + '</div>' +
+      '<div id="hOtroBox"' + (d.obsTipo === 'Otros' ? '' : ' class="oculto"') + '><div class="campo" style="margin-top:12px"><input id="hOtro" placeholder="Especificar observación" aria-label="Especificar observación" value="' + esc(d.obsOtro) + '"></div><div class="error-txt oculto" id="hOtro-err"></div></div></section>' +
+      (t.horas.length ? '<section class="card"><h2>Cortes enviados (' + t.horas.length + ')</h2>' + t.horas.slice().reverse().map((x, i) => '<div class="corte"><span><b>' + esc(x.desde) + ' a ' + esc(x.hasta) + ' horas</b><small>' + p2(totalCorteCan(x.q)) + ' intervenciones</small></span>' + (i === 0 && !t.partes.length ? '<button class="link rojo" id="hDeshacer">Deshacer</button>' : tag('ok', 'Enviado')) + '</div>').join('') + '</section>' : '') +
+      '</main>' + pie('<button class="btn blanco" id="hVista">Vista previa</button><button class="btn ok" id="hEnv">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s);
+    let totH = null;
+    const leerH = () => {
+      CAN_ALL.forEach(x => { d.q[x[0]] = Math.max(0, parseInt(($('q_' + x[0]) || {}).value, 10) || 0); });
+      if (!d.hayAc) CAN_AC.forEach(x => { d.q[x[0]] = 0; });
+      d.desde = val('hDe'); d.hasta = val('hA'); d.obsOtro = val('hOtro');
+      const n = totalCorteCan(g ? sumarQCan(d.q, apsG) : d.q); ponerNumero($('hTot'), p2(n), totH, n); totH = n; guardarB();
+      if (g) {
+        CAN_ALL.forEach(x => { const e = $('gq_' + x[0]); if (e) e.textContent = delGrupo[x[0]] ? '+' + delGrupo[x[0]] + ' del personal = ' + (d.q[x[0]] + delGrupo[x[0]]) : ''; });
+        $('hTotDet').textContent = 'Tú: ' + p2(totalCorteCan(d.q)) + ' · Personal: ' + p2(totalCorteCan(delGrupo)) + ' (' + apsG.length + (apsG.length === 1 ? ' envió' : ' enviaron') + ')';
+      }
+    };
+    app.querySelector('main').addEventListener('input', leerH); leerH();
+    enlazarSeg(app, (n, x) => {
+      if (n === 'hFrec') {
+        const nueva = Number(x); if (nueva === frecDe(t)) return;
+        ventana(cabHoja('reloj', 'Cambiar la frecuencia', '<b class="t">El reporte por hora pasará a ser ' + frecTxt(nueva) + '.</b> El próximo corte será de ' + esc(d.desde) + ' a ' + esc(sumaMin(d.desde, nueva)) + ' horas.' + (g ? ' Tu grupo verá el cambio y el nuevo corte.' : '')) +
+          '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="fCam">Cambiar</button></div>', w => {
+          w.querySelector('[data-cerrar]').addEventListener('click', () => V['can-hora']());
+          w.querySelector('#fCam').onclick = () => { const tt = canTurno(); tt.inicio.frec = nueva; tt.horaBorrador = d; guardarCan(tt); w.remove(); toast('Frecuencia: ' + frecTxt(nueva) + '.'); V['can-hora'](); };
+        });
+        return;
+      }
+      if (n === 'hAcSN') { d.hayAc = x === 'si'; $('hAcBox').classList.toggle('oculto', !d.hayAc); leerH(); }
+    });
+    app.querySelectorAll('[data-obs]').forEach(b => b.onclick = () => { d.obsTipo = b.dataset.obs; app.querySelectorAll('[data-obs]').forEach(y => y.classList.toggle('on', y === b)); $('hOtroBox').classList.toggle('oculto', d.obsTipo !== 'Otros'); guardarB(); });
+    enlazarAvisos();
+    const final = () => {
+      leerH();
+      if (!/^\d{2}:\d{2}$/.test(d.desde) || !/^\d{2}:\d{2}$/.test(d.hasta)) throw new Error('Escribe el rango del corte.');
+      if (d.obsTipo === 'Otros' && !d.obsOtro) campoErr('hOtro', 'Escribe la observación.');
+      if (d.obsTipo === 'Otros' && !d.obsOtro) throw new Error('Escribe la observación.');
+      const aps = g ? aportesDe(g, d.desde, d.hasta) : [];
+      return { id: nid(), desde: d.desde, hasta: d.hasta, q: sumarQCan(d.q, aps), propio: Object.assign({}, d.q), aportes: aps.map(a => ({ su: a.su, nombre: a.nombre, q: a.q })), obs: d.obsTipo === 'Otros' ? d.obsOtro : d.obsTipo };
+    };
+    // Si falta alguien del grupo, el responsable decide si espera o envía con lo que llegó
+    const siFaltan = alSeguir => {
+      const faltan = g ? g.miembros.filter(m => m.estado === 'en_grupo' && !aportesDe(g, d.desde, d.hasta).some(a => a.su === m.su)) : [];
+      if (!faltan.length) return alSeguir();
+      ventana(cabHoja('reloj', 'Faltan cantidades', '<b class="t">Aún no envían: ' + faltan.map(m => esc(m.nombre)).join(', ') + '.</b> Puedes esperar o enviar el corte con lo que llegó.', 'ambar') + '<div class="btn-row"><button class="btn sec" data-cerrar>Esperar</button><button class="btn ok" id="fSeg" style="font-size:14px;padding:0 4px">Enviar con lo que llegó</button></div>', w => { w.querySelector('#fSeg').onclick = () => { w.remove(); alSeguir(); }; });
+    };
+    // Aviso si el corte aún no termina (por ejemplo, enviar a las 10:46 el corte de 11:00 a 12:00)
+    const siNoTermina = alSeguir => {
+      const n = minDe(horaTxt()), ini = minDe(d.desde), fin = minDe(d.hasta), dur = (fin - ini + 1440) % 1440 || 1440, falta = (fin - n + 1440) % 1440;
+      if (!falta || falta > dur + 120) return alSeguir();
+      ventana(cabHoja('espera', 'El corte aún no termina', '<b class="t">El corte de ' + esc(d.desde) + ' a ' + esc(d.hasta) + ' horas termina en ' + (falta >= 60 ? Math.floor(falta / 60) + ' h ' + (falta % 60) + ' min' : falta + ' min') + '.</b> Si lo envías ahora, las intervenciones de lo que falta irán en el corte siguiente.', 'ambar') +
+        '<div class="btn-row"><button class="btn sec" data-cerrar>Esperar</button><button class="btn" id="nSeg">Enviar igual</button></div>', w => { w.querySelector('#nSeg').onclick = () => { w.remove(); alSeguir(); }; });
+    };
+    const enviar = f => { const tt = canTurno(); tt.horas.push(f); tt.horaBorrador = null; tt.corteManual = null; guardarCan(tt); enviarWhatsApp('Cancas', 'Reporte por hora · ' + f.desde + ' a ' + f.hasta, textoCanHora(f)); toast('Corte enviado.'); V['can-hora'](); };
+    $('hVista').onclick = () => { try { const f = final(); vistaWsp('Reporte por hora · Cancas', textoCanHora(f), () => siNoTermina(() => siFaltan(() => enviar(f)))); } catch (e) { toast(e.message); irAlError(); } };
+    $('hEnv').onclick = () => { try { const f = final(); siNoTermina(() => siFaltan(() => enviar(f))); } catch (e) { toast(e.message); irAlError(); } };
+    $('hCambiar').onclick = () => ventana(cabHoja('reloj', 'Cambiar horas de este corte', 'Los cortes siguientes seguirán la frecuencia (' + frecTxt(frecDe(t)) + ') desde la nueva hora de término.' + (g ? ' Tu grupo verá el nuevo rango.' : '')) + '<div class="dos" style="margin-top:14px">' + tile('cDe', 'Desde', d.desde) + tile('cA', 'Hasta', d.hasta) + '</div>' +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="cOk">Guardar</button></div>', w => {
+      w.querySelector('#cOk').onclick = () => {
+        const de = w.querySelector('#cDe').value, a = w.querySelector('#cA').value;
+        if (!/^\d{2}:\d{2}$/.test(de) || !/^\d{2}:\d{2}$/.test(a)) return toast('Escribe las dos horas.');
+        if (de === a) return toast('La hora de inicio y la de término no pueden ser iguales.');
+        const tt = canTurno(); tt.corteManual = { desde: de, hasta: a }; tt.horaBorrador = d; guardarCan(tt); w.remove(); toast('Horas del corte cambiadas.'); V['can-hora']();
+      };
+    });
+    if ($('hDeshacer')) $('hDeshacer').onclick = () => {
+      const ult = t.horas[t.horas.length - 1];
+      ventana(cabHoja('actualizar', 'Deshacer el último corte', '<b class="t">El corte de ' + esc(ult.desde) + ' a ' + esc(ult.hasta) + ' horas volverá a quedar pendiente, con sus cantidades, para que lo corrijas y lo envíes de nuevo.</b> El mensaje que ya salió por WhatsApp no se borra: avisa en el grupo que enviarás la corrección.', 'rojo') +
+        '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="dOk">Deshacer</button></div>', w => {
+        w.querySelector('#dOk').onclick = () => {
+          const tt = canTurno(), x = tt.horas.pop();
+          const obsOps = ['Baja afluencia vehicular', 'Ninguna'];
+          tt.horaBorrador = { q: Object.assign({}, x.propio || x.q), hayAc: hayAnc(x.propio || x.q), obsTipo: obsOps.indexOf(x.obs) >= 0 ? x.obs : 'Otros', obsOtro: obsOps.indexOf(x.obs) >= 0 ? '' : x.obs };
+          tt.corteManual = { desde: x.desde, hasta: x.hasta }; guardarCan(tt); w.remove(); toast('Corte de ' + x.desde + ' a ' + x.hasta + ' listo para corregir.'); V['can-hora']();
+        };
+      });
+    };
+    if (g) {
+      // El rango que elige el responsable es el que llena su personal
+      let tRango = null;
+      const publicar = () => { clearTimeout(tRango); tRango = setTimeout(() => {
+        const gg = canGrupo(); if (!/^\d{2}:\d{2}$/.test(d.desde) || !/^\d{2}:\d{2}$/.test(d.hasta) || !navigator.onLine) return;
+        if (gg && gg.corte && gg.corte.desde === d.desde && gg.corte.hasta === d.hasta && gg.frec === frecDe(t)) return;
+        api('canRango', { token, desde: d.desde, hasta: d.hasta, frec: frecDe(t) }).then(r => { guardarCanGrupo(r.grupo); }).catch(() => {});
+      }, 800); };
+      publicar(); $('hDe').addEventListener('change', publicar); $('hA').addEventListener('change', publicar);
+      const recordar = async su => {
+        await api('grupoRecordar', { token, apartado: 'cancas', su }); toast('Le aparecerá el recordatorio al abrir la app.');
+        const tl = telDe(su); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, envía tus cantidades del corte de ' + d.desde + ' a ' + d.hasta + ' horas en InspectApp (Cancas).'), '_blank');
+        await syncCan(); V['can-hora']();
+      };
+      enlazarActualizar('hAct', syncCan, () => V['can-hora']());
+      app.querySelectorAll('[data-insp]').forEach(b => b.onclick = () => verInspCorteCan(canGrupo() || g, b.dataset.insp, d.desde, d.hasta, recordar));
+      const firma = JSON.stringify(g);
+      syncCan().then(() => { const g2 = canGrupo(); if (location.hash === '#can-hora' && JSON.stringify(g2) !== firma && !document.querySelector('.velo') && !(document.activeElement && document.activeElement.matches('input'))) V['can-hora'](); });
+    }
+  };
+
+  // ---------- Cancas: reporte de término ----------
+  // Rutas del término: cada par de la lista de rutas, una sola vez, con "y Vv."
+  const rutasCan = () => { const vistos = new Set(), r = []; RUTAS.forEach(x => { const k = x.split(' - ').map(s => s.trim()).sort().join('|'); if (!vistos.has(k)) { vistos.add(k); r.push(x + ' y Vv.'); } }); return r; };
+  function textoCanTermino(ini, h, c) {
+    const s = k => sumaCan(h, k), AC = CAN_IC.reduce((t, x) => t + s(x[0]), 0), ANC = CAN_AC.reduce((t, x) => t + s(x[0]), 0);
+    const cods = (c.hayCod ? c.cods : []).filter(x => x.c).map((x, i) => (i + 1) + '. ' + x.c.replace(/\s+/g, ' ').trim() + ': ' + p2(x.n));
+    const insts = [['PNP Convenio', ini.pnpCom]].concat(ini.insts.map(i => [i.n, i.c]));
+    const obs = [...new Set(h.map(x => x.obs).filter(o => o && o !== 'Ninguna'))].map(o => o.replace(/[.\s]+$/, ''));
+    const resp = ordenPersonal(ini)[0];
+    const inc = ['El operativo inició a las ' + ini.hIni + ' horas del día ' + ini.fIni, 'El término del operativo fue a las ' + c.hFin + ' horas del día ' + ini.fFin,
+      'No se registraron agresiones verbales por parte de los pasajeros del vehículo al cual se le intervino.', 'No se registraron agresiones físicas.',
+      'Todas las Intervenciones realizadas durante el operativo de fiscalización fueron registradas en el aplicativo FISCAMOVIL.',
+      ini.pnpCom > 0 ? 'Se contó con apoyo policial de ' + p2(ini.pnpCom) + ' efectivo(s) de la PNP de acuerdo al convenio.' : 'No se contó con apoyo Policial.']
+      .concat(obs.map(o => o + '.')).concat([DIRECTIVA_CAN, CELULAR]);
+    return '*UD TUMBES INFORMA*\n\n*TÉRMINO DE OPERATIVO DE FISCALIZACIÓN AL TRANSPORTE TERRESTRE DE MERCANCIAS Y PASAJEROS EN LA VIA NACIONAL*\n\n' +
+      '-Fecha: *' + ini.fIni + '*\n-Inicio: *' + ini.hIni + ' horas*\n-Fecha: *' + ini.fFin + '*\n-Término: *' + c.hFin + ' horas*\n\n' +
+      '*- Ubicación:* ' + CAN_UBIC + '\n\n*- Ciudad:* Tumbes\n\n*- Rutas fiscalizadas:*\n' + c.rutas.map(r => '- ' + r).join('\n') + '\n\n' +
+      '*- Responsable del Operativo:*\n- ' + apNom(resp.su, resp.nombre) + ' (Insp.)\nCel ' + cel51(ini.resp.tel) + '\n\n' +
+      '*Personal Operativo:*\n' + ordenPersonal(ini).map(x => '- ' + apNom(x.su, x.nombre) + ' (Insp)').join('\n') + '\n\n' +
+      '*- RESULTADOS:*\n\n*ACTAS CONFORMES (AC): ' + p2(AC) + '*\n' +
+      [['AC TTP REGULAR', 'acReg'], ['AC TTM Nacional', 'acNac'], ['AC TTP Turistico', 'acTur'], ['AC TTP Trabajadores', 'acTra'], ['AC TTM Internacional', 'acTtmI'], ['AC TTP Internacional', 'acTtpI'], ['AC TTM Otros.', 'acOtr'], ['AC TTM Matpel', 'acMat']].map(x => '  ' + x[0] + ': ' + p2(s(x[1]))).join('\n') + '\n\n' +
+      '*ACTAS NO CONFORMES* *(ANC) : ' + p2(ANC) + '*\n\n' +
+      [['ANC TTP Informal', 'ncTtpInf'], ['ANC TTM Informal', 'ncTtmInf'], ['ANC TTM Nacional', 'ncTtmNac'], ['ANC TTM Internacional', 'ncTtmInt'], ['ANC TTP Regular', 'ncTtpReg'], ['ANC TTP Turístico', 'ncTtpTur'], ['ANC TT Trabajadores', 'ncTtpTra']].map(x => '  ' + x[0] + ': ' + p2(s(x[1]))).join('\n') + '\n\n' +
+      '*CODIGOS DE INFRACCIONES:*' + cods.map(x => '\n' + x).join('') + '\n\n' +
+      '*Total de Intervenciones (AC+ANC): ' + p2(AC + ANC) + '*\n\n' +
+      '*Medidas Preventivas*\n\nRetención de placas = ' + p2(c.retPla) + '\nRetencion de una licencia de conducir = ' + p2(c.retLic) + '\n\n' +
+      '*Instituciones participantes:* ' + p2(insts.filter(x => x[1] > 0).length) + '\n\n' + insts.map(x => '- ' + x[0] + ': ' + p2(x[1])).join('\n') + '\n\n' +
+      '*Incidencias durante el operativo.*\n' + inc.map((x, i) => '(' + (i + 1) + ') ' + x).join('\n');
+  }
+  V['can-termino'] = function () {
+    if (canMiembro()) return ir('cancas');
+    const t = canTurno(), ini = t.inicio, h = t.horas;
+    if (!ini || !t.inicioEnviado) { app.innerHTML = top('Reporte de término', 'Cancas · Cierre de turno', 'cancas') + '<main>' + vacio('tarea', 'Primero envía el reporte inicial', 'El término usa las horas, el personal y las instituciones del inicio.', 'ambar', '<button class="btn" data-ir="can-inicio">Ir al reporte inicial' + ico('seguir', 20) + '</button>') + '</main>' + nav('inicio'); return; }
+    const c = Object.assign({ hFin: ini.hFin, rutas: [], retPla: 0, retLic: 0, hayCod: false, cods: [{ c: '', n: 1 }] }, t.cierre || {});
+    const s = k => sumaCan(h, k), AC = CAN_IC.reduce((x, y) => x + s(y[0]), 0), ANC = CAN_AC.reduce((x, y) => x + s(y[0]), 0);
+    const lista = rutasCan().concat(c.rutas.filter(r => rutasCan().indexOf(r) < 0));
+    app.innerHTML = top('Reporte de término', 'Cancas · Cierre de turno', 'cancas') + '<main class="con-pie">' +
+      '<section class="card"><div class="total-c"><div><small class="t">Total de intervenciones (AC+ANC)</small><small>Suma de ' + h.length + ' corte(s) enviados.</small></div><b>' + p2(AC + ANC) + '</b></div><div class="dos" style="gap:8px"><div class="kpi4 ch"><b>' + p2(AC) + '</b><small>Actas conformes (AC)</small></div><div class="kpi4 ch"><b>' + p2(ANC) + '</b><small>Actas no conformes (ANC)</small></div></div></section>' +
+      '<section class="card"><h2 style="margin-bottom:12px">Hora de término</h2>' + tileCambiar('tHF', 'Hora de término', c.hFin) + '<p class="ayuda">Sale del reporte inicial. Cámbiala si el operativo terminó a otra hora.</p></section>' +
+      '<section class="card"><div class="u-head"><h2>Rutas fiscalizadas</h2>' + tag('info', p2(c.rutas.length)) + '</div><p class="pg">Marca las rutas que fiscalizaste en el turno.</p><div class="obs-ops" id="tRutas">' + lista.map(r => '<button type="button" data-ruta="' + esc(r) + '" class="' + (c.rutas.indexOf(r) >= 0 ? 'on' : '') + '">' + esc(r) + '</button>').join('') + '</div></section>' +
+      '<section class="card"><h2>Medidas preventivas</h2>' + cantidad('tPla', 'Retención de placas', c.retPla) + cantidad('tLic', 'Retención de licencias de conducir', c.retLic) + '</section>' +
+      '<section class="card">' + preg('Códigos de infracción', 'tCodSN', '¿Se registraron infracciones?', c.hayCod) +
+      '<div id="tCodBox"' + (c.hayCod ? '' : ' class="oculto"') + '><div id="tCods"></div><button class="btn chico suave" id="tCodMas" style="margin-top:12px">+ Agregar</button></div></section>' +
+      '</main>' + pie('<button class="btn blanco" id="tVista">Vista previa</button><button class="btn ok" id="tEnv">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s), cods = $('tCods');
+    const filaCod = x => { const r = document.createElement('div'); r.className = 'dos inst cod'; r.innerHTML = '<div class="campo"><input class="cc" placeholder="Ej. C.4c 42.1.11" aria-label="Código" value="' + esc(x.c) + '"></div><div class="campo"><input class="cn" type="number" min="1" inputmode="numeric" value="' + (x.n || 1) + '"></div><button class="quitar" aria-label="Quitar">' + ico('cerrar', 20) + '</button>'; r.querySelector('.quitar').onclick = () => { r.remove(); leerT(); }; cods.appendChild(r); };
+    c.cods.forEach(filaCod); $('tCodMas').onclick = () => filaCod({ c: '', n: 1 });
+    const leerT = () => {
+      c.hFin = val('tHF') || ini.hFin; c.retPla = num('tPla'); c.retLic = num('tLic');
+      c.cods = [...cods.querySelectorAll('.cod')].map(r => ({ c: r.querySelector('.cc').value.trim(), n: Math.max(1, parseInt(r.querySelector('.cn').value, 10) || 1) }));
+      if (!c.cods.length) c.cods = [{ c: '', n: 1 }];
+      c.rutas = [...app.querySelectorAll('[data-ruta].on')].map(b => b.dataset.ruta);
+      const tt = canTurno(); tt.cierre = c; guardarCan(tt);
+    };
+    app.querySelector('main').addEventListener('input', leerT);
+    app.querySelectorAll('[data-ruta]').forEach(b => b.onclick = () => { b.classList.toggle('on'); leerT(); const tg = app.querySelector('#tRutas').parentNode.querySelector('.tag'); if (tg) tg.textContent = p2(c.rutas.length); });
+    enlazarSeg(app, (n, x) => { if (n === 'tCodSN') { c.hayCod = x === 'si'; $('tCodBox').classList.toggle('oculto', !c.hayCod); } leerT(); });
+    leerT();
+    const enviar = () => {
+      const tt = canTurno(); tt.partes = [1]; guardarCan(tt);
+      enviarWhatsApp('Cancas', 'Reporte de término', textoCanTermino(ini, h, c));
+      ventana('<div class="invit"><span class="ii verde">' + ico('ok_circulo', 38) + '</span><h3>Término enviado</h3><p>¿Terminar el turno? Se borrarán los datos del turno de este celular. El historial se conserva.</p></div><div class="btn-row"><button class="btn sec" data-cerrar>Todavía no</button><button class="btn rojo" id="tFin">Terminar turno</button></div>', w => {
+        w.querySelector('#tFin').onclick = () => { if (canGrupo() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token, apartado: 'cancas' }).catch(() => {}); guardar('can_grupo', null); guardar('can_turno', null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('cancas'); };
+      });
+    };
+    const validar = () => {
+      leerT();
+      if (!c.rutas.length) { app.querySelector('#tRutas').scrollIntoView({ block: 'center' }); throw new Error('Marca al menos una ruta fiscalizada.'); }
+      if (c.hayCod && !c.cods.some(x => x.c)) { const p = cods.querySelector('.campo'); if (p) p.classList.add('err'); throw new Error('Escribe al menos un código, o marca "No".'); }
+    };
+    $('tVista').onclick = () => { try { validar(); vistaWsp('Reporte de término · Cancas', textoCanTermino(ini, h, c), enviar); } catch (e) { toast(e.message); irAlError(); } };
+    $('tEnv').onclick = () => { try { validar(); enviar(); } catch (e) { toast(e.message); irAlError(); } };
+  };
+
   // ---------- Historial ----------
   V.historial = async function (id) {
     const pintar = () => {
@@ -2316,13 +2845,13 @@
     if (token && usuario && RUTA_FUNC(ruta) && !puede(RUTA_FUNC(ruta))) { toast('Ese apartado no está habilitado para ti.'); return ir('inicio'); }
     if (token && usuario && usuario.estado === 'habilitado') {
       const op = operativoActivo(), ap = apartadoDe(ruta);
-      if (op && ap && ap !== op) { toast('Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.'); return ir(op === 'ter' ? 'terminales' : 'cebaf'); }
+      if (op && ap && ap !== op) { toast('Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.'); return ir(rutaOp(op)); }
     }
     const sentido = sentidoDe(location.hash);
     window.scrollTo(0, 0);
     V[ruta](param);
     entrar(sentido);
-    try { avisoCorte(); } catch (e) { }
+    try { avisoCorte(); avisoCorteCan(); } catch (e) { }
     if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); syncGrupo().then(revisarInvitacion); }
   }
   async function salir() {
