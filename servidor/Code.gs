@@ -48,6 +48,11 @@ const COL_C = ['tipo', 'nombre', 'actualizado', 'por'];
 // Lista inicial de rutas (la aprobada); el administrador puede cambiarla desde el panel
 const RUTAS_INICIALES = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'Lima - Tumbes', 'Tumbes - Chiclayo', 'Chiclayo - Tumbes', 'Tumbes - Trujillo', 'Trujillo - Tumbes', 'Tumbes - Ancash', 'Ancash - Tumbes'];
 const COL_I = ['id', 'grupo', 'su', 'nombre', 'registradoPor', 'datos', 'borrado', 'actualizado'];
+// Fotos de perfil: una miniatura para las listas y la foto grande, que solo se entrega al tocarla.
+// Van como texto en la hoja (una celda admite 50 000 caracteres, por eso la grande se parte en varias).
+const HOJA_FOTOS = 'Fotos';
+const COL_F = ['su', 'version', 'actualizado', 'mini', 'g1', 'g2', 'g3', 'g4'];
+const FOTO_PARTES = 4, FOTO_TROZO = 45000, FOTO_MINI_MAX = 16000;
 const CARGOS = ['Inspector', 'Jefe de grupo'];
 const SEDES = ['Tumbes', 'Piura', 'Lima', 'Tacna'];
 // Apartados que el administrador puede quitar a un inspector (por defecto, todos habilitados)
@@ -57,7 +62,7 @@ const ITERACIONES = 500;
 /** Ejecútala una vez desde el editor: crea las pestañas y pide los permisos. */
 function configurar() {
   const ss = SpreadsheetApp.getActive();
-  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I], [HOJA_CATALOGO, COL_C], [HOJA_CRONO, COL_R], [HOJA_CORTES, COL_K]].forEach(function (par) {
+  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I], [HOJA_CATALOGO, COL_C], [HOJA_CRONO, COL_R], [HOJA_CORTES, COL_K], [HOJA_FOTOS, COL_F]].forEach(function (par) {
     asegurarHoja(par[0], par[1]);
   });
   const h0 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
@@ -165,6 +170,55 @@ const ACCIONES = {
     const salt = Utilities.getUuid();
     escribir(u._fila, { hash: hashClave(p.nueva, salt), salt: salt, actualizado: new Date() });
     return {};
+  },
+
+  // ---------- Foto de perfil ----------
+  guardarFoto: function (p) {
+    const u = habilitado(p.token);
+    const mini = fotoValida(p.mini, FOTO_MINI_MAX), grande = fotoValida(p.grande, FOTO_PARTES * FOTO_TROZO);
+    const h = asegurarHoja(HOJA_FOTOS, COL_F), version = 'v' + Date.now();
+    // La letra F inicial evita que la hoja interprete el texto como fórmula o número
+    const fila = ["'" + u.su, version, new Date(), 'F' + mini];
+    for (let i = 0; i < FOTO_PARTES; i++) { const t = grande.substr(i * FOTO_TROZO, FOTO_TROZO); fila.push(t ? 'F' + t : ''); }
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const n = filaFoto(u.su);
+      if (n) h.getRange(n, 1, 1, fila.length).setValues([fila]); else h.appendRow(fila);
+    } finally { lock.releaseLock(); }
+    return { v: version };
+  },
+
+  // Cada uno quita la suya; el administrador puede quitar la de cualquiera
+  quitarFoto: function (p) {
+    const yo = habilitado(p.token), su = p.su ? normalizaSU(p.su) : yo.su;
+    if (su !== yo.su && yo.rol !== 'administrador') throw err('Solo el administrador puede quitar la foto de otro usuario.');
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try { const n = filaFoto(su); if (n) hoja(HOJA_FOTOS).deleteRow(n); } finally { lock.releaseLock(); }
+    return {};
+  },
+
+  // Miniaturas de los códigos pedidos. Si el celular ya tiene la versión actual, no se vuelve a enviar.
+  fotos: function (p) {
+    const yo = habilitado(p.token), h = asegurarHoja(HOJA_FOTOS, COL_F), n = h.getLastRow() - 1;
+    const filas = {}, visibles = {}, res = {};
+    if (n > 0) h.getRange(2, 1, n, 2).getValues().forEach(function (f, i) { filas[String(f[0])] = { fila: i + 2, v: String(f[1]) }; });
+    todos(HOJA_USUARIOS).forEach(function (u) { if (u.estado === 'habilitado' || yo.rol === 'administrador') visibles[u.su] = true; });
+    (Array.isArray(p.pedidos) ? p.pedidos : []).slice(0, 60).forEach(function (x) {
+      const su = normalizaSU(x && x.su), f = visibles[su] ? filas[su] : null;
+      if (!f) { res[su] = { v: '' }; return; }
+      res[su] = { v: f.v };
+      if (f.v !== String(x.v || '')) res[su].mini = String(h.getRange(f.fila, 4).getValue()).slice(1);
+    });
+    return { fotos: res };
+  },
+
+  fotoGrande: function (p) {
+    const yo = habilitado(p.token), su = normalizaSU(p.su), u = buscar(HOJA_USUARIOS, 'su', su);
+    asegurarHoja(HOJA_FOTOS, COL_F);
+    const n = u && (u.estado === 'habilitado' || yo.rol === 'administrador') ? filaFoto(su) : 0;
+    if (!n) throw err('Este usuario ya no tiene foto.');
+    const f = hoja(HOJA_FOTOS).getRange(n, 1, 1, COL_F.length).getValues()[0];
+    return { v: String(f[1]), grande: f.slice(4).map(function (t) { return String(t).slice(1); }).join('') };
   },
 
   listarUsuarios: function (p) {
@@ -601,6 +655,8 @@ const ACCIONES = {
       todos(HOJA_SESIONES).filter(function (s) { return s.su === u.su; }).forEach(function (s) {
         hoja(HOJA_SESIONES).getRange(s._fila, COL_S.indexOf('su') + 1).setValue("'" + n);
       });
+      asegurarHoja(HOJA_FOTOS, COL_F);
+      const ff = filaFoto(u.su); if (ff) hoja(HOJA_FOTOS).getRange(ff, 1).setValue("'" + n);
     }
     if (p.claveTemporal) {
       if (String(p.claveTemporal).length < 6) throw err('La contraseña temporal debe tener al menos 6 caracteres.');
@@ -658,6 +714,20 @@ function publico(u) {
     correo: u.correo, metodo: u.metodo, estado: u.estado, rol: u.rol, tieneClave: !!u.hash,
     creado: u.creado instanceof Date ? u.creado.toISOString() : u.creado,
     sinAcceso: String(u.sinAcceso || '').split(',').filter(function (x) { return FUNCIONES.indexOf(x) >= 0; }) };
+}
+// Fila de la foto de un usuario (0 si no tiene). Lee solo la columna del código, no las imágenes.
+function filaFoto(su) {
+  const h = asegurarHoja(HOJA_FOTOS, COL_F), n = h.getLastRow() - 1;
+  if (n < 1) return 0;
+  const i = h.getRange(2, 1, n, 1).getValues().map(function (f) { return String(f[0]); }).indexOf(su);
+  return i < 0 ? 0 : i + 2;
+}
+// Solo se aceptan imágenes JPEG en base64 y dentro del tamaño permitido
+function fotoValida(t, max) {
+  const x = String(t || '');
+  if (x.length > max) throw err('La foto pesa demasiado. Prueba con otra.');
+  if (!/^\/9j\/[A-Za-z0-9+\/]+={0,2}$/.test(x)) throw err('La foto no es válida. Prueba con otra.');
+  return x;
 }
 function hashClave(clave, salt) {
   let b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ':' + clave, Utilities.Charset.UTF_8);

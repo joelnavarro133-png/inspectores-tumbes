@@ -100,7 +100,7 @@
   let token = leer('token');
   let registro = JSON.parse(sessionStorage.getItem('ia_registro') || 'null');
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
-  const setSesion = (t, u) => { u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); };
+  const setSesion = (t, u) => { if (!t) guardar('fotos', null); u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); };
 
   // ---------- Servidor ----------
   async function api(accion, datos) {
@@ -192,6 +192,8 @@
   const aviso = (cls, icono, html) => '<div class="aviso ' + cls + '">' + ico(icono, 20) + '<span>' + html + '</span></div>';
   const vacio = (icono, titulo, txt, cls, boton) => '<div class="card vacio"><span class="vi ' + (cls || '') + '">' + ico(icono, 30) + '</span>' + (titulo ? '<h2>' + titulo + '</h2>' : '') + (txt ? '<p>' + txt + '</p>' : '') + (boton || '') + '</div>';
   const iniciales = n => { const p = String(n || '').trim().split(/\s+/); return ((p[0] || 'I')[0] + ((p.length > 2 ? p[p.length - 2] : p[1]) || 'A')[0]).toUpperCase(); };
+  // Círculo con la foto del usuario o, si no tiene, sus iniciales. Las fotos llegan después (ver «Foto de perfil»).
+  const avatar = (su, nombre, cls, ini) => { ini = ini || iniciales(nombre); const f = fotoDe(su); return '<span class="avatar ' + cls + (f ? ' con-foto' : '') + '" data-foto="' + esc(su) + '" data-nombre="' + esc(nombre) + '" data-ini="' + esc(ini) + '">' + (f ? imgFoto(f.mini) : esc(ini)) + '</span>'; };
   const tarjetaMenu = (ruta, icono, titulo, sub, extra, bloq, cls) =>
     '<' + (bloq ? 'div' : 'a href="#' + ruta + '"') + ' class="card menu' + (bloq ? ' bloq' : '') + (cls === 'aqui' ? ' aqui' : '') + '">' + cuadro(icono, cls === 'aqui' ? '' : cls) +
     '<span class="txt"><b>' + esc(titulo) + '</b>' + (extra || '') + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' +
@@ -375,7 +377,7 @@
   V.perfil = function () {
     const u = usuario, ini = ((u.nombres || 'I')[0] + (u.apellidos || 'A')[0]).toUpperCase();
     const it = (k, v) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>';
-    app.innerHTML = '<header class="top"><span class="avatar g">' + esc(ini) + '</span>' +
+    app.innerHTML = '<header class="top"><div class="av-perfil">' + avatar(u.su, nombreCompleto(u), 'g', ini) + '<button class="av-cam" id="bFoto" aria-label="Agregar o cambiar foto de perfil">' + ico('camara', 18) + '</button></div>' +
       '<div class="tt"><h1 class="l">' + esc(nombreCompleto(u)) + '</h1><small style="display:flex;gap:8px;align-items:center;margin-top:4px;font-weight:600">' + esc(u.su) + '<span class="red" style="padding:2px 10px"><i></i>Habilitado</span></small></div></header>' +
       '<main><div class="card">' + cab('editar', 'Puedes editar') +
       fila('pNombres', 'Nombres', '<input id="pNombres" value="' + esc(u.nombres) + '">', null, true) +
@@ -394,6 +396,7 @@
       if (!n.nombres || !n.apellidos || !/^9\d{8}$/.test(n.telefono)) throw new Error('Revisa los campos marcados en rojo.');
       const r = await api('actualizarPerfil', Object.assign({ token }, n)); setSesion(token, r.usuario); toast('Cambios guardados.'); render();
     });
+    document.getElementById('bFoto').onclick = ventanaFoto;
     document.getElementById('bClave').onclick = ventanaClave;
     document.getElementById('bSalir').onclick = salir;
   };
@@ -421,6 +424,174 @@
         await api('cambiarClave', { token, actual: a, nueva: n1 });
         usuario.tieneClave = true; setSesion(token, usuario); v.remove(); toast('Contraseña guardada.'); render();
       });
+    });
+  }
+
+  // ---------- Foto de perfil ----------
+  // Las miniaturas se guardan en el celular y se piden solo las de quienes aparecen en pantalla.
+  // La foto grande se descarga únicamente al tocarla.
+  const FOTO_VENCE = 30 * 60000, SIN_SERVIDOR = /Acción desconocida/;
+  const grandes = new Map();
+  let fotosEspera = 0, fotosTimer = 0, fotosPidiendo = false;
+  function fotoDe(su) { const f = (leer('fotos') || {})[su]; return f && f.v && /^[A-Za-z0-9+/=]+$/.test(f.mini || '') ? f : null; }
+  function imgFoto(b64) { return '<img src="data:image/jpeg;base64,' + b64 + '" alt="" draggable="false">'; }
+  function anotarFotos(cambios) {
+    const f = leer('fotos') || {};
+    Object.keys(cambios).forEach(su => { f[su] = Object.assign({}, f[su], cambios[su], { t: Date.now() }); if (!f[su].v) delete f[su].mini; });
+    // Se conservan las 80 más recientes para no llenar la memoria del celular
+    const claves = Object.keys(f).sort((a, b) => f[b].t - f[a].t); claves.slice(80).forEach(k => delete f[k]);
+    try { guardar('fotos', f); } catch (e) { guardar('fotos', null); }
+    pintarFotos();
+  }
+  function pintarFotos() {
+    document.querySelectorAll('[data-foto]').forEach(a => {
+      const f = fotoDe(a.dataset.foto), v = f ? f.v : '';
+      a.classList.toggle('con-foto', !!f);
+      if (f && !a.closest('button')) { a.setAttribute('role', 'button'); a.tabIndex = 0; a.setAttribute('aria-label', 'Ver foto de ' + a.dataset.nombre); }
+      else { a.removeAttribute('role'); a.removeAttribute('tabindex'); a.removeAttribute('aria-label'); }
+      if ((a.dataset.v || '') === v && !!a.querySelector('img') === !!f) return;
+      a.dataset.v = v; a.innerHTML = f ? imgFoto(f.mini) : esc(a.dataset.ini);
+    });
+  }
+  async function pedirFotos() {
+    pintarFotos();
+    if (fotosPidiendo || !token || !usuario || usuario.estado !== 'habilitado' || !navigator.onLine || Date.now() < fotosEspera) return;
+    const f = leer('fotos') || {};
+    const sus = [...new Set([...document.querySelectorAll('[data-foto]')].map(a => a.dataset.foto))].filter(su => /^SU\d{6}$/.test(su) && !(f[su] && Date.now() - f[su].t < FOTO_VENCE)).slice(0, 60);
+    if (!sus.length) return;
+    fotosPidiendo = true;
+    const de = token;
+    try { const r = await api('fotos', { token, pedidos: sus.map(su => ({ su, v: (f[su] || {}).v || '' })) }); if (token === de) { const c = {}; sus.forEach(su => { c[su] = r.fotos[su] || { v: '' }; }); anotarFotos(c); } }
+    catch (e) { fotosEspera = Date.now() + (SIN_SERVIDOR.test(e.message) ? 10 : 1) * 60000; }
+    fotosPidiendo = false; programarFotos();
+  }
+  function programarFotos() { clearTimeout(fotosTimer); fotosTimer = setTimeout(pedirFotos, 250); }
+  new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches('[data-foto]') || n.querySelector('[data-foto]'))))) programarFotos(); }).observe(app, { childList: true, subtree: true });
+  // Tocar una foto la abre, aunque esté dentro de un botón de la lista
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.con-foto'); if (a) { e.preventDefault(); e.stopPropagation(); verFoto(a.dataset.foto, a.dataset.nombre); } }, true);
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.con-foto')) { e.preventDefault(); verFoto(e.target.dataset.foto, e.target.dataset.nombre); } });
+  const errorFoto = e => new Error(SIN_SERVIDOR.test(e.message) ? 'Las fotos aún no están activadas: el administrador debe actualizar el servidor.' : e.message);
+
+  // Pantalla completa oscura; el botón Atrás del celular la cierra sin salir de la pantalla
+  function pantallaFoto(html, etiqueta) {
+    const v = document.createElement('div'), foco = document.activeElement; v.className = 'foto-full'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', etiqueta); v.innerHTML = html;
+    const quitar = () => { removeEventListener('popstate', quitar); removeEventListener('hashchange', quitar); document.removeEventListener('keydown', tecla); v.remove(); if (foco && foco.isConnected) foco.focus({ preventScroll: true }); };
+    const tecla = e => { if (e.key === 'Escape') v.cerrar(); };
+    v.cerrar = () => { if (!v.isConnected) return; quitar(); if (history.state && history.state.foto) history.back(); };
+    history.pushState({ foto: 1 }, ''); addEventListener('popstate', quitar); addEventListener('hashchange', quitar); document.addEventListener('keydown', tecla);
+    document.body.appendChild(v); v.querySelector('[data-x]').onclick = v.cerrar; v.querySelector('[data-x]').focus(); mover(v, [{ opacity: 0 }, { opacity: 1 }], 160);
+    return v;
+  }
+  // Mover con un dedo, acercar con dos y doble toque. cubrir: la imagen siempre llena el recuadro (para encuadrar).
+  function zoomFoto(caja, el, natural, cubrir, max) {
+    const z = { k: 1, x: 0, y: 0 }, dedos = new Map(); let toque = null, inicio = null;
+    const medir = () => { const W = caja.clientWidth, H = caja.clientHeight, a = W / natural.w, b = H / natural.h, e = cubrir ? Math.max(a, b) : Math.min(a, b); return { W, H, w: natural.w * e, h: natural.h * e, e }; };
+    const pintar = () => {
+      const m = medir(); z.k = Math.min(max, Math.max(1, z.k));
+      const lx = Math.max(0, (m.w * z.k - m.W) / 2), ly = Math.max(0, (m.h * z.k - m.H) / 2);
+      z.x = Math.min(lx, Math.max(-lx, z.x)); z.y = Math.min(ly, Math.max(-ly, z.y));
+      el.style.width = m.w + 'px'; el.style.height = m.h + 'px'; el.style.transform = 'translate(-50%,-50%) translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.k + ')';
+      z.alCambiar && z.alCambiar(z.k);
+    };
+    // Acerca o aleja dejando quieto el punto tocado
+    const acercar = (k, px, py) => { k = Math.min(max, Math.max(1, k)); const f = k / z.k; z.x = px - (px - z.x) * f; z.y = py - (py - z.y) * f; z.k = k; };
+    const punto = e => { const r = caja.getBoundingClientRect(); return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }; };
+    const medio = () => { const [a, b] = [...dedos.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+    caja.addEventListener('pointerdown', e => { e.preventDefault(); try { caja.setPointerCapture(e.pointerId); } catch (x) { } const p = punto(e); dedos.set(e.pointerId, p); inicio = dedos.size === 1 ? { x: p.x, y: p.y } : null; });
+    caja.addEventListener('pointermove', e => {
+      if (!dedos.has(e.pointerId)) return;
+      const p = punto(e), a = dedos.get(e.pointerId);
+      if (dedos.size === 1) { z.x += p.x - a.x; z.y += p.y - a.y; dedos.set(e.pointerId, p); if (inicio && Math.hypot(p.x - inicio.x, p.y - inicio.y) > 10) inicio = null; }
+      else if (dedos.size === 2) { const m0 = medio(); dedos.set(e.pointerId, p); const m1 = medio(); acercar(z.k * m1.d / m0.d, m0.x, m0.y); z.x += m1.x - m0.x; z.y += m1.y - m0.y; }
+      pintar();
+    });
+    const soltar = e => {
+      if (!dedos.delete(e.pointerId) || e.type === 'pointercancel' || !inicio || dedos.size) return;
+      const p = punto(e), ya = Date.now();
+      if (toque && ya - toque.t < 320 && Math.hypot(p.x - toque.x, p.y - toque.y) < 30) { toque = null; acercar(z.k > 1.05 ? 1 : 2.5, p.x, p.y); el.classList.add('suave'); setTimeout(() => el.classList.remove('suave'), 200); pintar(); }
+      else toque = { t: ya, x: p.x, y: p.y };
+    };
+    caja.addEventListener('pointerup', soltar); caja.addEventListener('pointercancel', soltar);
+    caja.addEventListener('wheel', e => { e.preventDefault(); const p = punto(e); acercar(z.k * Math.exp(-e.deltaY / 400), p.x, p.y); pintar(); }, { passive: false });
+    new ResizeObserver(pintar).observe(caja);
+    z.poner = k => { acercar(k, 0, 0); pintar(); }; z.medir = medir; pintar();
+    return z;
+  }
+  async function verFoto(su, nombre) {
+    const f = fotoDe(su); if (!f || document.querySelector('.foto-full')) return;
+    const v = pantallaFoto('<div class="ff-top"><button data-x aria-label="Cerrar">' + ico('cerrar', 26) + '</button><b>' + esc(nombre) + '</b></div><div class="ff-caja"><img class="ff-img" alt="Foto de ' + esc(nombre) + '" draggable="false" src="data:image/jpeg;base64,' + f.mini + '"></div><div class="ff-pie" role="status"></div>', 'Foto de ' + nombre);
+    const img = v.querySelector('.ff-img'), pieF = v.querySelector('.ff-pie');
+    const ayuda = 'Acerca con dos dedos o con doble toque';
+    zoomFoto(v.querySelector('.ff-caja'), img, { w: 1, h: 1 }, false, 5);
+    const poner = b => { img.src = 'data:image/jpeg;base64,' + b; pieF.textContent = ayuda; };
+    if (grandes.has(su + f.v)) return poner(grandes.get(su + f.v));
+    pieF.innerHTML = '<span class="gira"></span>Cargando la foto…';
+    try {
+      const r = await api('fotoGrande', { token, su });
+      if (!/^[A-Za-z0-9+/=]+$/.test(r.grande)) throw new Error('No se pudo abrir la foto.');
+      grandes.set(su + r.v, r.grande); if (v.isConnected) poner(r.grande);
+      if (r.v !== f.v) { const o = leer('fotos') || {}; if (o[su]) { o[su].t = 0; guardar('fotos', o); programarFotos(); } }
+    } catch (e) { pieF.textContent = 'Vista reducida. ' + errorFoto(e).message; }
+  }
+  function ventanaFoto() {
+    const tiene = !!fotoDe(usuario.su);
+    ventana(cabHoja('camara', tiene ? 'Cambiar foto de perfil' : 'Agregar foto de perfil', 'La verán los usuarios habilitados de InspectApp.') +
+      '<button class="btn" id="fTomar">' + ico('camara', 22) + 'Tomar foto</button><button class="btn suave" id="fElegir">Elegir de la galería</button>' +
+      (tiene ? '<button class="btn rojo" id="fQuitar">' + ico('basura', 20) + 'Quitar foto</button>' : '') + '<button class="btn sec" data-cerrar>Cancelar</button>' +
+      '<input id="fCamara" type="file" accept="image/*" capture="user" hidden><input id="fGaleria" type="file" accept="image/*" hidden>', v => {
+      const $ = s => v.querySelector(s);
+      $('#fTomar').onclick = () => $('#fCamara').click(); $('#fElegir').onclick = () => $('#fGaleria').click();
+      $('#fCamara').onchange = $('#fGaleria').onchange = async e => {
+        const a = e.target.files[0]; if (!a) return;
+        try { const c = await abrirImagen(a); v.remove(); encuadrarFoto(c); } catch (x) { toast(x.message); }
+        e.target.value = '';
+      };
+      if (tiene) $('#fQuitar').onclick = () => { v.remove(); confirmarQuitar('¿Quitar tu foto de perfil?', usuario.su); };
+    });
+  }
+  function confirmarQuitar(titulo, su, alQuitar) {
+    ventana(cabHoja('basura', titulo, 'Se volverán a mostrar las iniciales.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="fSi">Quitar</button></div>', v => {
+      v.querySelector('#fSi').onclick = e => conCarga(e.currentTarget, async () => {
+        try { await api('quitarFoto', { token, su }); } catch (x) { throw errorFoto(x); }
+        anotarFotos({ [su]: { v: '' } }); v.remove(); toast('Foto quitada.'); alQuitar && alQuitar();
+      });
+    });
+  }
+  // La reduce de entrada para que encuadrar sea fluido. Al volver a dibujarla se pierden los datos de ubicación de la foto.
+  function abrirImagen(file) {
+    return new Promise((ok, mal) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.min(w, h), 3200 / Math.max(w, h)); ok(dibujar(img, 0, 0, w, h, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)))); URL.revokeObjectURL(url); };
+      img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo abrir la foto. Prueba con otra.')); };
+      img.src = url;
+    });
+  }
+  function dibujar(origen, x, y, w, h, W, H) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(origen, x, y, w, h, 0, 0, W, H); return c;
+  }
+  // Baja la calidad, y luego el tamaño, hasta que la foto pese lo permitido
+  function comprimir(origen, lados, maxBytes) {
+    let b = '';
+    for (const lado of lados) for (const q of [.85, .75, .65, .55, .45]) { b = dibujar(origen, 0, 0, origen.width, origen.height, lado, lado).toDataURL('image/jpeg', q).split(',')[1]; if (b.length * .75 <= maxBytes) return b; }
+    return b;
+  }
+  function encuadrarFoto(lienzo) {
+    const v = pantallaFoto('<div class="ff-top"><button data-x aria-label="Cancelar">' + ico('cerrar', 26) + '</button><b>Encuadra tu foto</b></div><div class="ff-medio"><div class="ff-caja recorte"><div class="ff-marco"></div></div></div>' +
+      '<div class="ff-pie">Mueve la foto con un dedo y acércala con dos</div><label class="ff-zoom"><span>Zoom</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom"></label><div class="ff-bot"><button class="btn" id="ffOk">Guardar foto</button></div>', 'Encuadra tu foto');
+    const caja = v.querySelector('.recorte'), barra = v.querySelector('input[type=range]');
+    lienzo.className = 'ff-img'; caja.prepend(lienzo);
+    const z = zoomFoto(caja, lienzo, { w: lienzo.width, h: lienzo.height }, true, 4);
+    z.alCambiar = k => { barra.value = k; }; barra.oninput = () => z.poner(Number(barra.value));
+    v.querySelector('#ffOk').onclick = e => conCarga(e.currentTarget, async () => {
+      const m = z.medir(), esc1 = m.e * z.k, lado = m.W / esc1;
+      const x = lienzo.width / 2 - (m.W / 2 + z.x) / esc1, y = lienzo.height / 2 - (m.H / 2 + z.y) / esc1;
+      const n = Math.min(1600, Math.round(lado)), corte = dibujar(lienzo, x, y, lado, lado, n, n);
+      const lados = [960, 800, 640].filter(l => l <= n); if (!lados.length) lados.push(n);
+      const grande = comprimir(corte, lados, 100 * 1024), mini = comprimir(corte, [128], 5 * 1024);
+      let r; try { r = await api('guardarFoto', { token, mini, grande }); } catch (x) { throw errorFoto(x); }
+      fotosEspera = 0; grandes.set(usuario.su + r.v, grande); anotarFotos({ [usuario.su]: { v: r.v, mini } });
+      v.cerrar(); toast('Foto guardada.');
     });
   }
 
@@ -475,7 +646,7 @@
     if (admPest === 'inspectores') {
       const lista = ADM.usuarios.filter(u => u.estado !== 'deshabilitado' && (!q('i') || (nom(u) + ' ' + u.su + ' ' + u.telefono).toLowerCase().includes(q('i')))).sort((a, b) => String(a.apellidos).localeCompare(String(b.apellidos), 'es'));
       html += '<h2 class="sec-h sec-f">Directorio de inspectores</h2>' + buscador('i', 'Buscar por nombre, código o celular…') +
-        (lista.length ? lista.map(u => '<div class="card"><div class="u-head" style="align-items:flex-start"><div><b>' + esc(nom(u)) + '</b><div class="u-sub azul">' + esc(u.su) + ' · ' + esc(u.cargo) + '</div><div class="u-sub">Celular: ' + esc(String(u.telefono).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')) + ' · Sede: ' + esc(u.sede) + '</div></div>' + ed('data-edit-u', esc(u.su)) + '</div></div>').join('') : nada('No hay inspectores con ese dato.'));
+        (lista.length ? lista.map(u => '<div class="card"><div class="u-head con-av" style="align-items:flex-start">' + avatar(u.su, nom(u), 'm') + '<div><b>' + esc(nom(u)) + '</b><div class="u-sub azul">' + esc(u.su) + ' · ' + esc(u.cargo) + '</div><div class="u-sub">Celular: ' + esc(String(u.telefono).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')) + ' · Sede: ' + esc(u.sede) + '</div></div>' + ed('data-edit-u', esc(u.su)) + '</div></div>').join('') : nada('No hay inspectores con ese dato.'));
     }
     if (admPest === 'empresas') {
       const lista = ADM.empresas.filter(e => !q('e') || (e.razon + ' ' + e.ruc + ' ' + e.direccion).toLowerCase().includes(q('e'))).sort((a, b) => a.razon.localeCompare(b.razon, 'es'));
@@ -543,7 +714,10 @@
       fila('eSU', 'Código SU', '<span class="pre">SU</span><input id="eSU" inputmode="numeric" maxlength="6" value="' + esc(u.su.replace(/^SU/, '')) + '">') +
       fila('eCargo', 'Cargo', sel('eCargo', [['Inspector', 'Inspector'], ['Jefe de grupo', 'Jefe de grupo']], u.cargo)) +
       fila('eClave', 'Contraseña temporal (opcional)', '<input id="eClave" type="text" autocomplete="off" placeholder="Solo si olvidó su contraseña">', 'El inspector podrá cambiarla luego desde Mi perfil.', true) +
+      (fotoDe(u.su) ? '<button class="btn borde" id="eFoto" style="color:var(--rojo)">' + ico('basura', 20) + 'Quitar su foto de perfil</button>' : '') +
       '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="eGuardar">Guardar cambios</button></div>', v => {
+      const qf = v.querySelector('#eFoto');
+      if (qf) qf.onclick = () => confirmarQuitar('¿Quitar la foto de ' + esc(nombreCompleto(u)) + '?', u.su, () => qf.remove());
       v.querySelector('#eGuardar').onclick = e => conCarga(e.currentTarget, async () => {
         const nuevoSU = 'SU' + v.querySelector('#eSU').value.replace(/\D/g, '');
         if (!/^SU\d{6}$/.test(nuevoSU)) throw new Error('El código SU debe tener 6 dígitos.');
@@ -1303,7 +1477,7 @@
         if (esResp) cuerpo += '<button class="btn chico sec azul-t" data-ir="ter-vehiculos">' + ico('bus', 18) + 'Ver mis vehículos</button>';
         else cuerpo += suyas.map(itemInterv).join('');
       }
-      return '<div class="card persona"><button class="ph" data-abrir="' + esc(su) + '" aria-expanded="' + abierto + '"><span class="avatar m' + (esResp ? ' yo' : estado === 'en_grupo' || estado === 'invitado' ? '' : ' gris') + '">' + esc(iniciales(nombre)) + '</span><span><b>' + esc(nombre) + '</b>' + tag(tg[0], tg[1]) + '<small>Código ' + esc(su) + '</small></span><span class="chev' + (abierto ? ' arriba' : '') + '">' + ico('abajo', 22) + '</span>' +
+      return '<div class="card persona"><button class="ph" data-abrir="' + esc(su) + '" aria-expanded="' + abierto + '">' + avatar(su, nombre, 'm' + (esResp ? ' yo' : estado === 'en_grupo' || estado === 'invitado' ? '' : ' gris')) + '<span><b>' + esc(nombre) + '</b>' + tag(tg[0], tg[1]) + '<small>Código ' + esc(su) + '</small></span><span class="chev' + (abierto ? ' arriba' : '') + '">' + ico('abajo', 22) + '</span>' +
         '<small>Intervenciones ' + p2(suyas.length) + ' · Enviadas ' + p2(envs) + ' · Pendientes ' + p2(pend) + '</small></button>' + cuerpo + '</div>';
     };
     app.innerHTML = top('Terminales · Mi grupo', 'Turno ' + (t.inicio ? t.inicio.hIni + ' a ' + t.inicio.hFin + ' horas' : g.fecha), 'terminales') + '<main>' +
@@ -1482,7 +1656,7 @@
       '<button class="btn borde" id="bSinApp">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button>' +
       '<div class="u-head" style="margin-top:20px"><h2 style="font-size:15px">Personal agregado</h2>' + tag('info', p2(d.personal.length) + ' inspector' + (d.personal.length === 1 ? '' : 'es')) + '</div>' +
       (d.personal.length ? d.personal.map(x => { const e = x.sinApp ? 'sin_app' : (estadoDe(x.su) || 'nuevo'); const tg = e === 'nuevo' ? ['info', 'Por invitar'] : (ESTADO_M[e] || ['off', e]);
-        return '<div class="persona-a"><span class="avatar c">' + esc(iniciales(x.nombre)) + '</span><div><b>' + esc(x.nombre) + '</b>' + tag(tg[0], tg[1]) + '<small>' + esc(x.su) + '</small>' + (e === 'invitado' ? '<small class="nota">Tiene app, aún no acepta la invitación.</small>' : '') +
+        return '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b>' + tag(tg[0], tg[1]) + '<small>' + esc(x.su) + '</small>' + (e === 'invitado' ? '<small class="nota">Tiene app, aún no acepta la invitación.</small>' : '') +
           (x.sinApp ? '<button class="btn-mini blanco" data-inv="' + esc(x.su) + '">' + ico('enviar', 14) + 'Invitar a la app</button>' : '') + '</div><button class="quitar" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 20) + '</button></div>'; }).join('')
         : '<p style="margin-top:10px">Si trabajas solo, deja la lista vacía y sigue.</p>');
     if (p === 3) cuerpo = '<p style="margin-bottom:16px">Indica la cantidad de efectivos en el operativo.</p>' + seg('tPnpSN', [['si', 'Sí'], ['no', 'No']], d.hayPnp ? 'si' : 'no', 'alto') +
@@ -1513,7 +1687,7 @@
         const q = $('tBus').value.trim().toLowerCase(), ya = new Set(d.personal.map(x => x.su));
         const lista = (leer('inspectores') || []).filter(i => i.su !== usuario.su && !ya.has(i.su)).sort(porApellido)
           .filter(i => !q || (i.nombres + ' ' + i.apellidos + ' ' + i.su).toLowerCase().indexOf(q) >= 0);
-        $('tRes').innerHTML = lista.length ? lista.slice(0, q ? 20 : 8).map(i => '<button class="res" data-add="' + esc(i.su) + '"><span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('')
+        $('tRes').innerHTML = lista.length ? lista.slice(0, q ? 20 : 8).map(i => '<button class="res" data-add="' + esc(i.su) + '">' + avatar(i.su, nombreCompleto(i), 'c') + '<span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('')
           : '<p class="ayuda">' + ((leer('inspectores') || []).length ? 'No hay más inspectores con ese nombre.' : navigator.onLine ? 'Cargando inspectores…' : 'Sin señal: la lista se descargará cuando tengas internet.') + '</p>';
         $('tRes').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const i = (leer('inspectores') || []).find(x => x.su === b.dataset.add); d.personal.push({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }); d.personal.sort(porApellido2); guardarB(); V['ter-inicio'](2); });
       };
@@ -2010,7 +2184,7 @@
       '<div class="aviso info" style="margin:0"><span><b>Responsable: ' + esc(nombreCompleto(usuario)) + ' · Cell Inst: ' + esc(usuario.telefono) + '</b></span></div></section>' +
       '<section class="card"><div class="u-head"><h2>2. Inspectores acompañantes</h2>' + tag('info', p2(d.personal.length)) + '</div><p class="pg">¿Cuenta con personal a cargo?</p>' + seg('cPersSN', [['si', 'Sí'], ['no', 'No']], d.hayPers ? 'si' : 'no') +
       '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '><div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
-      d.personal.map(x => '<div class="persona-a"><span class="avatar c">' + esc(iniciales(x.nombre)) + '</span><div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
+      d.personal.map(x => '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
       '<button class="btn chico suave" id="cSinApp" style="margin-top:12px">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button></div></section>' +
       '<section class="card">' + preg('3. Apoyo policial', 'cPolSN', '', d.hayPol) +
       '<div id="cPolBox"' + (d.hayPol ? '' : ' class="oculto"') + '>' + cantidad('cCom', 'PNP Comisaría', d.pnpCom) + cantidad('cCar', 'PNP Carreteras', d.pnpCar) + '</div></section>' +
@@ -2041,7 +2215,7 @@
     const pintarRes = () => {
       const q = $('cBus').value.trim().toLowerCase(), ya = new Set(d.personal.map(x => x.su));
       const lista = (leer('inspectores') || []).filter(i => i.su !== usuario.su && !ya.has(i.su)).sort(porApellido).filter(i => !q || (i.nombres + ' ' + i.apellidos + ' ' + i.su).toLowerCase().indexOf(q) >= 0);
-      $('cRes').innerHTML = lista.slice(0, q ? 20 : 6).map(i => '<button class="res" data-add="' + esc(i.su) + '"><span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('');
+      $('cRes').innerHTML = lista.slice(0, q ? 20 : 6).map(i => '<button class="res" data-add="' + esc(i.su) + '">' + avatar(i.su, nombreCompleto(i), 'c') + '<span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('');
       $('cRes').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const i = (leer('inspectores') || []).find(x => x.su === b.dataset.add); leerC(); d.personal.push({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }); d.personal.sort(porApellido2); guardarB(); V['ceb-inicio'](); });
     };
     $('cBus').oninput = pintarRes; pintarRes(); bajarBases().then(() => { if ($('cRes')) pintarRes(); });
@@ -2525,7 +2699,7 @@
       '<div class="aviso info" style="margin:0"><span><b>Responsable: ' + esc(nombreCompleto(usuario)) + ' · Cell Inst: ' + esc(usuario.telefono) + '</b></span></div></section>' +
       '<section class="card"><div class="u-head"><h2>2. Inspectores acompañantes</h2>' + tag('info', p2(d.personal.length)) + '</div><p class="pg">¿Cuenta con personal a cargo?</p>' + seg('cPersSN', [['si', 'Sí'], ['no', 'No']], d.hayPers ? 'si' : 'no') +
       '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '><div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
-      d.personal.map(x => '<div class="persona-a"><span class="avatar c">' + esc(iniciales(x.nombre)) + '</span><div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
+      d.personal.map(x => '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
       '<button class="btn chico suave" id="cSinApp" style="margin-top:12px">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button></div></section>' +
       '<section class="card">' + preg('3. Apoyo policial', 'cPolSN', '¿Se cuenta con PNP de acuerdo al convenio?', d.hayPol) +
       '<div id="cPolBox"' + (d.hayPol ? '' : ' class="oculto"') + '>' + cantidad('cCom', 'PNP (Convenio)', d.pnpCom) + '</div></section>' +
@@ -2556,7 +2730,7 @@
     const pintarRes = () => {
       const q = $('cBus').value.trim().toLowerCase(), ya = new Set(d.personal.map(x => x.su));
       const lista = (leer('inspectores') || []).filter(i => i.su !== usuario.su && !ya.has(i.su)).sort(porApellido).filter(i => !q || (i.nombres + ' ' + i.apellidos + ' ' + i.su).toLowerCase().indexOf(q) >= 0);
-      $('cRes').innerHTML = lista.slice(0, q ? 20 : 6).map(i => '<button class="res" data-add="' + esc(i.su) + '"><span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('');
+      $('cRes').innerHTML = lista.slice(0, q ? 20 : 6).map(i => '<button class="res" data-add="' + esc(i.su) + '">' + avatar(i.su, nombreCompleto(i), 'c') + '<span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('');
       $('cRes').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const i = (leer('inspectores') || []).find(x => x.su === b.dataset.add); leerC(); d.personal.push({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }); d.personal.sort(porApellido2); guardarB(); V['can-inicio'](); });
     };
     $('cBus').oninput = pintarRes; pintarRes(); bajarBases().then(() => { if ($('cRes')) pintarRes(); });
