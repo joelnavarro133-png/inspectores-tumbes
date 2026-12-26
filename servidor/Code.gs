@@ -50,6 +50,9 @@ const RUTAS_INICIALES = ['Tumbes - Piura', 'Piura - Tumbes', 'Tumbes - Lima', 'L
 const COL_I = ['id', 'grupo', 'su', 'nombre', 'registradoPor', 'datos', 'borrado', 'actualizado'];
 // Fotos de perfil: una miniatura para las listas y la foto grande, que solo se entrega al tocarla.
 // Van como texto en la hoja (una celda admite 50 000 caracteres, por eso la grande se parte en varias).
+// Charlas de 5 minutos: una fila por mes; los temas van en orden, uno por día
+const HOJA_CHARLAS = 'Charlas';
+const COL_CH = ['mes', 'temas', 'actualizado', 'por'];
 const HOJA_FOTOS = 'Fotos';
 const COL_F = ['su', 'version', 'actualizado', 'mini', 'g1', 'g2', 'g3', 'g4'];
 const FOTO_PARTES = 4, FOTO_TROZO = 45000, FOTO_MINI_MAX = 16000;
@@ -62,7 +65,7 @@ const ITERACIONES = 500;
 /** Ejecútala una vez desde el editor: crea las pestañas y pide los permisos. */
 function configurar() {
   const ss = SpreadsheetApp.getActive();
-  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I], [HOJA_CATALOGO, COL_C], [HOJA_CRONO, COL_R], [HOJA_CORTES, COL_K], [HOJA_FOTOS, COL_F]].forEach(function (par) {
+  [[HOJA_USUARIOS, COL_U], [HOJA_SESIONES, COL_S], [HOJA_EMPRESAS, COL_E], [HOJA_HISTORIAL, COL_H], [HOJA_GRUPOS, COL_G], [HOJA_MIEMBROS, COL_M], [HOJA_INTERV, COL_I], [HOJA_CATALOGO, COL_C], [HOJA_CRONO, COL_R], [HOJA_CORTES, COL_K], [HOJA_FOTOS, COL_F], [HOJA_CHARLAS, COL_CH]].forEach(function (par) {
     asegurarHoja(par[0], par[1]);
   });
   const h0 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
@@ -143,7 +146,8 @@ const ACCIONES = {
   },
 
   yo: function (p) {
-    return { usuario: publico(sesion(p.token).u) };
+    const u = publico(sesion(p.token).u);
+    return u.estado === 'habilitado' ? { usuario: u, charlas: charlas() } : { usuario: u };
   },
 
   salir: function (p) {
@@ -238,7 +242,7 @@ const ACCIONES = {
       return { ruc: e.ruc, razon: e.razon, direccion: e.direccion, zona: e.zona || '' };
     });
     const cat = catalogo();
-    return { inspectores: ins, empresas: emp, cronograma: cronograma(), rutas: cat.filter(function (c) { return c.tipo === 'ruta'; }).map(function (c) { return c.nombre; }),
+    return { inspectores: ins, empresas: emp, cronograma: cronograma(), charlas: charlas(), rutas: cat.filter(function (c) { return c.tipo === 'ruta'; }).map(function (c) { return c.nombre; }),
       instituciones: cat.filter(function (c) { return c.tipo === 'institucion'; }).map(function (c) { return c.nombre; }) };
   },
 
@@ -515,6 +519,7 @@ const ACCIONES = {
       usuarios: todos(HOJA_USUARIOS).map(publico),
       empresas: todos(HOJA_EMPRESAS).map(function (e) { return { id: e._fila, ruc: e.ruc, razon: e.razon, direccion: e.direccion, zona: e.zona || '' }; }),
       cronograma: cronograma(),
+      charlas: charlas(),
       catalogo: catalogo().map(function (c) { return { id: c.id, tipo: c.tipo, nombre: c.nombre }; }),
       reportesHoy: hist.filter(function (r) { return r.fecha === hoy; }).length,
       historial: hist.slice(-400).reverse().map(function (r) { return { id: r.id, su: r.su, inspector: r.inspector, fecha: r.fecha, hora: r.hora, apartado: r.apartado, tipo: r.tipo, texto: r.texto }; })
@@ -567,6 +572,23 @@ const ACCIONES = {
       if (fila) h.getRange(fila, 1, 1, valores.length).setValues([valores]); else h.appendRow(valores);
     } finally { lock.releaseLock(); }
     return { cronograma: cronograma() };
+  },
+
+  // Charlas del mes: reemplaza los temas de ese mes
+  adminCharlas: function (p) {
+    const adm = administrador(p.token), mes = String(p.mes || '');
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(mes)) throw err('Elige el mes del cronograma.');
+    const dias = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate();
+    if (!Array.isArray(p.temas) || p.temas.length !== dias) throw err('La lista de temas no corresponde a ese mes.');
+    const temas = p.temas.map(function (t) { return limpio(t).slice(0, 200); });
+    if (!temas.some(Boolean)) throw err('Escribe al menos un tema.');
+    const h = asegurarHoja(HOJA_CHARLAS, COL_CH);
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const fila = ["'" + mes, JSON.stringify(temas), new Date(), "'" + adm.su], ya = buscar(HOJA_CHARLAS, 'mes', mes);
+      if (ya) h.getRange(ya._fila, 1, 1, fila.length).setValues([fila]); else h.appendRow(fila);
+    } finally { lock.releaseLock(); }
+    return { charlas: charlas() };
   },
 
   // Terminal del cronograma sin vehículos: lo marca cualquiera del grupo, con su motivo
@@ -847,6 +869,12 @@ function mismaRazon(a, b) {
   return corta.length >= 8 && larga.slice(-corta.length) === corta;
 }
 // Rutas e instituciones que maneja el administrador. La primera vez se carga la lista aprobada de rutas.
+function charlas() {
+  asegurarHoja(HOJA_CHARLAS, COL_CH);
+  const r = {};
+  todos(HOJA_CHARLAS).forEach(function (f) { try { if (f.mes) r[f.mes] = JSON.parse(f.temas); } catch (e) { console.error('Charlas: fila ' + f._fila + ' con datos no válidos'); } });
+  return r;
+}
 function catalogo() {
   const h = asegurarHoja(HOJA_CATALOGO, COL_C);
   if (h.getLastRow() < 2) RUTAS_INICIALES.forEach(function (r) { h.appendRow(['ruta', r, new Date(), 'carga inicial']); });

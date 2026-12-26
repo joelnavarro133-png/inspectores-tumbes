@@ -28,6 +28,7 @@
     reporte: 'M349-250h262q13 0 21.5-8.5T641-280q0-13-8.5-21.5T611-310H349q-13 0-21.5 8.5T319-280q0 13 8.5 21.5T349-250Zm0-170h262q13 0 21.5-8.5T641-450q0-13-8.5-21.5T611-480H349q-13 0-21.5 8.5T319-450q0 13 8.5 21.5T349-420ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12 0 23.5 5t19.5 13l183 183q8 8 13 19.5t5 23.5v496q0 24-18 42t-42 18H220Zm331-584q0 13 8.5 21.5T581-634h159L551-820v156Z',
     candado: 'M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.75 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm314.5-222.03Q557-324.06 557-355q0-30-22.67-54.5t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96Z',
     reloj: 'M513-492v-171q0-13-8.5-21.5T483-693q-13 0-21.5 8.5T453-663v183q0 6 2 11t6 10l144 149q9 10 22.5 9.5T650-310q9-9 9-22t-9-22L513-492ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-82 31.5-155t86-127.5Q252-817 325-848.5T480-880q82 0 155 31.5t127.5 86Q817-708 848.5-635T880-480q0 82-31.5 155t-86 127.5Q708-143 635-111.5T480-80Z',
+    pago: 'M120-220q-25 0-42.5-17.5T60-280v-400q0-25 17.5-42.500T120-740h720q25 0 42.5 17.500T900-680v400q0 25-17.5 42.500T840-220H120Zm360-130q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38ZM200-440q17 0 28.5-11.500T240-480q0-17-11.5-28.500T200-520q-17 0-28.5 11.500T160-480q0 17 11.5 28.500T200-440Zm560 0q17 0 28.5-11.500T800-480q0-17-11.5-28.500T760-520q-17 0-28.5 11.500T720-480q0 17 11.5 28.500T760-440Z',
     flecha: 'M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z',
     abajo: 'M469-358q-5-2-10-7L261-563q-9-9-8.5-21.5T262-606q9-9 21.5-9t21.5 9l175 176 176-176q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L501-365q-5 5-10 7t-11 2q-6 0-11-2Z',
     llave: 'M188.5-388.5Q151-426 151-480t37.5-91.5Q226-609 280-609t91.5 37.5Q409-534 409-480t-37.5 91.5Q334-351 280-351t-91.5-37.5ZM280-240q81 0 142.5-46T503-407h32l50 50q5 5 10 7t11 2q6 0 11-2t10-7l63-63 63 63q5 5 10 7t11 2q6 0 11-2t10-7l104-104q5-5 7-10t2-11q0-6-2-11t-7-10l-43-43q-5-5-10-7t-11-2H503q-23-72-80.5-118.5T280-720q-100 0-170 70T40-480q0 100 70 170t170 70Z',
@@ -177,7 +178,7 @@
   function top(titulo, sub, atras, o) {
     o = o || {};
     return '<header class="top' + (o.cls ? ' ' + o.cls : '') + (titulo.length > 13 ? ' largo' : '') + '">' + (atras ? '<button class="back" data-ir="' + atras + '" aria-label="Volver">' + ico('atras') + '</button>' : '') +
-      '<div class="tt">' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '<h1' + (titulo.length > 17 ? ' class="l"' : '') + '>' + esc(titulo) + '</h1></div>' + (o.pill || redPill()) + '</header>';
+      '<div class="tt">' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '<h1' + (titulo.length > 17 ? ' class="l"' : '') + '>' + esc(titulo) + '</h1>' + (o.bajo || '') + '</div>' + (o.pill || redPill()) + '</header>';
   }
   function nav(activo) {
     const a = (r, n, t) => '<a href="#' + r + '" class="' + (activo === r ? 'on' : '') + '"' + (activo === r ? ' aria-current="page"' : '') + '><span class="i">' + ico(n, 22) + '</span>' + t + '</a>';
@@ -246,6 +247,7 @@
   const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-|cancas|can-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
   // ---------- Pantallas ----------
   const V = {};
+  let diaInicio = ''; // día con el que se dibujó Inicio: si la app queda abierta y cambia el día, se vuelve a dibujar
 
   V.ingreso = function () {
     app.innerHTML = '<div class="ingreso"><div class="marca"><div class="logo">' + ico('bus', 36) + '</div><h1>InspectApp</h1>' +
@@ -353,15 +355,96 @@
     const adm = usuario.rol === 'administrador';
     const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede), op = operativoActivo();
     const fuera = op ? 'Estás en el operativo de ' + NOMBRE_OP[op] : '', espera = op ? '' : tag('pend', 'En espera', true);
-    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0]) + '<main>' +
+    const pg = proximoPago(); diaInicio = hoyTxt();
+    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + tarjetaCharla() +
       (op ? aviso('pend', 'info', 'Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.') : '') +
       (puede('transporte') ? (op === 'ceb' ? tarjetaMenu('', 'bus', 'Transporte', fuera, '', true) : tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes', '', false, op ? 'aqui' : '')) : '') +
       (puede('internacional') ? (op === 'ter' || op === 'can' ? tarjetaMenu('', 'mundo', 'Internacional', fuera, '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF', '', false, op ? 'aqui' : '')) : '') +
       (puede('complementarias') ? tarjetaMenu('', 'lista_ok', 'Complementarias', fuera, espera, true) : '') +
       (puede('pesos') ? tarjetaMenu('', 'balanza', 'Pesos y Medidas', fuera, espera, true) : '') +
       (ningun ? vacio('candado', '', 'No tienes apartados habilitados. Consulta con el administrador.') : '') +
-      (adm ? '<div class="sec-title may">Administración</div>' + tarjetaMenu('admin', 'adm', 'Administrador', 'Usuarios, funciones, empresas, rutas e historial') : '') +
+      (adm ? '<div class="sec-title may">Administración</div>' + tarjetaMenu('admin', 'adm', 'Administrador', 'Usuarios, empresas, charlas, rutas e historial') : '') +
       '</main>' + nav('inicio');
+    const ep = document.getElementById('bPago'); if (ep) ep.onclick = () => ventanaPagos(ep);
+    if (pg && !pg.faltan && leer('pago_visto') !== pg.iso) { guardar('pago_visto', pg.iso); setTimeout(lluviaBilletes, 450); }
+  };
+
+  // ---------- Fecha de pago y charla diaria ----------
+  // Las fechas y los temas están en cronogramas.js
+  const crono = () => window.IA_CRONO || { pagos: [], charlas: {} };
+  const isoLocal = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const diasHasta = iso => { const [a, m, d] = iso.split('-').map(Number), h = new Date(); return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); };
+  const DIA_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+  const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const diaMes = (iso, corto) => { const [a, m, d] = iso.split('-').map(Number), s = DIA_L[new Date(a, m - 1, d).getDay()]; return mayus(corto ? s.slice(0, 3) : s) + ' ' + d + ' de ' + MES_L[m - 1]; };
+  function proximoPago() { const iso = crono().pagos.find(x => diasHasta(x) >= 0); return iso ? { iso, faltan: diasHasta(iso) } : null; }
+  const etiquetaPago = p => '<button class="pago-et' + (p.faltan ? '' : ' hoy') + '" id="bPago" aria-haspopup="dialog">' + ico('pago', 18) + (p.faltan > 1 ? 'Pago en ' + p.faltan + ' días' : p.faltan ? 'Pago mañana' : '¡Hoy es día de pago!') + '</button>';
+  // Ventana que crece desde la etiqueta y vuelve a ella al cerrar
+  function ventanaPagos(et) {
+    const p = proximoPago(); if (!p || document.querySelector('.velo')) return;
+    const v = document.createElement('div'); v.className = 'velo pagos';
+    v.innerHTML = '<div class="v-pago" role="dialog" aria-modal="true" aria-label="Fechas de pago ' + crono().pagos.slice(-1)[0].slice(0, 4) + '"><div class="vp-cab"><h3>Fechas de pago ' + crono().pagos.slice(-1)[0].slice(0, 4) + '</h3><button class="vp-x" data-cerrar aria-label="Cerrar">' + ico('cerrar', 22) + '</button></div>' +
+      '<div class="vp-num">' + (p.faltan ? '<span class="n" aria-hidden="true"><i>' + p.faltan + '</i></span><div><b><span class="solo-voz">' + p.faltan + ' </span>' + (p.faltan > 1 ? 'días' : 'día') + ' para tu pago</b>' : '<span class="b">' + ico('pago', 44) + '</span><div><b>¡Hoy es día de pago!</b>') + '<small>' + diaMes(p.iso) + '</small></div></div>' +
+      '<ul class="vp-lista" tabindex="0" aria-label="Fechas del año">' + crono().pagos.map(x => { const f = diasHasta(x); return '<li class="' + (x === p.iso ? 'on' : f < 0 ? 'ya' : '') + '"><b>' + diaMes(x, true) + '</b><small>' + (f < 0 ? 'Ya pasó' : f ? 'en ' + f + (f > 1 ? ' días' : ' día') : 'Hoy') + '</small></li>'; }).join('') + '</ul></div>';
+    document.body.appendChild(v);
+    const c = v.querySelector('.v-pago'), a = et.getBoundingClientRect(), b = c.getBoundingClientRect(), quitar = v.remove.bind(v);
+    c.style.transformOrigin = (a.left + a.width / 2 - b.left) + 'px ' + (a.top + a.height / 2 - b.top) + 'px';
+    const alSalir = () => v.remove(), tecla = e => { if (e.key === 'Escape') return v.remove(); if (e.key !== 'Tab') return; const f = [...v.querySelectorAll('button, ul')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); };
+    v.remove = () => {
+      if (v.dataset.fin) return; v.dataset.fin = '1'; document.removeEventListener('keydown', tecla); removeEventListener('hashchange', alSalir); v.className = 'velo-fin pagos';
+      if (et.isConnected) et.focus({ preventScroll: true });
+      mover(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.12)' }], 180, { easing: 'ease-in', fill: 'forwards' }).onfinish = quitar;
+    };
+    document.addEventListener('keydown', tecla); addEventListener('hashchange', alSalir);
+    v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-cerrar]')) v.remove(); });
+    mover(c, [{ opacity: 0, transform: 'scale(.12)' }, { opacity: 1, offset: .35 }, { opacity: 1, transform: 'none' }], 360);
+    const n = v.querySelector('.n');
+    if (n && !quieto) {
+      const ini = Math.max(31, p.faltan + 12), pasos = [...new Set([0, .25, .45, .6, .72, .82, .9, .96, 1].map(t => Math.round(ini + (p.faltan - ini) * t)))];
+      n.innerHTML = pasos.map(x => '<i>' + x + '</i>').join('');
+      [...n.children].forEach(e => mover(e, [{ transform: 'none' }, { transform: 'translateY(' + -60 * (pasos.length - 1) + 'px)' }], 1100, { delay: 260, fill: 'both', easing: 'cubic-bezier(.2,.7,.15,1)' }));
+    }
+    const l = v.querySelector('ul'), on = v.querySelector('.on'); l.scrollTop = on.offsetTop - l.offsetTop;
+    v.querySelectorAll('li').forEach((e, k) => mover(e, [{ opacity: 0, transform: 'translateX(20px)' }, { opacity: 1, transform: 'none' }], 260, { delay: 220 + Math.min(k, 8) * 35, fill: 'backwards' }));
+    v.querySelector('.vp-x').focus({ preventScroll: true });
+  }
+  // Día de pago: caen billetes una sola vez, sin tapar ni bloquear los botones
+  function lluviaBilletes() {
+    const et = document.getElementById('bPago'); if (quieto || !et) return;
+    const f = document.createElement('div'), al = (a, b) => a + Math.random() * (b - a); f.className = 'billetes'; f.setAttribute('aria-hidden', 'true'); document.body.appendChild(f);
+    mover(et, [{ transform: 'scale(.8)' }, { transform: 'scale(1.08)', offset: .5 }, { transform: 'none' }], 420);
+    for (let i = 0; i < 26; i++) {
+      const e = document.createElement('i'), x = al(0, innerWidth - 40), s = al(14, 34), g = al(0, 6), k = [];
+      if (i % 3 === 0) e.className = 'az'; e.innerHTML = ico('pago', Math.round(al(30, 46))); f.appendChild(e);
+      for (let j = 0; j <= 12; j++) k.push({ opacity: 1, transform: 'translate(' + (x + Math.sin(g + j / 12 * 7) * s) + 'px,' + (-50 + j / 12 * (innerHeight + 70)) + 'px) rotate(' + Math.sin(g + j / 12 * 7) * 24 + 'deg)' });
+      e.animate(k, { duration: al(1800, 2800), delay: al(0, 1000), easing: 'linear' });
+    }
+    setTimeout(() => f.remove(), 4000);
+  }
+
+  // Los meses que guarda el administrador mandan sobre los que vienen en cronogramas.js
+  const mesesCharlas = () => Object.assign({}, crono().charlas, leer('charlas'));
+  const temaDe = d => (mesesCharlas()[isoLocal(d).slice(0, 7)] || [])[d.getDate() - 1] || '';
+  function ponerCharlas(c) {
+    if (!c || JSON.stringify(c) === JSON.stringify(leer('charlas'))) return;
+    guardar('charlas', c); if (location.hash === '#inicio' && !document.querySelector('.velo')) render();
+  }
+  const charlaEnviada = () => (leer('historial') || []).find(r => r.apartado === 'Charla diaria' && r.fecha === hoyTxt());
+  function tarjetaCharla() {
+    const t = temaDe(new Date()), e = charlaEnviada();
+    if (!t) return '<section class="card charla"><div class="ch-f">' + cuadro('chat', 'gris') + '<div><b>Charla de hoy</b><small>El cronograma no tiene tema para hoy.</small></div></div></section>';
+    return '<section class="card charla"><div class="ch-f">' + cuadro('chat', e ? 'verde' : 'ambar') + '<div><b>Charla de hoy</b>' + (e ? tag('ok', 'Enviada ' + esc(e.hora), true) : tag('pend', 'Pendiente', true)) + '<small>' + esc(t) + '</small></div></div>' +
+      '<a class="btn' + (e ? ' suave' : '') + '" href="#charla">' + (e ? 'Ver charla' : ico('enviar', 20) + 'Revisar y enviar') + '</a></section>';
+  }
+  const textoCharla = t => '*UD TUMBES INFORMA*\n*CHARLA DE 5 MINUTOS*\n\n*Fecha:* ' + hoyTxt() + '\n*Tema:* ' + t + '\n*Responsable:* Insp. ' + nombreCompleto(usuario);
+  V.charla = function () {
+    const h = new Date(), t = temaDe(h), e = charlaEnviada(); if (!t) return ir('inicio');
+    const prox = [1, 2, 3].map(n => new Date(h.getFullYear(), h.getMonth(), h.getDate() + n)).map(d => [d, temaDe(d)]).filter(x => x[1]);
+    app.innerHTML = top('Charla diaria', diaMes(isoLocal(h)), 'inicio') + '<main class="con-pie"><section class="card ch-tema"><p>Tema de hoy, según el cronograma</p><h2>' + esc(t) + '</h2></section>' +
+      '<div class="ch-t"><h2 class="sec-title">' + (e ? 'Mensaje enviado' : 'Así se enviará') + '</h2>' + '</div><div class="burbuja">' + wsp(e ? e.texto : textoCharla(t)) + '</div>' +
+      (prox.length ? '<section class="card"><h2>Próximas charlas</h2><dl class="ch-p">' + prox.map(x => '<div><dt>' + DIAS[x[0].getDay()] + ' ' + x[0].getDate() + '</dt><dd>' + esc(x[1]) + '</dd></div>').join('') + '</dl></section>' : '') +
+      '</main>' + pie('<button class="btn ok" id="bCharla">' + ico('enviar', 20) + (e ? 'Volver a enviar' : 'Enviar por WhatsApp') + '</button>', true) + nav('inicio');
+    document.getElementById('bCharla').onclick = () => { enviarWhatsApp('Charla diaria', 'Charla de 5 minutos', e ? e.texto : textoCharla(t)); V.charla(); };
   };
 
   V.transporte = function () {
@@ -601,7 +684,7 @@
   const ESTADO_U = { habilitado: ['ok', 'Activo'], pendiente: ['pend', 'Pendiente'], deshabilitado: ['err', 'Deshabilitado'] };
   V.admin = async function (param) {
     if (usuario.rol !== 'administrador') return ir('inicio');
-    if (param && ['usuarios', 'funciones', 'inspectores', 'empresas', 'cronograma', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
+    if (param && ['usuarios', 'funciones', 'inspectores', 'empresas', 'cronograma', 'charlas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
     if (param) admPest = 'usuarios';
     if (!ADM) pintarAdmin(null, true);
     try { ADM = await api('adminDatos', { token }); }
@@ -610,14 +693,14 @@
   };
   const recargarAdm = async () => { ADM = await api('adminDatos', { token }); pintarAdmin(); };
   function pintarAdmin(resaltar, cargando) {
-    const pest = [['usuarios', 'Usuarios'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['cronograma', 'Cronograma'], ['rutas', 'Rutas'], ['historial', 'Historial']];
+    const pest = [['usuarios', 'Usuarios'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial']];
     const barras = app.querySelector('.adm-tabs'), corrido = barras ? barras.scrollLeft : 0;
     app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Volver</button>' + redPill() + '</div>' +
       '<div class="adm-tit">' + cuadro('escudo', '', 26) + '<div class="tt"><small>Región Tumbes · Control operativo</small><h1>Administrador</h1></div></div>' +
       '<div class="adm-tabs">' + pest.map(p => '<button data-pest="' + p[0] + '" class="' + (admPest === p[0] ? 'on' : '') + '"' + (admPest === p[0] ? ' aria-current="page"' : '') + '>' + p[1] + '</button>').join('') + '</div></header><main id="admMain" class="sin-nav">' +
       (cargando || !ADM ? '<div role="status" aria-label="Cargando">' + '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>'.repeat(4) + '</div>' : '') + '</main>';
     app.querySelector('.adm-tabs').scrollLeft = corrido;
-    app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { admPest = b.dataset.pest; history.replaceState(null, '', '#admin/' + admPest); pintarAdmin(); scrollTo(0, 0); mover(app.querySelector('main'), [{ opacity: 0 }, { opacity: 1 }], 160); });
+    app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { admPest = b.dataset.pest; if (cr.paso === 'listo') cr = { paso: '' }; history.replaceState(null, '', '#admin/' + admPest); pintarAdmin(); scrollTo(0, 0); mover(app.querySelector('main'), [{ opacity: 0 }, { opacity: 1 }], 160); });
     const on = app.querySelector('.adm-tabs .on'); if (on) { const c = on.parentNode; c.scrollLeft = on.offsetLeft - c.offsetLeft - (c.clientWidth - on.offsetWidth) / 2; }
     if (!ADM) return;
     const m = document.getElementById('admMain');
@@ -659,6 +742,7 @@
         '<div class="u-head sec-f"><h2 class="sec-h">Horarios programados</h2>' + mas('aNuevaF') + '</div>' +
         (c.filas.length ? c.filas.map(f => '<div class="card"><div class="u-head">' + zonaT(f.zona) + ed('data-edit-f', f.id) + '</div><div class="u-head"><b style="font-size:14px">' + esc(f.desde) + ' a ' + esc(f.hasta) + ' · ' + esc(f.razon) + '</b></div><div class="u-sub">' + esc(f.direccion) + '</div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios.'));
     }
+    if (admPest === 'charlas') return pintarCharlas(m);
     if (admPest === 'rutas') {
       const grupo = (tipo, titulo) => { const l = ADM.catalogo.filter(c => c.tipo === tipo); return '<div class="card"><h2>' + titulo + '</h2>' + (l.length ? l.map(c => '<div class="cat"><b>' + esc(c.nombre) + '</b>' + ed('data-edit-c', c.id, ' blanco') + '</div>').join('') : '<p class="ayuda">Aún no hay ' + titulo.toLowerCase() + '.</p>') + '</div>'; };
       html += '<div class="u-head sec-f"><h2 class="sec-h">Rutas e instituciones</h2>' + mas('aNuevoC') + '</div>' + grupo('ruta', 'Rutas') + grupo('institucion', 'Instituciones') +
@@ -704,6 +788,106 @@
     const av = document.getElementById('aVig'); if (av) av.onclick = () => editarVigencia();
     const nc = document.getElementById('aNuevoC'); if (nc) nc.onclick = () => editarCatalogo(null);
     if (resaltar) { const el = document.getElementById('u-' + resaltar); el && el.scrollIntoView({ block: 'center' }); }
+  }
+  // ---------- Charlas del mes: subir captura o PDF, revisar por semanas y guardar ----------
+  // cr.celdas guarda el tema de cada casilla del calendario (semana × 7 + día); el mes decide a qué fecha va
+  let cr = { paso: '' };
+  const CR_DIA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const nombreMes = (m, sinAnio) => MES_L[+m.slice(5) - 1] + (sinAnio ? '' : ' ' + m.slice(0, 4));
+  const masMes = (m, n) => isoLocal(new Date(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)).slice(0, 7);
+  const crTemas = () => window.IACharlas.temasDe(cr.celdas, cr.mes);
+  const crHoja = mes => { const h = window.IACharlas.huecos(mes), n = window.IACharlas.largo(mes); return '<div class="cr-doc" aria-hidden="true"><b>CRONOGRAMA DE CHARLAS</b><div>' + Array.from({ length: Math.ceil((h + n) / 7) * 7 }, (_, k) => '<i' + (k < h || k >= h + n ? ' class="z"' : '') + '></i>').join('') + '</div></div>'; };
+  const crFila = (t, d, k) => '<button class="cr-fi' + (t ? '' : ' f') + '" data-dia="' + d + '"><em>' + CR_DIA[k % 7] + '<b>' + d + '</b></em><span>' + (t ? esc(t) : 'Agregar tema') + '</span>' + ico(t ? 'editar' : 'mas', 20) + '</button>';
+  function pintarCharlas(m) {
+    const meses = Object.assign({}, crono().charlas, ADM.charlas), viejo = !ADM.charlas;
+    m.classList.toggle('con-pie', cr.paso === 'revisar');
+    if (cr.paso === 'leyendo') return;
+    if (cr.paso === 'listo') {
+      m.innerHTML = '<div class="cr-fin" role="status"><div class="o"><svg width="56" height="56" viewBox="0 0 28 28" aria-hidden="true"><path d="m6 14.5 5.5 5.5 11-12" pathLength="1" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>' + mayus(nombreMes(cr.mes, true)) + ' guardado</h2><p>Cada inspector verá su charla del día en Inicio.</p><button class="btn suave" id="crOtro">Ver meses cargados</button></div>';
+      document.getElementById('crOtro').onclick = () => { cr = { paso: '' }; pintarAdmin(); };
+      return;
+    }
+    if (cr.paso === 'revisar') {
+      const { temas, calza } = crTemas(), h = window.IACharlas.huecos(cr.mes), n = temas.length, listos = temas.filter(Boolean).length, faltan = n - listos;
+      let html = '<div class="card cr-mini">' + crHoja(cr.mes) + '<div><h2>' + mayus(nombreMes(cr.mes)) + '</h2><p>' + listos + ' de ' + n + ' días listos</p></div>' + (cr.edita ? '' : '<button class="btn-mini" id="crMes">Cambiar mes</button>') + '</div>' +
+        (viejo ? aviso('pend', 'info', 'Aún no se puede guardar: falta actualizar el Apps Script de tu Google Sheets.') : '') +
+        (!calza ? aviso('pend', 'info', 'Los días del documento no coinciden con ' + nombreMes(cr.mes) + '. Revisa el mes.') : cr.dudoso ? aviso('pend', 'info', 'No se leyó bien el mes del documento. Confirma que sea ' + nombreMes(cr.mes) + '.') : '') +
+        (!cr.edita && meses[cr.mes] ? aviso('info', 'info', 'Ya hay charlas de ' + nombreMes(cr.mes, true) + '. Al guardar, se reemplazan por estas.') : '');
+      for (let s = 0; s * 7 < h + n; s++) {
+        const a = Math.max(1, s * 7 - h + 1), b = Math.min(n, s * 7 - h + 7), t = b - a + 1, l = temas.slice(a - 1, b).filter(Boolean).length, ab = cr.abierta === s;
+        html += '<section class="card cr-sem' + (ab ? ' ab' : '') + '"><button data-sem="' + s + '" aria-expanded="' + ab + '"><i class="n' + (l < t ? ' f' : '') + '">' + l + '/' + t + '</i><span>Semana ' + (s + 1) + '<small>' + (l < t ? (t - l > 1 ? 'Faltan ' + (t - l) + ' temas' : 'Falta un tema') : a === b ? 'El ' + a + ' de ' + nombreMes(cr.mes, true) : 'Del ' + a + ' al ' + b + ' de ' + nombreMes(cr.mes, true)) + '</small></span><i class="fl">' + ico('flecha', 22) + '</i></button>' +
+          (ab ? '<div class="in">' + temas.slice(a - 1, b).map((x, j) => crFila(x, a + j, h + a + j - 1)).join('') + '</div>' : '') + '</section>';
+      }
+      m.innerHTML = html + '<button class="btn suave" id="crCancela">Cancelar</button>' + pie('<button class="btn ok" id="crGuarda"' + (viejo || !listos ? ' disabled' : '') + '>' + (faltan ? 'Guardar con ' + faltan + (faltan > 1 ? ' días' : ' día') + ' sin tema' : 'Guardar ' + nombreMes(cr.mes, true)) + '</button>');
+      m.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => {
+        const s = +b.dataset.sem; cr.abierta = cr.abierta === s ? -1 : s; pintarCharlas(m); m.querySelector('[data-sem="' + s + '"]').focus({ preventScroll: true });
+        m.querySelectorAll('.cr-fi').forEach((e, k) => mover(e, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], 220, { delay: k * 35, fill: 'backwards' }));
+      });
+      m.querySelectorAll('[data-dia]').forEach(b => b.onclick = () => editarCharla(m, +b.dataset.dia));
+      const cm = document.getElementById('crMes'); if (cm) cm.onclick = () => cambiarMesCharlas(m);
+      document.getElementById('crCancela').onclick = () => { cr = { paso: '' }; pintarAdmin(); scrollTo(0, 0); };
+      document.getElementById('crGuarda').onclick = e => conCarga(e.currentTarget, async () => {
+        const r = await api('adminCharlas', { token, mes: cr.mes, temas: crTemas().temas });
+        ADM.charlas = r.charlas; guardar('charlas', r.charlas); cr = { paso: 'listo', mes: cr.mes };
+        if (admPest !== 'charlas' || !m.isConnected) return toast('Charlas guardadas.');
+        pintarCharlas(m); scrollTo(0, 0); vibrar(20);
+        mover(m.querySelector('.o'), [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320);
+        mover(m.querySelector('.o path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 320, { delay: 220, easing: 'ease-out', fill: 'backwards' });
+      });
+      return;
+    }
+    const l = Object.keys(meses).sort().reverse();
+    m.innerHTML = (viejo ? aviso('pend', 'info', 'Para guardar charlas falta actualizar el Apps Script de tu Google Sheets.') : '') +
+      '<section class="card"><h2>Programación de charlas</h2><p>Sube el cronograma del mes. La app lee los temas y tú los revisas antes de guardar.</p><button class="btn" id="crFoto">' + ico('camara', 22) + 'Subir captura</button><button class="btn suave" id="crPdf">' + ico('pdf', 22) + 'Subir PDF</button></section>' +
+      '<section class="card"><h2>Meses cargados</h2>' + (l.length ? l.map(x => { const n = window.IACharlas.largo(x), t = meses[x].filter(Boolean).length; return '<div class="cat"><b>' + mayus(nombreMes(x)) + '<small class="u-sub" style="display:block">' + t + ' de ' + n + ' días con tema</small></b><button class="btn-mini blanco" data-mes="' + x + '">Revisar</button></div>'; }).join('') : '<p class="ayuda">Aún no hay meses cargados.</p>') + '</section>' +
+      '<input id="crFFoto" type="file" accept="image/*" hidden><input id="crFPdf" type="file" accept="application/pdf" hidden>';
+    [['crFoto', 'crFFoto'], ['crPdf', 'crFPdf']].forEach(x => {
+      const f = document.getElementById(x[1]); document.getElementById(x[0]).onclick = () => { f.value = ''; f.click(); };
+      f.onchange = () => { if (f.files[0]) leerCharlas(m, f.files[0]); };
+    });
+    m.querySelectorAll('[data-mes]').forEach(b => b.onclick = () => {
+      const mes = b.dataset.mes, h = window.IACharlas.huecos(mes), celdas = {}; meses[mes].forEach((t, i) => { celdas[h + i] = t; });
+      cr = { paso: 'revisar', mes, celdas, edita: true, abierta: -1 }; pintarCharlas(m); scrollTo(0, 0); caenSemanas(m, 0);
+    });
+  }
+  const caenSemanas = (m, espera) => m.querySelectorAll('.cr-sem').forEach((e, k) => mover(e, [{ opacity: 0, transform: 'translateY(' + (-60 - k * 50) + 'px) scale(.94)' }, { opacity: 1, transform: 'none' }], 420, { delay: espera + k * 80, fill: 'backwards' }));
+  async function leerCharlas(m, file) {
+    const foto = !/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name);
+    if (foto && !navigator.onLine) return toast('Para leer una captura necesitas señal. El PDF se lee sin señal.');
+    const este = cr = { paso: 'leyendo' }, aqui = () => cr === este;
+    m.innerHTML = '<div class="cr-lee">' + crHoja(masMes(isoLocal(new Date()).slice(0, 7), 1)) + '<p class="est" role="status">Leyendo el cronograma…</p><p class="ayuda c">' + (foto ? 'Una captura puede tardar hasta un minuto.' : 'Toma unos segundos.') + '</p><div class="pr"><i></i></div></div>'; scrollTo(0, 0);
+    const d = m.querySelector('.cr-doc'), ms = foto ? 15000 : 1500;
+    mover(d, [{ opacity: 0, transform: 'translateY(40px) scale(.92)' }, { opacity: 1, transform: 'none' }], 340);
+    mover(m.querySelector('.pr i'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(.92)' }], ms, { easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
+    m.querySelectorAll('.cr-doc i:not(.z)').forEach((e, k) => mover(e, [{ opacity: .45 }, { opacity: 1 }], 250, { delay: 250 + k * (ms - 500) / 31, fill: 'backwards' }));
+    try {
+      const [r] = await Promise.all([window.IACharlas.leer(file, async imagen => (await api('leerActa', { token, imagen, tipo: 'image/jpeg' })).texto), new Promise(x => setTimeout(x, quieto ? 0 : 1700))]);
+      if (!aqui()) return;
+      const hoy = isoLocal(new Date()).slice(0, 7), mes = r.mes || [1, 0, 2, 3, 4, 5].map(n => masMes(hoy, n)).find(x => window.IACharlas.coincide(r.celdas, x)) || masMes(hoy, 1);
+      cr = { paso: 'revisar', mes, celdas: r.celdas, dudoso: r.dudoso, abierta: -1 };
+      if (!m.isConnected || admPest !== 'charlas') return toast('Cronograma leído. Revísalo en Administrador, Charlas.');
+      const a = d.getBoundingClientRect(); pintarCharlas(m); scrollTo(0, 0);
+      const n = m.querySelector('.cr-doc'), b = n.getBoundingClientRect(); n.style.transformOrigin = '0 0';
+      mover(n, [{ transform: 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + a.width / b.width + ',' + a.height / b.height + ')' }, { transform: 'none' }], 480);
+      caenSemanas(m, 220);
+    } catch (e) { if (!aqui()) return; cr = { paso: '' }; toast(e.message); if (m.isConnected && admPest === 'charlas') pintarCharlas(m); }
+  }
+  function editarCharla(m, d) {
+    const k = window.IACharlas.huecos(cr.mes) + d - 1;
+    ventana('<h3>' + CR_DIA[k % 7] + ' ' + d + ' de ' + nombreMes(cr.mes, true) + '</h3><label for="crTema">Tema de la charla</label><textarea id="crTema" class="cr-txt" maxlength="200" placeholder="Escribe el tema de la charla">' + esc(cr.celdas[k] || '') + '</textarea><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="crListo">Listo</button></div>', v => {
+      v.querySelector('#crTema').focus({ preventScroll: true });
+      v.querySelector('#crListo').onclick = () => {
+        cr.celdas[k] = v.querySelector('#crTema').value.replace(/\s+/g, ' ').trim(); v.remove(); pintarCharlas(m);
+        const e = m.querySelector('[data-dia="' + d + '"]'); if (e) { e.focus({ preventScroll: true }); mover(e, [{ transform: 'scale(.96)' }, { transform: 'scale(1.02)', offset: .6 }, { transform: 'none' }], 300); }
+      };
+    });
+  }
+  function cambiarMesCharlas(m) {
+    const hoy = isoLocal(new Date()).slice(0, 7), l = Array.from({ length: 14 }, (_, i) => masMes(hoy, i - 1)); if (l.indexOf(cr.mes) < 0) l.unshift(cr.mes);
+    ventana('<h3>¿De qué mes es este cronograma?</h3>' + fila('crSel', 'Mes', '<select id="crSel">' + l.map(x => '<option value="' + x + '"' + (x === cr.mes ? ' selected' : '') + '>' + mayus(nombreMes(x)) + '</option>').join('') + '</select>') +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="crOk">Usar este mes</button></div>', v => {
+      v.querySelector('#crOk').onclick = () => { cr.mes = v.querySelector('#crSel').value; cr.dudoso = false; v.remove(); pintarCharlas(m); };
+    });
   }
   function editarUsuario(u) {
     const sel = (id, ops, val) => '<select id="' + id + '">' + ops.map(o => '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
@@ -816,6 +1000,7 @@
       if (r.rutas && r.rutas.length) { guardar('rutas', r.rutas); RUTAS = r.rutas; }
       if (r.instituciones) guardar('instituciones', r.instituciones);
       if (r.cronograma) guardar('cronograma', r.cronograma);
+      ponerCharlas(r.charlas);
     } catch (e) { /* sin señal o sin permiso: se usa lo guardado */ }
   }
 
@@ -3056,7 +3241,7 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir); } });
   const red = () => document.querySelectorAll('[data-red]').forEach(p => { p.innerHTML = redHTML(); p.classList.toggle('off', !navigator.onLine); });
   addEventListener('online', () => { red(); refrescar(); subirHistorial(); });
-  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion); }); addEventListener('offline', red);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion); }); addEventListener('offline', red);
   addEventListener('hashchange', render);
 
   // Al abrir: la sesión sigue abierta; se actualizan los datos si hay señal.
@@ -3065,7 +3250,7 @@
     try {
       const r = await api('yo', { token });
       const antes = usuario && usuario.estado;
-      setSesion(token, r.usuario);
+      setSesion(token, r.usuario); ponerCharlas(r.charlas);
       if (antes !== r.usuario.estado) render();
       if (r.usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion);
     } catch (e) { if (!token) render(); }
