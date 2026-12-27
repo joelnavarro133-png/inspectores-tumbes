@@ -1615,13 +1615,11 @@
   V['ter-vehiculos'] = function () {
     if (esMiembro()) return ir('terminales');
     const g0 = miGrupo(); if (g0 && g0.soyResponsable && !V['ter-vehiculos']._sync) { V['ter-vehiculos']._sync = true; syncGrupo().then(() => { V['ter-vehiculos']._sync = false; if (location.hash === '#ter-vehiculos' && JSON.stringify(miGrupo()) !== JSON.stringify(g0) && !document.querySelector('.velo')) V['ter-vehiculos'](); }); }
-    const t = turno(), v = vivos(t.vehiculos), rep = v.filter(x => x.enviado).length;
+    const t = turno(), v = vivos(t.vehiculos);
     const orden = v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora)));
     app.innerHTML = top('Vehículos del turno', 'Terminales · ' + fechaLarga(t.dia), 'terminales', { pill: '<span class="red nota">' + (v.length ? p2(v.length) : 0) + ' registro' + (v.length === 1 ? '' : 's') + '</span>' }) + '<main class="con-pie">' +
       (!t.inicio ? aviso('pend', 'info', 'Aún no envías el reporte inicial de este turno.') : '') +
-      '<div class="dos"><div class="kpi3"><div><b class="c-ok">' + p2(rep) + '</b><small>Reportados</small></div>' + cuadro('ok_circulo', 'verde', 22) + '</div>' +
-      '<div class="kpi3"><div><b class="c-pend">' + p2(v.length - rep) + '</b><small>Pendientes</small></div>' + cuadro('reloj', 'ambar', 22) + '</div></div>' +
-      anilloForm(v) +
+      (v.length ? '<section class="card">' + anilloDoble(v) + '</section>' : '') +
       (g0 && g0.soyResponsable ? '<div class="card act-fila"><span class="ayuda">Lo de tu personal se actualiza solo cada 30 segundos.</span>' + botonActualizar('vAct') + '</div>' : '') +
       (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt">' + placaHTML(x.placa) + tag(x.enviado ? 'ok' : 'pend', x.enviado ? 'Reportado' : 'Pendiente', true) + '</div>' +
         '<div class="vemp">' + esc(x.razon) + '</div>' + datosVeh(x) + (x.aNombre ? '<div class="u-sub">A nombre de ' + esc(x.aNombre.nombre) + '</div>' : '') + '<span class="vf">' + ico('flecha', 22) + '</span></a>' + botonForm(x.id)).join('')
@@ -1629,7 +1627,7 @@
       '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio');
     document.getElementById('bNuevo').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
     enlazarActualizar('vAct', syncGrupo, () => V['ter-vehiculos']());
-    animarEnviado();
+    animarEnviado(v);
   };
 
   // ---------- Formulario de Google por vehículo ----------
@@ -1726,23 +1724,35 @@
     p.querySelectorAll('.pin-c i').forEach((x, i) => mover(x, [{ opacity: .8, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(2.4)' }], 650, { delay: 310 + i * 180 }));
     mover(p.lastElementChild, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 240, { delay: 420, fill: 'backwards' }); vibrar(10);
   }
-  // Anillo con los formularios enviados del turno
-  function anilloForm(v) {
-    if (!CFG.FORM_URL || !v.length) return '';
-    const e = v.filter(x => formDe(x.id).estado === 'enviado').length, n = v.length;
-    return '<section class="card anillo-f' + (e === n ? ' listo' : '') + '" data-e="' + e + '" data-n="' + n + '"><div><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="an" cx="32" cy="32" r="27" pathLength="1" style="stroke-dashoffset:' + (1 - e / n) + (e ? '' : ';opacity:0') + '"/></svg><b>' + e + '/' + n + '</b></div><span><b>Formularios de Google</b><small>' + (e === n ? 'Todos enviados' : 'Falta confirmar ' + (n - e)) + '</small></span></section>';
+  // Doble anillo del turno: por fuera lo enviado por WhatsApp y por dentro los formularios de Google
+  const cuentaEnvios = v => ({ n: v.length, w: v.filter(x => x.enviado).length, g: v.filter(x => formDe(x.id).estado === 'enviado').length });
+  function anilloDoble(v) {
+    const c = cuentaEnvios(v), aro = (k, r, x) => '<circle class="' + k + '" cx="46" cy="46" r="' + r + '" pathLength="1" style="stroke-dashoffset:' + (1 - x / (c.n || 1)) + (x ? '' : ';opacity:0') + '"/>';
+    const fila = (k, ic, t, x) => '<div class="af ' + k + (x === c.n ? ' listo' : '') + '">' + ico(ic, 18) + '<span>' + t + '</span><b>' + x + ' de ' + c.n + '</b></div>';
+    return '<div class="anillo-d' + (c.w === c.n && c.g === c.n ? ' listo' : '') + '"><div class="aros"><svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="41"/><circle cx="46" cy="46" r="30"/>' + aro('aw', 41, c.w) + aro('ag', 30, c.g) + '</svg><i>' + ico('bus', 26) + '</i></div><div class="afs">' + fila('aw', 'chat', 'WhatsApp', c.w) + fila('ag', 'lista', 'Google', c.g) + '</div></div>';
+  }
+  // Los aros avanzan desde lo último que se vio, cuando el inspector vuelve a la app
+  let enviosVistos = null;
+  function animarAnillo(v, espera) {
+    const c = cuentaEnvios(v), a = enviosVistos; enviosVistos = Object.assign({ dia: hoyTxt() }, c);
+    if (!a || a.dia !== hoyTxt() || quieto) return;
+    const suben = [['aw', a.w, c.w], ['ag', a.g, c.g]].filter(x => x[2] > x[1]); if (!suben.length) return;
+    alVolver(() => {
+      const d = app.querySelector('.anillo-d'); if (!d) return;
+      suben.forEach(x => {
+        mover(d.querySelector('circle.' + x[0]), [{ strokeDashoffset: 1 - x[1] / (a.n || 1), opacity: 1 }, { strokeDashoffset: 1 - x[2] / c.n, opacity: 1 }], 500, { delay: espera || 0, fill: 'backwards' });
+        mover(d.querySelector('.af.' + x[0] + ' b'), [{ opacity: .2, transform: 'translateY(45%)' }, { opacity: 1, transform: 'none' }], 200, { delay: espera || 0, fill: 'backwards' });
+      });
+      if (d.classList.contains('listo')) mover(d.querySelector('i'), [{ transform: 'none' }, { transform: 'scale(1.35)' }, { transform: 'none' }], 360, { delay: (espera || 0) + 420 });
+    });
   }
   // Al volver a la lista: cae el sello del vehículo y avanza el anillo
-  function animarEnviado() {
-    const id = formRecien; formRecien = null; if (!id) return;
+  function animarEnviado(v) {
+    const id = formRecien; formRecien = null; animarAnillo(v, id ? 700 : 0); if (!id) return;
     const b = [...app.querySelectorAll('.btn-form')].find(x => x.dataset.ir === 'ter-form/' + id), s = b && b.querySelector('.sello'); if (!s) return;
     b.scrollIntoView({ block: 'center' }); if (quieto) return;
     mover(s, [{ opacity: 0, transform: 'rotate(-20deg) scale(2.6)' }, { opacity: 1, transform: 'rotate(-6deg) scale(.92)', offset: .7 }, { opacity: 1, transform: 'rotate(-6deg)' }], 340, { delay: 260, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'backwards' });
     [b.previousElementSibling, b].forEach(x => x && mover(x, [{ transform: 'none' }, { transform: 'scale(.985)' }, { transform: 'none' }], 180, { delay: 500 })); setTimeout(() => vibrar(18), 500);
-    const a = app.querySelector('.anillo-f'); if (!a) return;
-    const e = +a.dataset.e, n = +a.dataset.n;
-    mover(a.querySelector('.an'), [{ strokeDashoffset: 1 - (e - 1) / n }, { strokeDashoffset: 1 - e / n }], 420, { delay: 700, fill: 'backwards' });
-    if (e === n) mover(a.querySelector('div > b'), [{ transform: 'none' }, { transform: 'scale(1.2)' }, { transform: 'none' }], 300, { delay: 1050 });
   }
   V['ter-form'] = function (id) {
     const volver = esMiembro() ? 'terminales' : 'ter-vehiculos', d = vivos(turno().vehiculos).find(x => x.id === id);
@@ -1935,9 +1945,8 @@
       (g.verGrupo ? '<div class="tabs3"><button class="' + (pest === 'mias' ? 'on' : '') + '" data-pest="mias">Mis intervenciones</button><button class="' + (pest === 'grupo' ? 'on' : '') + '" data-pest="grupo">Grupo</button></div>' : '') +
       (pest === 'mias' ?
         '<button class="btn" id="bReg" style="margin:0 0 14px">' + ico('mas_circulo', 22) + 'Registrar intervención</button>' +
-        '<section class="card"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2><div class="grid2" style="gap:12px">' +
-        '<div class="kpi4 md ok"><b>' + p2(env) + '</b><small>Enviadas</small></div><div class="kpi4 md pend"><b>' + p2(pendEnv) + '</b><small>Pendientes de enviar</small></div></div>' +
-        '<p style="margin-top:12px">' + (sinSync ? sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.' : 'Todas tus intervenciones ya están en la app del responsable.') + '</p></section>' + anilloForm(v) + tarjetaCrono() +
+        '<section class="card"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2>' + (v.length ? anilloDoble(v) : '') +
+        '<p style="margin-top:12px">' + (sinSync ? sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.' : 'Todas tus intervenciones ya están en la app del responsable.') + '</p></section>' + tarjetaCrono() +
         '<div class="sec-title">Mis registros del turno</div>' + (v.length ? v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora))).map(d => tarjeta(d, true)).join('') : vacio('bus', '', 'Aún no registras intervenciones.'))
         : '<div class="sec-title">Intervenciones del grupo (solo lectura)</div>' + (delGrupo.length ? delGrupo.map(d => tarjeta(d, false)).join('') : vacio('usuarios', '', 'Aún no hay intervenciones de tus compañeros.'))) +
       '<p class="ayuda c">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p><button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio');
@@ -1948,7 +1957,7 @@
       const tt = turno(), x = tt.vehiculos.find(y => y.id === b.dataset.enviar); if (!x) return;
       x.enviado = true; x.sync = false; guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + x.placa, textoVehiculo(x)); syncGrupo(); V.terminales();
     });
-    animarEnviado();
+    animarEnviado(v);
   }
 
   // ---------- Un solo operativo a la vez ----------
