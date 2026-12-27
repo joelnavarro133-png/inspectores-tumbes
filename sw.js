@@ -1,4 +1,4 @@
-const CACHE = 'inspectapp-v34';
+const CACHE = 'inspectapp-v36';
 const ARCHIVOS = ['./', './index.html', './app.css', './app.js', './acta.js', './cronogramas.js', './charlas.js', './formulario.js', './config.js', './inter.woff2', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
