@@ -2513,7 +2513,9 @@
     const pendSync = t.aportes.filter(a => !a.sync).length;
     const fv = leer('ceb_frec_visto'), cambioFrec = fv && g.frec && fv !== g.frec;
     if (!fv && g.frec) guardar('ceb_frec_visto', g.frec);
-    app.innerHTML = top('CEBAF · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'internacional') + '<main' + (c && g.miEstado !== 'invitado' ? ' class="con-pie"' : '') + '>' +
+    // Con un corte por llenar, primero va el formulario; si no, el progreso queda arriba
+    const enGrupo = g.miEstado !== 'invitado', arriba = enGrupo && (!c || !!(mio && mio.sync));
+    app.innerHTML = top('CEBAF · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'internacional', arriba ? { cls: 'montado' } : null) + '<main' + (c && enGrupo ? ' class="con-pie"' : '') + '>' + (arriba ? tarjetaProgreso('ceb') : '') +
       (cambioFrec ? '<div class="aviso info recordar" id="mFrec">' + ico('reloj', 22) + '<span>' + esc(g.nombreResponsable) + ' cambió la frecuencia: ahora el reporte es <b>' + frecTxt(g.frec) + '</b>. Toca para cerrar.</span></div>' : '') +
       (yo.recordar && c && !(mio && mio.sync) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
       (g.miEstado === 'invitado' ? vacio('usuarios', 'Invitación pendiente', 'Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.', '', '<button class="btn" id="mInv">Ver invitación</button>') + '</main>' + nav('inicio') :
@@ -2522,12 +2524,14 @@
         '<section class="card"><h2>Mis intervenciones</h2>' + CEB_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</section>' +
         '<section class="card preguntas">' + preg('Actas de control', 'mAcSN', '¿Cuenta con actas de control?', d.hayAc) +
         '<div id="mAcBox"' + (d.hayAc ? '' : ' class="oculto"') + '>' + CEB_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>') +
+      (arriba ? '' : tarjetaProgreso('ceb', 'abajo')) +
       (t.aportes.length ? listaMisCortes(t.aportes, 'ap', 'Mis cortes enviados') : '') +
       (pendSync ? aviso('pend', 'nube', pendSync + ' corte(s) aún no llegan al responsable: se envían solos cuando tengas señal.') : '') +
       '<p class="ayuda c">El responsable suma las cantidades de todos y envía los reportes por WhatsApp.</p>' + botonAvisos() +
       '<button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' +
       (c ? pie('<button class="btn ok" id="mEnv">' + ico('enviar', 20) + (mio ? 'Enviar corrección' : 'Enviar al responsable') + '</button>', true) : '') + nav('inicio'));
     const $ = s => document.getElementById(s);
+    if (enGrupo) enlazarProgreso('ceb');
     if ($('mInv')) $('mInv').onclick = () => { invCebAbierta = false; revisarInvitacionCeb(); };
     if ($('mFrec')) $('mFrec').onclick = () => { guardar('ceb_frec_visto', g.frec); $('mFrec').remove(); };
     enlazarAvisos();
@@ -2548,7 +2552,7 @@
       tt.aportes.push({ desde: c.desde, hasta: c.hasta, q: Object.assign({}, d.q), sync: false, env: Date.now() }); tt.aporteBorrador = null; guardarCeb(tt);
       await syncCeb();
       const ok = (cebTurno().aportes || []).find(a => a.desde === c.desde && a.hasta === c.hasta);
-      toast(ok && ok.sync ? 'Tus cantidades llegaron al responsable.' : 'Guardado. Se enviará cuando tengas señal.'); V.cebaf();
+      toast(ok && ok.sync ? 'Tus cantidades llegaron al responsable.' : 'Guardado. Se enviará cuando tengas señal.'); if (ok && ok.sync) window.scrollTo(0, 0); V.cebaf();
     });
   }
 
@@ -2934,7 +2938,11 @@
   };
 
   // ---------- Progreso del turno (Cancas y CEBAF): barra dividida y tipos con más cantidad ----------
-  const datosProgreso = op => op === 'can' ? { t: canTurno(), si: CAN_IC, no: CAN_AC } : { t: cebTurno(), si: CEB_IC, no: CEB_AC };
+  // El inspector que está en un grupo ve sus propias cantidades: las que envió al responsable en cada corte
+  function datosProgreso(op) {
+    const can = op === 'can', mio = !!(can ? canMiembro() : cebMiembro()), t = can ? canTurno() : cebTurno();
+    return { t: mio ? { creado: 'g' + t.creado, inicioEnviado: true, horas: t.aportes || [], partes: [] } : t, si: can ? CAN_IC : CEB_IC, no: can ? CAN_AC : CEB_AC, mio };
+  }
   // Cortes que tendrá el turno: los enviados más los que caben hasta la hora de término con la frecuencia elegida
   function cortesDelTurno(t) {
     const i = t.inicio, k = t.horas.length; if (!i) return k;
@@ -2943,26 +2951,26 @@
     return k + Math.max(0, Math.ceil((dura - cubierto) / frecDe(t)) || 0);
   }
   function progresoDe(op) {
-    const { t, si, no } = datosProgreso(op), suma = k => t.horas.reduce((a, x) => a + (Number(x.q[k]) || 0), 0);
+    const { t, si, no, mio } = datosProgreso(op), suma = k => t.horas.reduce((a, x) => a + (Number(x.q[k]) || 0), 0);
     const tipos = si.map(x => ({ k: x[0], n: x[1], v: suma(x[0]) })).concat(no.map(x => ({ k: x[0], n: x[1], v: suma(x[0]), x: true })));
     // En CEBAF el término agrega los IC TTP Regular escritos a mano: se cuentan cuando ya se envió
     const reg = op === 'ceb' && t.partes.length && t.cierre ? Number(t.cierre.reg) || 0 : 0;
     if (reg) tipos.push({ k: 'reg', n: 'IC TTP Regular', v: reg });
     const c = tipos.reduce((a, x) => a + (x.x ? 0 : x.v), 0), x = tipos.reduce((a, y) => a + (y.x ? y.v : 0), 0);
-    return { id: t.creado, c, x, t: c + x, k: t.horas.length, n: cortesDelTurno(t), listo: !!t.partes.length, ini: !!t.inicioEnviado, tipos: tipos.filter(y => y.v).sort((a, b) => b.v - a.v) };
+    return { id: t.creado, c, x, t: c + x, k: t.horas.length, n: cortesDelTurno(t), listo: !!t.partes.length, ini: !!t.inicioEnviado, mio, tipos: tipos.filter(y => y.v).sort((a, b) => b.v - a.v) };
   }
   const TIPOS_VISTOS = 4;
   let tiposAbiertos = false;
   const verTiposTxt = n => tiposAbiertos ? 'Ver menos' : 'Ver los ' + n + ' tipos';
   const parteDe = p => 'scaleX(' + (p.t ? p.c / p.t : 0) + ')';
-  function tarjetaProgreso(op) {
+  function tarjetaProgreso(op, cls) {
     const p = progresoDe(op), max = (p.tipos[0] || {}).v || 1;
     const fila = y => '<div class="tipo-p' + (y.x ? ' x' : '') + '" data-k="' + y.k + '"><div><span>' + y.n + '</span><b>' + p2(y.v) + '</b></div><i><u style="transform:scaleX(' + y.v / max + ')"></u></i></div>';
-    const cortes = p.listo ? p.k + (p.k === 1 ? ' corte' : ' cortes') + ' · Turno cerrado' : p.k + ' de ' + p.n + (p.n === 1 ? ' corte' : ' cortes');
-    return '<section class="card resumen progreso" id="progreso"><div class="u-head"><h2>Vehículos intervenidos</h2>' + (p.ini ? '<small class="ayuda">' + cortes + '</small>' : tag('off', 'Sin iniciar')) + '</div>' +
+    const cortes = p.listo || p.mio ? p.k + (p.k === 1 ? ' corte' : ' cortes') + (p.mio ? '' : ' · Turno cerrado') : p.k + ' de ' + p.n + (p.n === 1 ? ' corte' : ' cortes');
+    return '<section class="card resumen progreso' + (cls ? ' ' + cls : '') + '" id="progreso"><div class="u-head"><h2>' + (p.mio ? 'Mis vehículos intervenidos' : 'Vehículos intervenidos') + '</h2>' + (p.ini ? '<small class="ayuda">' + cortes + '</small>' : tag('off', 'Sin iniciar')) + '</div>' +
       '<div class="barra-t"><b data-p="t">' + p2(p.t) + '</b></div><div class="barra' + (p.x ? ' con-x' : '') + '" aria-hidden="true"><i class="x"></i><i class="c" style="transform:' + parteDe(p) + '"></i></div>' +
       '<div class="ley"><span class="c-ok">Conformes <b data-p="c">' + p2(p.c) + '</b></span><span class="c-err">No conformes <b data-p="x">' + p2(p.x) + '</b></span></div><div class="tipos-p">' +
-      (p.tipos.length ? p.tipos.slice(0, TIPOS_VISTOS).map(fila).join('') : '<p class="nada-g">' + (!p.ini ? 'Envía el reporte inicial para empezar el turno.' : p.k ? 'Sin intervenciones en los cortes enviados.' : 'Aún no envías cortes por hora.') + '</p>') + '</div>' +
+      (p.tipos.length ? p.tipos.slice(0, TIPOS_VISTOS).map(fila).join('') : '<p class="nada-g">' + (!p.ini ? 'Envía el reporte inicial para empezar el turno.' : p.k ? 'Sin intervenciones en los cortes enviados.' : p.mio ? 'Aún no envías tus cantidades.' : 'Aún no envías cortes por hora.') + '</p>') + '</div>' +
       (p.tipos.length > TIPOS_VISTOS ? '<div class="mas-p' + (tiposAbiertos ? ' ab' : '') + '" id="masTipos"><div>' + p.tipos.slice(TIPOS_VISTOS).map(fila).join('') + '</div></div><button type="button" class="link centro liso" id="bTipos" aria-controls="masTipos" aria-expanded="' + tiposAbiertos + '">' + verTiposTxt(p.tipos.length) + '</button>' : '') + '</section>';
   }
   // La tarjeta avanza desde lo último que vio el inspector, cuando vuelve a la app
@@ -3126,7 +3134,9 @@
     const pendSync = t.aportes.filter(a => !a.sync).length;
     const fv = leer('can_frec_visto'), cambioFrec = fv && g.frec && fv !== g.frec;
     if (!fv && g.frec) guardar('can_frec_visto', g.frec);
-    app.innerHTML = top('Cancas · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'internacional') + '<main' + (c && g.miEstado !== 'invitado' ? ' class="con-pie"' : '') + '>' +
+    // Con un corte por llenar, primero va el formulario; si no, el progreso queda arriba
+    const enGrupo = g.miEstado !== 'invitado', arriba = enGrupo && (!c || !!(mio && mio.sync));
+    app.innerHTML = top('Cancas · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'internacional', arriba ? { cls: 'montado' } : null) + '<main' + (c && enGrupo ? ' class="con-pie"' : '') + '>' + (arriba ? tarjetaProgreso('can') : '') +
       (cambioFrec ? '<div class="aviso info recordar" id="mFrec">' + ico('reloj', 22) + '<span>' + esc(g.nombreResponsable) + ' cambió la frecuencia: ahora el reporte es <b>' + frecTxt(g.frec) + '</b>. Toca para cerrar.</span></div>' : '') +
       (yo.recordar && c && !(mio && mio.sync) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
       (g.miEstado === 'invitado' ? vacio('usuarios', 'Invitación pendiente', 'Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.', '', '<button class="btn" id="mInv">Ver invitación</button>') + '</main>' + nav('inicio') :
@@ -3135,12 +3145,14 @@
         '<section class="card"><h2>Actas conformes (AC)</h2>' + CAN_IC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</section>' +
         '<section class="card preguntas">' + preg('Actas no conformes (ANC)', 'mAcSN', '¿Cuenta con actas no conformes?', d.hayAc) +
         '<div id="mAcBox"' + (d.hayAc ? '' : ' class="oculto"') + '>' + CAN_AC.map(x => stepper(x[0], x[1], d.q[x[0]])).join('') + '</div></section>') +
+      (arriba ? '' : tarjetaProgreso('can', 'abajo')) +
       (t.aportes.length ? listaMisCortesCan(t.aportes, 'ap', 'Mis cortes enviados') : '') +
       (pendSync ? aviso('pend', 'nube', pendSync + ' corte(s) aún no llegan al responsable: se envían solos cuando tengas señal.') : '') +
       '<p class="ayuda c">El responsable suma las cantidades de todos y envía los reportes por WhatsApp.</p>' + botonAvisos() +
       '<button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' +
       (c ? pie('<button class="btn ok" id="mEnv">' + ico('enviar', 20) + (mio ? 'Enviar corrección' : 'Enviar al responsable') + '</button>', true) : '') + nav('inicio'));
     const $ = s => document.getElementById(s);
+    if (enGrupo) enlazarProgreso('can');
     if ($('mInv')) $('mInv').onclick = () => { invCanAbierta = false; revisarInvitacionCan(); };
     if ($('mFrec')) $('mFrec').onclick = () => { guardar('can_frec_visto', g.frec); $('mFrec').remove(); };
     enlazarAvisos();
@@ -3161,7 +3173,7 @@
       tt.aportes.push({ desde: c.desde, hasta: c.hasta, q: Object.assign({}, d.q), sync: false, env: Date.now() }); tt.aporteBorrador = null; guardarCan(tt);
       await syncCan();
       const ok = (canTurno().aportes || []).find(a => a.desde === c.desde && a.hasta === c.hasta);
-      toast(ok && ok.sync ? 'Tus cantidades llegaron al responsable.' : 'Guardado. Se enviará cuando tengas señal.'); V.cancas();
+      toast(ok && ok.sync ? 'Tus cantidades llegaron al responsable.' : 'Guardado. Se enviará cuando tengas señal.'); if (ok && ok.sync) window.scrollTo(0, 0); V.cancas();
     });
   }
 

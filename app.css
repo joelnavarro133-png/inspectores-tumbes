@@ -437,7 +437,7 @@ body:has(.pie.sobre-nav) .toast, body:has(.pie.sobre-nav) .enviado { bottom: cal
 .lista-g { max-height: 46vh; overflow: auto; overscroll-behavior: contain; } .fv { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linea); } .fv div { flex: 1; min-width: 0; } .fv b { display: block; font-size: 14px; line-height: 19px; } .fv small { display: block; font-size: 12px; line-height: 16px; color: var(--muted); } .fv strong { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; } .nada-g { text-align: center; padding: 16px 0; margin: 0; color: var(--muted); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .giro3, .barra i { transition: none; } }
 /* Progreso del turno en Cancas y CEBAF */
-.progreso h2 { font-size: 15px; } .progreso .barra-t { justify-content: flex-end; margin-top: 4px; }
+.progreso.abajo { margin-top: 0; box-shadow: var(--sombra); } .progreso h2 { font-size: 15px; } .progreso .barra-t { justify-content: flex-end; margin-top: 4px; }
 .tipos-p { margin-top: 12px; border-top: 1px solid var(--linea); padding-top: 6px; } .progreso #bTipos { width: 100%; } .progreso:has(#bTipos) { padding-bottom: 6px; }
 .tipo-p { padding: 7px 0; } .tipo-p > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; line-height: 18px; font-weight: 600; } .tipo-p b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .tipo-p > i { display: block; height: 8px; margin-top: 3px; border-radius: 0 4px 4px 0; background: var(--linea); overflow: hidden; } .tipo-p u { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--verde); transform-origin: left; } .tipo-p.x u { background: var(--rojo); }
