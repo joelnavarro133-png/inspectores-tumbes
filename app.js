@@ -455,7 +455,7 @@
   V.reportes = function () {
     app.innerHTML = top('Reportes', 'Transporte', 'transporte') + '<main>' +
       (operativoActivo() === 'can' ? tarjetaMenu('', 'terminales', 'Terminales', 'Estás en el operativo de Cancas', '', true) : tarjetaMenu('terminales', 'terminales', 'Terminales', 'Inicio, por vehículo y término')) +
-      (operativoActivo() === 'ter' ? tarjetaMenu('', 'cancas', 'Cancas', 'Estás en el operativo de Terminales', '', true) : tarjetaMenu('cancas', 'cancas', 'Cancas', 'Inicio, por hora, término y Tenores')) + '</main>' + nav('inicio');
+      (operativoActivo() === 'ter' ? tarjetaMenu('', 'cancas', 'Cancas', 'Estás en el operativo de Terminales', '', true) : tarjetaMenu('cancas', 'cancas', 'Cancas', 'Inicio, por hora y término')) + '</main>' + nav('inicio');
   };
   V.perfil = function () {
     const u = usuario, ini = ((u.nombres || 'I')[0] + (u.apellidos || 'A')[0]).toUpperCase();
@@ -3151,7 +3151,6 @@
       hito(e1, 'can-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
       hito(e2, 'can-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
       hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') + '</section>' +
-      tarjetaMenu('', 'candado', 'Tenores', 'Disponible próximamente', tag('off', 'En construcción'), true, 'gris').replace(/<span class="flecha">.*?<\/span>/, '') +
       ((t.misCortes || []).length ? listaMisCortesCan(t.misCortes, 'mc', 'Mis cortes en el grupo') : '') +
       (canGrupo() && canGrupo().soyResponsable ? aviso('info', 'usuarios', 'Grupo operativo: ' + p2(canGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.') : '') +
       '</main>' + nav('inicio');
