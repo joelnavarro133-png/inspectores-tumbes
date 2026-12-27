@@ -2601,12 +2601,7 @@
     }
     const t = cebTurno(), h = t.horas, tot = h.reduce((s, x) => s + totalCorte(x.q), 0);
     const e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = !t.inicioEnviado ? '' : t.partes.length ? 'ok' : 'activo', e3 = t.partes.length ? 'ok' : '';
-<<<<<<< HEAD
-    app.innerHTML = top('CEBAF', 'Internacional', 'internacional') + '<main><section class="linea" aria-label="Reportes del turno">' +
-=======
-    const ef = (t.form || {}).estado || '', e4 = !t.partes.length ? '' : ef === 'enviado' ? 'ok' : 'activo';
     app.innerHTML = top('CEBAF', 'Internacional', 'internacional', { cls: 'montado' }) + '<main>' + tarjetaProgreso('ceb') + '<section class="linea" aria-label="Reportes del turno">' +
->>>>>>> origin/main
       hito(e1, 'ceb-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
       hito(e2, 'ceb-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
       hito(e3, 'ceb-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') +
@@ -3243,13 +3238,8 @@
     app.innerHTML = top('Cancas', 'Reportes', 'reportes', { cls: 'montado' }) + '<main>' + tarjetaProgreso('can') + '<section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'can-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
       hito(e2, 'can-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
-<<<<<<< HEAD
-      hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') + 
+      hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') +
       hitoForm('can', t) + '</section>' + botonFin(t) +
-      tarjetaMenu('', 'candado', 'Tenores', 'Disponible próximamente', tag('off', 'En construcción'), true, 'gris').replace(/<span class="flecha">.*?<\/span>/, '') +
-=======
-      hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') + '</section>' +
->>>>>>> origin/main
       ((t.misCortes || []).length ? listaMisCortesCan(t.misCortes, 'mc', 'Mis cortes en el grupo') : '') +
       (canGrupo() && canGrupo().soyResponsable ? aviso('info', 'usuarios', 'Grupo operativo: ' + p2(canGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.') : '') +
       '</main>' + nav('inicio');
