@@ -1,5 +1,5 @@
 /* InspectApp · formulario de Google "Operativos desarrollados en las unidades desconcentradas".
-   Convierte un vehículo de Terminales en los valores del formulario y arma el enlace prellenado.
+   Convierte un vehículo de Terminales, o el turno completo de CEBAF, en los valores del formulario y arma el enlace prellenado.
    El inspector siempre lo revisa y lo envía desde Google: la app nunca lo envía sola. */
 (function () {
   'use strict';
@@ -17,7 +17,7 @@
   };
   // Entidades con casilla propia y cómo pueden venir escritas en el reporte inicial
   const ENTIDADES = [['fiscalia', 'Fiscalía', '1177416098', /FISCALIA|MINISTERIO PUBLICO/], ['gore', 'Gobierno Regional', '1785735039', /GOBIERNO REGIONAL|\bGORE\b|\bDRTC|DIRECCION REGIONAL/],
-    ['muniProv', 'Municipalidad provincial', '425326759', /MUNI.*PROV|\bMPT\b/], ['muniDist', 'Municipalidad distrital', '749357737', /MUNI.*DIST/], ['migraciones', 'MIGRACIONES', '937234884', /MIGRACION/],
+    ['muniProv', 'Municipalidad provincial', '425326759', /MUNI.*PROV|\bMP[TZ]\b/], ['muniDist', 'Municipalidad distrital', '749357737', /MUNI.*DIST/], ['migraciones', 'MIGRACIONES', '937234884', /MIGRACION/],
     ['sunafil', 'SUNAFIL', '1291678164', /SUNAFIL/], ['sunat', 'SUNAT', '594443236', /SUNAT|ADUANA/], ['sucamec', 'SUCAMEC', '1842886643', /SUCAMEC/], ['osinergmin', 'OSINERGMIN', '1692666949', /OSINER/],
     ['senasa', 'SENASA', '1879646052', /SENASA/], ['atu', 'ATU', '88900719', /^ATU$/], ['serfor', 'SERFOR', '32013398', /SERFOR/]];
   const PNP = /\bPNP\b|POLICIA/;
@@ -67,14 +67,30 @@
       fecha: aISO(d.fecha), hIni, hFin, jefe: 'NO',
       total: 1, conforme: control ? 0 : 1, noConforme: control ? 1 : 0, constatacion: 0, informe: 0,
       resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: Number(o.pnp) || 0, otros: '', mega: 'No' };
+    ponerInstituciones(v, o.insts);
+    v.ocurrencias = [d.tipo, d.razon, 'PLACA ' + (d.placa || ''), 'RUTA ' + (d.ruta || ''), (d.pasajeros === '' || d.pasajeros == null ? 0 : d.pasajeros) + ' PASAJEROS'].concat(control ? ['ACTA DE CONTROL ' + (d.codigo || '')] : [], d.obs || []).filter(Boolean).map(x => String(x).trim()).join(', ').toUpperCase();
+    return v;
+  }
+  function ponerInstituciones(v, insts) {
     ENTIDADES.forEach(e => { v[e[0]] = 0; });
-    (o.insts || []).forEach(i => {
+    (insts || []).forEach(i => {
       const n = plano(i.n), c = Number(i.c) || 0; if (!n || !c) return;
       const e = ENTIDADES.find(x => x[3].test(n));
       if (e) v[e[0]] += c; else if (PNP.test(n)) v.pnp += c;
     });
-    v.otros = listaInstituciones(v, sinCasilla(o.insts));
-    v.ocurrencias = [d.tipo, d.razon, 'PLACA ' + (d.placa || ''), 'RUTA ' + (d.ruta || ''), (d.pasajeros === '' || d.pasajeros == null ? 0 : d.pasajeros) + ' PASAJEROS'].concat(control ? ['ACTA DE CONTROL ' + (d.codigo || '')] : [], d.obs || []).filter(Boolean).map(x => String(x).trim()).join(', ').toUpperCase();
+    v.otros = listaInstituciones(v, sinCasilla(insts));
+  }
+  // Turno completo de CEBAF: un solo formulario con todas las intervenciones sumadas.
+  // Si el turno pasa la medianoche va la fecha de inicio, porque el formulario solo tiene una.
+  const CEBAF_DISTRITO = 'AGUAS VERDES', CEBAF_COORD = '-3.511113 , -80.251037';
+  /* t: { lugar, fecha, hIni, hFin, conforme, noConforme, detalle: [[nombre, cantidad]], codigos, incidencias } */
+  function valoresTurno(t, o) {
+    const v = { unidad: 'TUMBES', tipo: TIPOS[4], lugar: t.lugar, region: 'TUMBES', provincia: provinciaDe(CEBAF_DISTRITO), distrito: CEBAF_DISTRITO, coord: CEBAF_COORD,
+      fecha: aISO(t.fecha), hIni: t.hIni || '', hFin: t.hFin || '', jefe: 'NO',
+      total: t.conforme + t.noConforme, conforme: t.conforme, noConforme: t.noConforme, constatacion: 0, informe: 0,
+      resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: 0, otros: '', mega: 'No' };
+    ponerInstituciones(v, o.insts);
+    v.ocurrencias = [(t.conforme + t.noConforme) + ' VEHÍCULOS INTERVENIDOS'].concat(t.detalle.filter(x => x[1] > 0).map(x => x[0] + ': ' + p2(x[1])), t.codigos || [], t.incidencias || []).map(x => String(x).trim()).filter(Boolean).join(', ').toUpperCase();
     return v;
   }
   // Campos que el formulario rechazaría, con el motivo
@@ -93,5 +109,5 @@
     }).filter(Boolean);
     return base.split(/[?#]/)[0] + '?usp=pp_url&' + pares.join('&');
   }
-  window.IAFormulario = { TIPOS, SI_NO, SI_NO_MEGA, DISTRITOS, ENTIDADES, ENTRADAS, COMUNES, sinCasilla, listaInstituciones, valores, errores, enlace, coordenadas, provinciaDe, distritoDe };
+  window.IAFormulario = { TIPOS, SI_NO, SI_NO_MEGA, DISTRITOS, ENTIDADES, ENTRADAS, COMUNES, sinCasilla, listaInstituciones, valores, valoresTurno, errores, enlace, coordenadas, provinciaDe, distritoDe };
 })();
