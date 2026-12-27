@@ -63,7 +63,8 @@
     const finActa = (emb && d.hActa) || d.horaFinActa || '', iniActa = d.horaIniActa || (emb ? '' : d.hora) || '';
     // Si la salida aprobada es posterior al fin del acta, el inicio quedaría después del fin: se usa el inicio del acta
     const hIni = emb && d.hora && !(finActa && d.hora > finActa) ? d.hora : iniActa, hFin = finActa;
-    const v = { unidad: 'TUMBES', tipo: TIPOS[1], lugar: d.dir || '', region: 'TUMBES', provincia: provinciaDe(dist), distrito: dist, coord: coordenadas(d.coord) || o.coord || '',
+    // Lugar: el nombre del terminal, que es la razón social del acta (no la dirección)
+    const v = { unidad: 'TUMBES', tipo: TIPOS[1], lugar: String(d.razon || d.dir || '').trim(), region: 'TUMBES', provincia: provinciaDe(dist), distrito: dist, coord: coordenadas(d.coord) || o.coord || '',
       fecha: aISO(d.fecha), hIni, hFin, jefe: 'NO',
       total: 1, conforme: control ? 0 : 1, noConforme: control ? 1 : 0, constatacion: 0, informe: 0,
       resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: Number(o.pnp) || 0, otros: '', mega: 'No' };

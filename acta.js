@@ -100,7 +100,17 @@
     r.ruc = ruc ? ruc[1] : '';
     const rz = /Raz\.?\s*Soc\.?\s*\/?\s*Nom(?:bre)?\.?\s*:?\s*\n?\s*([^\n]+)/i.exec(t);
     r.razon = rz && !/:/.test(rz[1]) ? rz[1].replace(/\s+/g, ' ').trim() : '';
-    if (!r.razon) { const s = /^([^\n:]{3,}\b(?:S\.?A\.?C\.?|S\.?R\.?L\.?|E\.?I\.?R\.?L\.?|S\.?A\.?))\s*$/m.exec(t); if (s) { r.razon = s[1].trim(); r.dudoso.push('razon'); } }
+    // Una razón social larga sigue en la línea de abajo: se une hasta la forma societaria (S.A.C., E.I.R.L.…) o la siguiente etiqueta
+    const FORMA = /\b(?:S\.?\s?A\.?\s?C|S\.?\s?R\.?\s?L|E\.?\s?I\.?\s?R\.?\s?L|S\.?\s?A)\.?$/i;
+    if (r.razon) for (const l of t.slice(rz.index + rz[0].length).split('\n').slice(1, 4)) {
+      const x = l.replace(/\s+/g, ' ').trim();
+      if (FORMA.test(r.razon) || !x || /:|^\d+$|RUC/i.test(x)) break;
+      r.razon += ' ' + x;
+    }
+    if (!r.razon) { const s = /^([^\n:]{3,}\b(?:S\.?A\.?C\.?|S\.?R\.?L\.?|E\.?I\.?R\.?L\.?|S\.?A\.?))\s*$/m.exec(t); if (s) {
+      const antes = (/([^\n]*)\n\s*$/.exec(t.slice(0, s.index)) || [])[1] || '';
+      r.razon = ((/^\s*(EMPRESA|TRANSPORTES?|TURISMO)\b[^:\d]*$/i.test(antes) ? antes + ' ' : '') + s[1]).replace(/\s+/g, ' ').trim(); r.dudoso.push('razon');
+    } }
     // lugar de intervención (puede ocupar varias líneas)
     const lu = /Lugar\s*de\s*Interv[a-z]*\.?\s*:?\s*([\s\S]*?)(?=\n[^\n]*(?:Fecha\s*y\s*hora|Raz\.?\s*Soc|Placa\s*:|RUC))/i.exec(t);
     r.lugar = lu ? lu[1].replace(/\s*\n\s*/g, ' ').replace(/-\s+/g, '-').replace(/\s+/g, ' ').replace(/\s*Coordenadas[\s\S]*$/i, '').replace(/:$/, '').trim() : '';
