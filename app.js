@@ -1774,9 +1774,9 @@
   // Pantalla de revisión, igual para un vehículo de Terminales y para el turno de CEBAF. Solo se guarda lo que el inspector cambia.
   function pantallaForm(o) {
     const { d, v, est, extras } = o, id = d.id, cambiar = (k, x) => { v[k] = x; o.cambiar(k, x); };
-    // Los vehículos intervenidos no se escriben: siempre son la suma de conforme y no conforme
+    // En CEBAF los vehículos intervenidos no se escriben: siempre son la suma de conforme y no conforme
     const sumar = () => { v.total = (parseInt(v.conforme, 10) || 0) + (parseInt(v.noConforme, 10) || 0); return v.total; };
-    sumar();
+    if (o.barra) sumar();
     const texto = (k, etq, extra) => fila('f_' + k, etq, '<input id="f_' + k + '" data-f="' + k + '" value="' + esc(v[k]) + '" ' + (extra || '') + '>', null, k === 'otros');
     const area = (k, etq) => fila('f_' + k, etq, '<textarea id="f_' + k + '" data-f="' + k + '" rows="3">' + esc(v[k]) + '</textarea>');
     const lista = (k, etq, ops) => fila('f_' + k, etq, '<select id="f_' + k + '" data-f="' + k + '">' + ops.map(o => '<option' + (o === v[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>');
@@ -1791,7 +1791,7 @@
       lista('distrito', 'Distrito', Object.values(F.DISTRITOS).flat()) + '<div class="ayuda">Provincia: <b id="fProv">' + esc(v.provincia) + '</b> · Región: <b>TUMBES</b></div>' +
       texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + (o.conActa ? '<button class="btn borde" id="fActa">' + ico('reporte', 20) + 'Leer del acta (PDF o captura)</button><input id="fActaF" type="file" accept="application/pdf,image/*" hidden>' : '') + (o.ayudaGps ? '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">' + o.ayudaGps + '</div>' : '') + '<div class="pin-f oculto" id="fPin"></div>' +
       fila('f_fecha', 'Fecha', ov('f_fecha', 'date', v.fecha, 'data-f="fecha"')) + '<div class="dos" style="margin-top:16px">' + hora('hIni', 'Hora de inicio') + hora('hFin', 'Hora de fin') + '</div></section>' +
-      '<section class="card"><h2 style="margin-bottom:12px">2. Resultados</h2><div class="total-c"><div><small class="t">Vehículos intervenidos</small><small>Conforme + No conforme</small></div><b id="fTotal">' + v.total + '</b></div>' + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
+      '<section class="card"><h2>2. Resultados</h2>' + (o.barra ? barraResultados(v) : cant('total', 'Vehículos intervenidos')) + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
       '<section class="card"><h2>3. Responsable y participantes</h2>' + (o.nota || '') +
       texto('resp', 'Responsable (apellidos y nombres)') + cant('sutran', 'Participantes SUTRAN') + area('nombres', 'Participantes SUTRAN (separados por " - ")') + cant('pnp', 'PNP') +
       '<details class="mas-ent"' + (conGente ? ' open' : '') + '><summary>Otras entidades' + (conGente ? '' : ' (todas en 0)') + '</summary>' + F.ENTIDADES.map(e => cant(e[0], e[1])).join('') + '</details>' + area('otros', 'Otros: instituciones que participan').replace(' <span class="req">*</span>', '') +
@@ -1802,7 +1802,7 @@
     app.querySelector('main').addEventListener('input', e => {
       const k = e.target.dataset.f; if (!k) return;
       cambiar(k, e.target.value);
-      if (k === 'conforme' || k === 'noConforme') { const a = v.total; ponerNumero($('fTotal'), sumar(), a, v.total); }
+      if (o.barra && (k === 'conforme' || k === 'noConforme')) { const a = v.total; sumar(); moverBarra(v, a); }
       // La lista de instituciones sigue a las cantidades, salvo que el inspector la haya escrito a mano
       if (k === 'pnp' || F.ENTIDADES.some(x => x[0] === k)) { if (!o.otrosAMano()) { v.otros = F.listaInstituciones(v, extras); $('f_otros').value = v.otros; } }
       if (k === 'distrito') { cambiar('provincia', F.provinciaDe(e.target.value)); $('fProv').textContent = v.provincia; }
@@ -1841,7 +1841,32 @@
       salioA = Date.now(); window.open(F.enlace(CFG.FORM_URL, v), '_blank');
       o.abierto();
     };
-    moverBus(id, est); if (!est) animarLlenado(d, v);
+    moverBus(id, est);
+    if (est) return;
+    const lleno = animarLlenado(d, v);
+    if (o.barra) lleno.then(llenarBarra);
+  }
+  // Resultados del turno de CEBAF: el total arriba y una barra que lo reparte en conforme (verde) y no conforme (rojo)
+  const parteBarra = v => 'scaleX(' + (Number(v.conforme) || 0) / (v.total || 1) + ')';
+  const barraResultados = v => '<div class="barra-t"><span>Vehículos intervenidos</span><b id="fTotal">' + v.total + '</b></div><div class="barra' + (Number(v.noConforme) ? ' con-x' : '') + '" id="fBarra" aria-hidden="true"><i class="x"></i><i class="c" style="transform:' + parteBarra(v) + '"></i></div>' +
+    '<div class="ley"><span class="c-ok">Conforme <b id="fBarC">' + (Number(v.conforme) || 0) + '</b></span><span class="c-err">No conforme <b id="fBarX">' + (Number(v.noConforme) || 0) + '</b></span></div>';
+  function moverBarra(v, antes) {
+    const $ = s => document.getElementById(s), num = (id, n) => ponerNumero($(id), String(Number(n) || 0), Number($(id).textContent), Number(n) || 0);
+    ponerNumero($('fTotal'), String(v.total), antes, v.total); num('fBarC', v.conforme); num('fBarX', v.noConforme);
+    $('fBarra').classList.toggle('con-x', Number(v.noConforme) > 0); $('fBarra').querySelector('.c').style.transform = parteBarra(v);
+  }
+  // La barra se llena la primera vez que aparece en pantalla
+  function llenarBarra() {
+    const b = document.getElementById('fBarra'); if (!b || quieto || !window.IntersectionObserver) return;
+    const io = new IntersectionObserver(e => {
+      if (!e.some(x => x.isIntersecting)) return;
+      io.disconnect(); if (!b.isConnected) return;
+      const c = b.querySelector('.c'), t = document.getElementById('fTotal');
+      mover(c, [{ transform: 'scaleX(0)' }, { transform: c.style.transform }], 650, { fill: 'backwards' });
+      mover(b.querySelector('.x'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], 650, { delay: 250, fill: 'backwards' });
+      mover(t, [{ opacity: .2, transform: 'translateY(45%)' }, { opacity: 1, transform: 'none' }], 260);
+    }, { threshold: 1 });
+    io.observe(b);
   }
 
   // ---------- 5. Mi grupo (responsable) ----------
@@ -1933,21 +1958,49 @@
   const nodo = (est, icono) => '<span class="nodo">' + (icono ? ico(icono, 15) : '<i></i>') + '</span>';
   const hito = (est, ruta, titulo, etiqueta, sub, numero) => '<div class="hito ' + est + '">' + nodo(est, est === 'ok' ? 'ok' : '') + '<a class="card paso-c" href="#' + ruta + '"><div><h2>' + titulo + '</h2>' + etiqueta + '<p>' + sub + '</p></div><span class="gn">' + (numero == null ? '' : numero) + ico('flecha', 22) + '</span></a></div>';
 
+  // ---------- Detalle de embarques y desembarques: el resumen gira y atrás salen los pasajeros de cada vehículo ----------
+  const kpiGira = (tipo, n, etq) => '<button type="button" class="kpi4 azul toca" data-gira="' + tipo + '" aria-label="' + etq + ': ' + n + '. Ver los pasajeros de cada vehículo"><b>' + p2(n) + '</b><small>' + etq + '</small>' + ico('flecha', 20) + '</button>';
+  const resumenGirado = () => !!app.querySelector('.giro3.v');
+  function enlazarGiro(todas, alCerrar) {
+    const g = app.querySelector('.giro3'); if (!g) return;
+    const fr = g.querySelector('.fr'), at = g.querySelector('.at'); let origen = null, turnoGiro = 0;
+    at.inert = true;
+    const cerrar = () => {
+      const n = ++turnoGiro; g.classList.remove('v'); g.style.height = fr.offsetHeight + 'px'; fr.inert = false; at.inert = true;
+      if (origen) origen.focus({ preventScroll: true });
+      setTimeout(() => { if (n !== turnoGiro || !g.isConnected) return; g.style.height = ''; at.innerHTML = ''; alCerrar(); }, quieto ? 0 : 520);
+    };
+    g.querySelectorAll('[data-gira]').forEach(b => b.onclick = () => {
+      const tipo = b.dataset.gira, l = todas.filter(x => x.tipo === tipo).sort((x, y) => String(x.hora).localeCompare(String(y.hora))), pax = kpiTurno(l).pax, nom = tipo === 'EMBARQUE' ? 'Embarques' : 'Desembarques';
+      turnoGiro++; origen = b;
+      at.innerHTML = '<section class="card resumen"><div class="u-head"><div><h2>' + nom + '</h2><small class="ayuda">' + l.length + (l.length === 1 ? ' vehículo' : ' vehículos') + '</small></div><button type="button" class="cer" aria-label="Volver al resumen">' + ico('cerrar', 22) + '</button></div>' +
+        '<div class="pax"><b>' + pax + '</b><span>pasajeros</span></div>' + (l.length ? '<div class="lista-g">' + l.map(x => '<div class="fv"><div><b>' + esc(x.placa || 'Sin placa') + '</b><small>' + esc(rutaBonita(x.ruta)) + '</small></div><strong>' + (Number(x.pasajeros) || 0) + '</strong></div>').join('') + '</div>' : '<p class="nada-g">Aún no hay ' + nom.toLowerCase() + ' en este turno.</p>') + '</section>';
+      g.style.height = fr.offsetHeight + 'px'; g.offsetHeight; g.classList.add('v'); g.style.height = at.offsetHeight + 'px'; fr.inert = true; at.inert = false; vibrar(8);
+      const c = at.querySelector('.cer'); c.onclick = cerrar; c.focus({ preventScroll: true });
+      mover(at.querySelector('.pax b'), [{ opacity: 0, transform: 'translateY(60%)' }, { opacity: 1, transform: 'none' }], 260, { delay: 300, fill: 'backwards' });
+      at.querySelectorAll('.fv').forEach((f, i) => { if (i < 8) mover(f, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 240, { delay: 340 + i * 60, fill: 'backwards' }); });
+    });
+    at.onkeydown = e => { if (e.key === 'Escape') cerrar(); };
+  }
+
   // ---------- Menú de Terminales ----------
   V.terminales = function () {
     const t = turno(), v = vivos(t.vehiculos), g = miGrupo();
     const firma = JSON.stringify(g);
-    const luego = () => syncGrupo().then(() => { if (location.hash === '#terminales' && JSON.stringify(miGrupo()) !== firma) V.terminales(); else revisarInvitacion(); });
-    refrescarCrono(() => { if (location.hash === '#terminales') V.terminales(); });
+    // Si el detalle está abierto, los datos nuevos del grupo esperan a que se cierre
+    let espera = false;
+    const repintar = () => { if (resumenGirado()) espera = true; else V.terminales(); };
+    const luego = () => syncGrupo().then(() => { if (location.hash === '#terminales' && JSON.stringify(miGrupo()) !== firma) repintar(); else revisarInvitacion(); });
+    refrescarCrono(() => { if (location.hash === '#terminales') repintar(); });
     if (g && g.miEstado === 'en_grupo') { vistaMiembro(t, g); luego(); return; }
     const resp = g && g.soyResponsable;
     const todas = v.concat(intervsGrupo()), k = kpiTurno(todas), pend = v.filter(x => !x.enviado).length;
     if (t.inicio && t.inicioEnviado == null) t.inicioEnviado = true; // turnos de la versión anterior
     const nPartes = t.partes.length, e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = nPartes ? 'ok' : t.inicioEnviado ? 'activo' : '', e3 = nPartes === 3 ? 'ok' : nPartes ? 'activo' : '';
     app.innerHTML = top('Terminales', 'Reportes · ' + fechaLarga(t.dia), 'reportes', { cls: 'montado' }) + '<main>' +
-      '<section class="card resumen"><div class="u-head"><h2 style="font-size:15px">Resumen del turno</h2>' + (t.inicio ? '<small class="ayuda">' + esc(t.inicio.hIni) + ' horas – ' + esc(t.inicio.hFin) + ' horas</small>' : tag('off', 'Sin iniciar')) + '</div><div class="grid2' + (t.inicio || k.n ? '' : ' cero') + '">' +
+      '<div class="giro3"><div class="cara fr"><section class="card resumen"><div class="u-head"><h2 style="font-size:15px">Resumen del turno</h2>' + (t.inicio ? '<small class="ayuda">' + esc(t.inicio.hIni) + ' horas – ' + esc(t.inicio.hFin) + ' horas</small>' : tag('off', 'Sin iniciar')) + '</div><div class="grid2' + (t.inicio || k.n ? '' : ' cero') + '">' +
       '<div class="kpi4"><b>' + p2(k.n) + '</b><small>Intervenciones</small></div><div class="kpi4"><b>' + k.pax + '</b><small>Pasajeros</small></div>' +
-      '<div class="kpi4 azul"><b>' + p2(k.emb) + '</b><small>Embarques</small></div><div class="kpi4 azul"><b>' + p2(k.des) + '</b><small>Desembarques</small></div></div></section>' +
+      kpiGira('EMBARQUE', k.emb, 'Embarques') + kpiGira('DESEMBARQUE', k.des, 'Desembarques') + '</div></section></div><div class="cara at"></div></div>' +
       '<section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'ter-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), t.inicio ? 'Turno iniciado a las ' + esc(t.inicio.hIni) + ' horas' : 'Horas, personal a cargo y apoyo', t.inicioEnviado ? '01' : '00') +
       hito(e2, 'ter-vehiculos', 'Reporte por vehículo', pend ? tag('pend', pend + ' por enviar', true) : v.length ? tag('ok', 'Todos enviados', true) : e2 ? tag('info', 'Activo') : tag('off', 'Pendiente', true), 'Vehículos registrados hoy', p2(v.length)) +
@@ -1955,6 +2008,7 @@
       tarjetaCrono() +
       (resp ? '<a class="card menu" href="#ter-grupo">' + cuadro('usuarios', '', 26) + '<span class="txt"><b style="font-size:16px">Mi grupo</b>' + tag('info', 'Responsable') + '<span>Personal en tu grupo · ' + intervsGrupo().length + ' intervenciones recibidas</span></span><span class="gn azul">' + p2(g.miembros.length) + ico('flecha', 22) + '</span></a>' : '') +
       aviso('pend', 'info', 'Los datos del turno se borran al terminar el turno o a las 23:59. El historial se conserva.') + '</main>' + nav('inicio');
+    enlazarGiro(todas, () => { if (espera && location.hash === '#terminales') V.terminales(); });
     luego();
   };
 
@@ -2872,7 +2926,7 @@
     const v = Object.assign(auto, fm.cambios), extras = F.sinCasilla(insts), manual = () => ((cebTurno().form || {}).cambios || {}).otros != null;
     if (!manual()) v.otros = F.listaInstituciones(v, extras);
     const id = 'ceb' + t.creado;
-    pantallaForm({ d: { id, origen: 'termino', resultado: T.IC + ' conformes, ' + T.AC + ' no conformes' }, v, est: fm.estado || '', volver: 'cebaf', sub: 'CEBAF · ' + p2(T.TI) + ' intervenciones', extras, otrosAMano: manual, faltaCoord: 'Faltan las coordenadas del CEBAF.',
+    pantallaForm({ d: { id, origen: 'termino', resultado: T.IC + ' conformes, ' + T.AC + ' no conformes' }, v, est: fm.estado || '', volver: 'cebaf', sub: 'CEBAF · ' + p2(T.TI) + ' intervenciones', extras, barra: true, otrosAMano: manual, faltaCoord: 'Faltan las coordenadas del CEBAF.',
       cambiar: (k, x) => guardarF({ cambios: Object.assign({}, (cebTurno().form || {}).cambios, { [k]: x }) }),
       abierto: () => { guardarF({ estado: 'abierto' }); window.scrollTo(0, 0); V['ceb-form'](); },
       enviado: () => { guardarF({ estado: 'enviado' }); delete pasoVisto[id]; ir('cebaf'); setTimeout(() => { vibrar(18); terminarCeb('Formulario enviado'); }, 450); } });
