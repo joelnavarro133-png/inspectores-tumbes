@@ -107,7 +107,9 @@
     if (r.lugar.length < 4 || r.lugar.length > 160) r.lugar = '';
     if (r.lugar) r.dudoso.push('dir');
     // coordenadas del lugar de intervención (para el formulario de Google)
-    r.coord = window.IAFormulario ? window.IAFormulario.coordenadas((/Coordenadas([\s\S]{0,120})/i.exec(T) || [])[1]) : '';
+    // En una captura los valores pueden quedar lejos de su etiqueta: si no están junto a ella, se buscan en toda el acta
+    const cerca = (/Coordenadas([\s\S]{0,120})/i.exec(T) || [])[1], leerC = window.IAFormulario ? window.IAFormulario.coordenadas : () => '';
+    r.coord = leerC(cerca) || leerC(T);
     // conductores con su licencia, en orden
     r.conductores = [];
     // Cada licencia cierra un conductor: su nombre son las líneas en mayúsculas que hay entre la licencia
