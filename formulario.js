@@ -1,5 +1,5 @@
 /* InspectApp · formulario de Google "Operativos desarrollados en las unidades desconcentradas".
-   Convierte un vehículo de Terminales, o el turno completo de CEBAF, en los valores del formulario y arma el enlace prellenado.
+   Convierte un vehículo de Terminales, o el turno completo de CEBAF o Cancas, en los valores del formulario y arma el enlace prellenado.
    El inspector siempre lo revisa y lo envía desde Google: la app nunca lo envía sola. */
 (function () {
   'use strict';
@@ -80,12 +80,14 @@
     });
     v.otros = listaInstituciones(v, sinCasilla(insts));
   }
-  // Turno completo de CEBAF: un solo formulario con todas las intervenciones sumadas.
+  // Turno completo de CEBAF o Cancas: un solo formulario con todas las intervenciones sumadas.
   // Si el turno pasa la medianoche va la fecha de inicio, porque el formulario solo tiene una.
-  const CEBAF_DISTRITO = 'AGUAS VERDES', CEBAF_COORD = '-3.511113 , -80.251037';
+  // Puntos fijos de control. Sin coordenadas, se usan las últimas que tomó el inspector en ese punto (o.coord).
+  const SITIOS = { cebaf: { tipo: TIPOS[4], distrito: 'AGUAS VERDES', coord: '-3.511113 , -80.251037' }, cancas: { tipo: TIPOS[5], distrito: 'CANOAS DE PUNTA SAL', coord: '' } };
   /* t: { lugar, fecha, hIni, hFin, conforme, noConforme, detalle: [[nombre, cantidad]], codigos, incidencias } */
-  function valoresTurno(t, o) {
-    const v = { unidad: 'TUMBES', tipo: TIPOS[4], lugar: t.lugar, region: 'TUMBES', provincia: provinciaDe(CEBAF_DISTRITO), distrito: CEBAF_DISTRITO, coord: CEBAF_COORD,
+  function valoresTurno(sitio, t, o) {
+    const S = SITIOS[sitio];
+    const v = { unidad: 'TUMBES', tipo: S.tipo, lugar: t.lugar, region: 'TUMBES', provincia: provinciaDe(S.distrito), distrito: S.distrito, coord: S.coord || o.coord || '',
       fecha: aISO(t.fecha), hIni: t.hIni || '', hFin: t.hFin || '', jefe: 'NO',
       total: t.conforme + t.noConforme, conforme: t.conforme, noConforme: t.noConforme, constatacion: 0, informe: 0,
       resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: 0, otros: '', mega: 'No' };

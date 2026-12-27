@@ -1771,10 +1771,10 @@
       abierto: () => { guardarForm(id, { estado: 'abierto' }); window.scrollTo(0, 0); V['ter-form'](id); },
       enviado: () => { guardarForm(id, { estado: 'enviado' }); formRecien = id; pasoVisto[id] = 3; ir(volver); } });
   };
-  // Pantalla de revisión, igual para un vehículo de Terminales y para el turno de CEBAF. Solo se guarda lo que el inspector cambia.
+  // Pantalla de revisión, igual para un vehículo de Terminales y para el turno de CEBAF o Cancas. Solo se guarda lo que el inspector cambia.
   function pantallaForm(o) {
     const { d, v, est, extras } = o, id = d.id, cambiar = (k, x) => { v[k] = x; o.cambiar(k, x); };
-    // En CEBAF los vehículos intervenidos no se escriben: siempre son la suma de conforme y no conforme
+    // En CEBAF y Cancas los vehículos intervenidos no se escriben: siempre son la suma de conforme y no conforme
     const sumar = () => { v.total = (parseInt(v.conforme, 10) || 0) + (parseInt(v.noConforme, 10) || 0); return v.total; };
     if (o.barra) sumar();
     const texto = (k, etq, extra) => fila('f_' + k, etq, '<input id="f_' + k + '" data-f="' + k + '" value="' + esc(v[k]) + '" ' + (extra || '') + '>', null, k === 'otros');
@@ -1846,7 +1846,7 @@
     const lleno = animarLlenado(d, v);
     if (o.barra) lleno.then(llenarBarra);
   }
-  // Resultados del turno de CEBAF: el total arriba y una barra que lo reparte en conforme (verde) y no conforme (rojo)
+  // Resultados del turno de CEBAF o Cancas: el total arriba y una barra que lo reparte en conforme (verde) y no conforme (rojo)
   const parteBarra = v => 'scaleX(' + (Number(v.conforme) || 0) / (v.total || 1) + ')';
   const barraResultados = v => '<div class="barra-t"><span>Vehículos intervenidos</span><b id="fTotal">' + v.total + '</b></div><div class="barra' + (Number(v.noConforme) ? ' con-x' : '') + '" id="fBarra" aria-hidden="true"><i class="x"></i><i class="c" style="transform:' + parteBarra(v) + '"></i></div>' +
     '<div class="ley"><span class="c-ok">Conforme <b id="fBarC">' + (Number(v.conforme) || 0) + '</b></span><span class="c-err">No conforme <b id="fBarX">' + (Number(v.noConforme) || 0) + '</b></span></div>';
@@ -2597,19 +2597,17 @@
     }
     const t = cebTurno(), h = t.horas, tot = h.reduce((s, x) => s + totalCorte(x.q), 0);
     const e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = !t.inicioEnviado ? '' : t.partes.length ? 'ok' : 'activo', e3 = t.partes.length ? 'ok' : '';
-    const ef = (t.form || {}).estado || '', e4 = !t.partes.length ? '' : ef === 'enviado' ? 'ok' : 'activo';
     app.innerHTML = top('CEBAF', 'Internacional', 'internacional') + '<main><section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'ceb-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
       hito(e2, 'ceb-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
       hito(e3, 'ceb-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') +
-      (CFG.FORM_URL ? hito(e4, 'ceb-form', 'Formulario de Google', !t.partes.length ? tag('off', 'Después del término', true) : ef === 'enviado' ? tag('ok', 'Enviado', true) : tag('pend', ef ? 'Confirma si lo enviaste' : 'Por llenar', true), 'Uno por turno, con todas las intervenciones sumadas') : '') + '</section>' +
-      (t.partes.length ? '<button class="btn rojo" id="bFinCeb" style="margin-bottom:14px">' + ico('parar', 22) + 'Terminar turno</button>' : '') +
+      hitoForm('ceb', t) + '</section>' + botonFin(t) +
       tarjetaMenu('', 'candado', 'Tenores', 'Disponible próximamente', tag('off', 'En construcción'), true, 'gris').replace(/<span class="flecha">.*?<\/span>/, '') +
       ((t.misCortes || []).length ? listaMisCortes(t.misCortes, 'mc', 'Mis cortes en el grupo') : '') +
       (cebGrupo() && cebGrupo().soyResponsable ? aviso('info', 'usuarios', 'Grupo operativo: ' + p2(cebGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.') : '') +
       '</main>' + nav('inicio');
     app.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => detalleCorte(t.misCortes[+b.dataset.mc]));
-    if (document.getElementById('bFinCeb')) document.getElementById('bFinCeb').onclick = () => terminarCeb();
+    enlazarFin('ceb');
     const firma = JSON.stringify(cebGrupo());
     syncCeb().then(() => { if (location.hash === '#cebaf' && JSON.stringify(cebGrupo()) !== firma) V.cebaf(); else revisarInvitacionCeb(); });
   };
@@ -2892,45 +2890,69 @@
     const enviar = () => {
       const tt = cebTurno(); tt.partes = [1]; guardarCeb(tt);
       enviarWhatsApp('CEBAF', 'Reporte de término', textoCebTermino(ini, h, c));
-      if (!CFG.FORM_URL || (tt.form || {}).estado === 'enviado') return terminarCeb('Término enviado');
-      ventana('<div class="invit"><span class="ii verde">' + ico('ok_circulo', 38) + '</span><h3>Término enviado</h3><p>Falta el formulario de Google del turno. Las intervenciones ya están sumadas: solo revisa y envía.</p></div><div class="btn-row"><button class="btn sec" id="tLuego">Más tarde</button><button class="btn" id="tForm">Llenar formulario</button></div>', w => {
-        w.querySelector('#tLuego').onclick = () => { w.remove(); ir('cebaf'); };
-        w.querySelector('#tForm').onclick = () => { w.remove(); ir('ceb-form'); };
-      });
+      trasTermino('ceb');
     };
     const validar = () => { leerT(); if (c.hayCod && !c.cods.some(x => x.c)) { const p = cods.querySelector('.campo'); if (p) p.classList.add('err'); throw new Error('Escribe al menos un código, o marca "No".'); } };
     $('tVista').onclick = () => { try { validar(); vistaWsp('Reporte de término · CEBAF', textoCebTermino(ini, h, c), enviar); } catch (e) { toast(e.message); irAlError(); } };
     $('tEnv').onclick = () => { try { validar(); enviar(); } catch (e) { toast(e.message); irAlError(); } };
   };
 
+  // ---------- CEBAF y Cancas: formulario de Google, uno por turno, y cierre ----------
+  // Lo llena el responsable después del término, cuando los totales ya están completos. Se guarda dentro del turno y se borra con él.
+  const OPF = {
+    ceb: { nombre: 'CEBAF', menu: 'cebaf', turno: () => cebTurno(), guardar: t => guardarCeb(t), grupo: () => cebGrupo(), miembro: () => cebMiembro(), pintar: () => V.cebaf(),
+      datos(ini, h, c) {
+        const T = totalesCeb(h, c);
+        return { lugar: CEB_LUGAR, conforme: T.IC, noConforme: T.AC, codigos: T.cods, personal: ini.personal,
+          insts: [{ n: 'Municipalidad provincial', c: ini.mpz }, { n: 'PNP', c: ini.pnpCom + ini.pnpCar }, { n: 'SENASA', c: ini.senasa }].concat(ini.insts),
+          detalle: [['IC TTP REGULAR', T.reg], ['IC TTP INTERNACIONAL', T.ttpI], ['IC TTM INTERNACIONAL', T.ttmI], ['IC TTM MATPEL INTERNACIONAL', T.mat], ['ACTAS DE CONTROL', T.AC]] };
+      } },
+    can: { nombre: 'Cancas', menu: 'cancas', turno: () => canTurno(), guardar: t => guardarCan(t), grupo: () => canGrupo(), miembro: () => canMiembro(), pintar: () => V.cancas(),
+      ayudaGps: 'Úsala solo si estás en el punto de control de Cancas. Se recordará para tus próximos turnos.',
+      datos(ini, h, c) {
+        const T = totalesCan(h, c);
+        return { lugar: CAN_UBIC.replace(/\s+/g, ' '), conforme: T.AC, noConforme: T.ANC, codigos: T.cods, personal: ordenPersonal(ini).slice(1), insts: [{ n: 'PNP', c: ini.pnpCom }].concat(ini.insts),
+          detalle: CAN_IC.concat(CAN_AC).map(x => [x[1], sumaCan(h, x[0])]).concat([['RETENCIÓN DE PLACAS', c.retPla], ['RETENCIÓN DE LICENCIAS', c.retLic]]) };
+      } }
+  };
+  const estadoForm = t => (t.form || {}).estado || '';
+  const hitoForm = (op, t) => { const e = estadoForm(t); return !CFG.FORM_URL ? '' : hito(!t.partes.length ? '' : e === 'enviado' ? 'ok' : 'activo', op + '-form', 'Formulario de Google', !t.partes.length ? tag('off', 'Después del término', true) : e === 'enviado' ? tag('ok', 'Enviado', true) : tag('pend', e ? 'Confirma si lo enviaste' : 'Por llenar', true), 'Uno por turno, con todas las intervenciones sumadas'); };
+  const botonFin = t => t.partes.length ? '<button class="btn rojo" id="bFinOp" style="margin-bottom:14px">' + ico('parar', 22) + 'Terminar turno</button>' : '';
+  const enlazarFin = op => { const b = document.getElementById('bFinOp'); if (b) b.onclick = () => terminarOp(op); };
+  // Al enviar el término se ofrece el formulario; si ya está enviado, se ofrece cerrar el turno
+  function trasTermino(op) {
+    if (!CFG.FORM_URL || estadoForm(OPF[op].turno()) === 'enviado') return terminarOp(op, 'Término enviado');
+    ventana('<div class="invit"><span class="ii verde">' + ico('ok_circulo', 38) + '</span><h3>Término enviado</h3><p>Falta el formulario de Google del turno. Las intervenciones ya están sumadas: solo revisa y envía.</p></div><div class="btn-row"><button class="btn sec" id="tLuego">Más tarde</button><button class="btn" id="tForm">Llenar formulario</button></div>', w => {
+      w.querySelector('#tLuego').onclick = () => { w.remove(); ir(OPF[op].menu); };
+      w.querySelector('#tForm').onclick = () => { w.remove(); ir(op + '-form'); };
+    });
+  }
   // Cierra el turno. Si el formulario de Google sigue sin confirmarse, lo recuerda antes de borrar los datos.
-  function terminarCeb(titulo) {
-    const falta = CFG.FORM_URL && (cebTurno().form || {}).estado !== 'enviado';
+  function terminarOp(op, titulo) {
+    const O = OPF[op], falta = CFG.FORM_URL && estadoForm(O.turno()) !== 'enviado';
     ventana('<div class="invit"><span class="ii' + (falta ? '' : ' verde') + '">' + ico(falta ? 'lista' : 'ok_circulo', 38) + '</span><h3>' + (titulo || '¿Terminar el turno?') + '</h3><p>' + (falta ? '<b>Falta confirmar el formulario de Google.</b> ' : '') + (titulo ? '¿Terminar el turno? ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.</p></div><div class="btn-row"><button class="btn sec" data-cerrar>Todavía no</button><button class="btn rojo" id="tFin">Terminar turno</button></div>', w => {
-      w.querySelector('#tFin').onclick = () => { if (cebGrupo() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token, apartado: 'cebaf' }).catch(() => {}); guardar('ceb_grupo', null); guardar('ceb_turno', null); w.remove(); toast('Turno terminado. El historial se conserva.'); if (location.hash === '#cebaf') V.cebaf(); else ir('cebaf'); };
+      w.querySelector('#tFin').onclick = () => { if (O.grupo() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token, apartado: O.menu }).catch(() => {}); guardar(op + '_grupo', null); guardar(op + '_turno', null); w.remove(); toast('Turno terminado. El historial se conserva.'); if (location.hash === '#' + O.menu) O.pintar(); else ir(O.menu); };
     });
   }
 
-  // ---------- CEBAF: formulario de Google, uno por turno ----------
-  // Lo llena el responsable después del término, cuando los totales ya están completos. Se guarda dentro del turno y se borra con él.
-  V['ceb-form'] = function () {
-    const t = cebTurno(), ini = t.inicio;
-    if (cebMiembro() || !CFG.FORM_URL) return ir('cebaf');
-    if (!ini || !t.partes.length || !t.cierre) { app.innerHTML = top('Formulario', 'CEBAF · Cierre de turno', 'cebaf') + '<main>' + vacio('tarea', 'Primero envía el reporte de término', 'El formulario usa los totales y la hora de cierre del término.', 'ambar', '<button class="btn" data-ir="ceb-termino">Ir al reporte de término' + ico('seguir', 20) + '</button>') + '</main>' + nav('inicio'); return; }
-    const T = totalesCeb(t.horas, t.cierre), fm = t.form || {}, guardarF = x => { const tt = cebTurno(); tt.form = Object.assign({}, tt.form, x); guardarCeb(tt); };
-    const insts = [{ n: 'Municipalidad provincial', c: ini.mpz }, { n: 'PNP', c: ini.pnpCom + ini.pnpCar }, { n: 'SENASA', c: ini.senasa }].concat(ini.insts);
-    const personal = [ini.resp].concat(ini.personal).map((m, i) => apellidosPrimero(i ? m.su : usuario.su, m.nombre));
-    const auto = F.valoresTurno({ lugar: CEB_LUGAR, fecha: ini.fIni, hIni: ini.hIni, hFin: t.cierre.hFin, conforme: T.IC, noConforme: T.AC, codigos: T.cods, incidencias: ini.incExtra,
-      detalle: [['IC TTP REGULAR', T.reg], ['IC TTP INTERNACIONAL', T.ttpI], ['IC TTM INTERNACIONAL', T.ttmI], ['IC TTM MATPEL INTERNACIONAL', T.mat], ['ACTAS DE CONTROL', T.AC]] },
-    { resp: personal[0], personal, insts });
-    const v = Object.assign(auto, fm.cambios), extras = F.sinCasilla(insts), manual = () => ((cebTurno().form || {}).cambios || {}).otros != null;
+  function formTurno(op) {
+    const O = OPF[op], t = O.turno(), ini = t.inicio;
+    if (O.miembro() || !CFG.FORM_URL) return ir(O.menu);
+    if (!ini || !t.partes.length || !t.cierre) { app.innerHTML = top('Formulario', O.nombre + ' · Cierre de turno', O.menu) + '<main>' + vacio('tarea', 'Primero envía el reporte de término', 'El formulario usa los totales y la hora de cierre del término.', 'ambar', '<button class="btn" data-ir="' + op + '-termino">Ir al reporte de término' + ico('seguir', 20) + '</button>') + '</main>' + nav('inicio'); return; }
+    const D = O.datos(ini, t.horas, t.cierre), fm = t.form || {}, guardarF = x => { const tt = O.turno(); tt.form = Object.assign({}, tt.form, x); O.guardar(tt); };
+    const personal = [ini.resp].concat(D.personal).map((m, i) => apellidosPrimero(i ? m.su : usuario.su, m.nombre));
+    const auto = F.valoresTurno(O.menu, Object.assign({ fecha: ini.fIni, hIni: ini.hIni, hFin: t.cierre.hFin, incidencias: ini.incExtra }, D), { resp: personal[0], personal, insts: D.insts, coord: (leer('coords_dir') || {})[claveRazon(D.lugar)] });
+    const v = Object.assign(auto, fm.cambios), extras = F.sinCasilla(D.insts), manual = () => ((O.turno().form || {}).cambios || {}).otros != null;
     if (!manual()) v.otros = F.listaInstituciones(v, extras);
-    const id = 'ceb' + t.creado;
-    pantallaForm({ d: { id, origen: 'termino', resultado: T.IC + ' conformes, ' + T.AC + ' no conformes' }, v, est: fm.estado || '', volver: 'cebaf', sub: 'CEBAF · ' + p2(T.TI) + ' intervenciones', extras, barra: true, otrosAMano: manual, faltaCoord: 'Faltan las coordenadas del CEBAF.',
-      cambiar: (k, x) => guardarF({ cambios: Object.assign({}, (cebTurno().form || {}).cambios, { [k]: x }) }),
-      abierto: () => { guardarF({ estado: 'abierto' }); window.scrollTo(0, 0); V['ceb-form'](); },
-      enviado: () => { guardarF({ estado: 'enviado' }); delete pasoVisto[id]; ir('cebaf'); setTimeout(() => { vibrar(18); terminarCeb('Formulario enviado'); }, 450); } });
-  };
+    const id = op + t.creado;
+    pantallaForm({ d: { id, origen: 'termino', resultado: D.conforme + ' conformes, ' + D.noConforme + ' no conformes' }, v, est: fm.estado || '', volver: O.menu, sub: O.nombre + ' · ' + p2(D.conforme + D.noConforme) + ' intervenciones', extras, barra: true, otrosAMano: manual,
+      dir: O.ayudaGps && D.lugar, ayudaGps: O.ayudaGps, faltaCoord: 'Faltan las coordenadas de ' + O.nombre + '.',
+      cambiar: (k, x) => guardarF({ cambios: Object.assign({}, (O.turno().form || {}).cambios, { [k]: x }) }),
+      abierto: () => { guardarF({ estado: 'abierto' }); window.scrollTo(0, 0); formTurno(op); },
+      enviado: () => { guardarF({ estado: 'enviado' }); delete pasoVisto[id]; ir(O.menu); setTimeout(() => { vibrar(18); terminarOp(op, 'Formulario enviado'); }, 450); } });
+  }
+  V['ceb-form'] = () => formTurno('ceb');
+  V['can-form'] = () => formTurno('can');
 
   // ---------- Cancas (Transporte > Reportes) ----------
   // Mismo funcionamiento que CEBAF (grupo operativo, cortes por hora), con sus propios formatos.
@@ -3150,12 +3172,14 @@
     app.innerHTML = top('Cancas', 'Reportes', 'reportes') + '<main><section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'can-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
       hito(e2, 'can-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
-      hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') + '</section>' +
+      hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') + 
+      hitoForm('can', t) + '</section>' + botonFin(t) +
       tarjetaMenu('', 'candado', 'Tenores', 'Disponible próximamente', tag('off', 'En construcción'), true, 'gris').replace(/<span class="flecha">.*?<\/span>/, '') +
       ((t.misCortes || []).length ? listaMisCortesCan(t.misCortes, 'mc', 'Mis cortes en el grupo') : '') +
       (canGrupo() && canGrupo().soyResponsable ? aviso('info', 'usuarios', 'Grupo operativo: ' + p2(canGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.') : '') +
       '</main>' + nav('inicio');
     app.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => detalleCorteCan(t.misCortes[+b.dataset.mc]));
+    enlazarFin('can');
     const firma = JSON.stringify(canGrupo());
     syncCan().then(() => { if (location.hash === '#cancas' && JSON.stringify(canGrupo()) !== firma) V.cancas(); else revisarInvitacionCan(); });
   };
@@ -3386,9 +3410,10 @@
   // ---------- Cancas: reporte de término ----------
   // Rutas del término: cada par de la lista de rutas, una sola vez, con "y Vv."
   const rutasCan = () => { const vistos = new Set(), r = []; RUTAS.forEach(x => { const k = x.split(' - ').map(s => s.trim()).sort().join('|'); if (!vistos.has(k)) { vistos.add(k); r.push(x + ' y Vv.'); } }); return r; };
+  // Totales del turno: los usan el reporte de término y el formulario de Google, para que siempre coincidan
+  const totalesCan = (h, c) => { const suma = l => l.reduce((t, x) => t + sumaCan(h, x[0]), 0); return { AC: suma(CAN_IC), ANC: suma(CAN_AC), cods: (c.hayCod ? c.cods : []).filter(x => x.c).map(x => x.c.replace(/\s+/g, ' ').trim() + ': ' + p2(x.n)) }; };
   function textoCanTermino(ini, h, c) {
-    const s = k => sumaCan(h, k), AC = CAN_IC.reduce((t, x) => t + s(x[0]), 0), ANC = CAN_AC.reduce((t, x) => t + s(x[0]), 0);
-    const cods = (c.hayCod ? c.cods : []).filter(x => x.c).map((x, i) => (i + 1) + '. ' + x.c.replace(/\s+/g, ' ').trim() + ': ' + p2(x.n));
+    const s = k => sumaCan(h, k), { AC, ANC, cods: codigos } = totalesCan(h, c), cods = codigos.map((x, i) => (i + 1) + '. ' + x);
     const insts = [['PNP Convenio', ini.pnpCom]].concat(ini.insts.map(i => [i.n, i.c]));
     const obs = [...new Set(h.map(x => x.obs).filter(o => o && o !== 'Ninguna'))].map(o => o.replace(/[.\s]+$/, ''));
     const resp = ordenPersonal(ini)[0];
@@ -3444,9 +3469,7 @@
     const enviar = () => {
       const tt = canTurno(); tt.partes = [1]; guardarCan(tt);
       enviarWhatsApp('Cancas', 'Reporte de término', textoCanTermino(ini, h, c));
-      ventana('<div class="invit"><span class="ii verde">' + ico('ok_circulo', 38) + '</span><h3>Término enviado</h3><p>¿Terminar el turno? Se borrarán los datos del turno de este celular. El historial se conserva.</p></div><div class="btn-row"><button class="btn sec" data-cerrar>Todavía no</button><button class="btn rojo" id="tFin">Terminar turno</button></div>', w => {
-        w.querySelector('#tFin').onclick = () => { if (canGrupo() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token, apartado: 'cancas' }).catch(() => {}); guardar('can_grupo', null); guardar('can_turno', null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('cancas'); };
-      });
+      trasTermino('can');
     };
     const validar = () => {
       leerT();
