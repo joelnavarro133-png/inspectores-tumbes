@@ -106,6 +106,8 @@
     r.lugar = lu ? lu[1].replace(/\s*\n\s*/g, ' ').replace(/-\s+/g, '-').replace(/\s+/g, ' ').replace(/\s*Coordenadas[\s\S]*$/i, '').replace(/:$/, '').trim() : '';
     if (r.lugar.length < 4 || r.lugar.length > 160) r.lugar = '';
     if (r.lugar) r.dudoso.push('dir');
+    // coordenadas del lugar de intervención (para el formulario de Google)
+    r.coord = window.IAFormulario ? window.IAFormulario.coordenadas((/Coordenadas([\s\S]{0,120})/i.exec(T) || [])[1]) : '';
     // conductores con su licencia, en orden
     r.conductores = [];
     // Cada licencia cierra un conductor: su nombre son las líneas en mayúsculas que hay entre la licencia
