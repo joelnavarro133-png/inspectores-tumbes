@@ -44,7 +44,8 @@
   // Coordenadas dentro del Perú, con todos sus decimales y el formato del formulario: "latitud , longitud".
   // En una captura se puede perder el signo menos, así que se repone. Con menos de 5 decimales se consideran incompletas.
   function coordenadas(txt) {
-    const m = /(?:^|[^\d.,])-?\s?(\d{1,2}[.,]\d{5,})(?!\d)[^\d]{1,25}(\d{2}[.,]\d{5,})/.exec(String(txt || '')); if (!m) return '';
+    // En una captura también puede quedar un espacio junto al punto decimal ("-3. 5580037")
+    const m = /(?:^|[^\d.,])(\d{1,2}[.,]\d{5,})(?!\d)[^\d]{1,25}(\d{2}[.,]\d{5,})/.exec(String(txt || '').replace(/(\d)\s?([.,])\s?(?=\d{5})/g, '$1$2')); if (!m) return '';
     const la = '-' + m[1].replace(',', '.'), lo = '-' + m[2].replace(',', '.');
     return +la > -19 && +la < 0 && +lo > -82 && +lo < -68 ? la + ' , ' + lo : '';
   }

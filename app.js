@@ -1716,9 +1716,9 @@
     });
   }
   // El pin cae y aparecen las coordenadas tomadas
-  function animarPin(c) {
+  function animarPin(c, titulo) {
     const p = document.getElementById('fPin'); if (!p) return;
-    p.innerHTML = '<div class="pin-c"><i></i><i></i><span>' + ico('lugar', 44) + '</span></div><div><b>Ubicación tomada</b><span class="tag ok">' + esc(c) + '</span></div>'; p.classList.remove('oculto');
+    p.innerHTML = '<div class="pin-c"><i></i><i></i><span>' + ico('lugar', 44) + '</span></div><div><b>' + (titulo || 'Ubicación tomada') + '</b><span class="tag ok">' + esc(c) + '</span></div>'; p.classList.remove('oculto');
     if (quieto) return;
     mover(p.querySelector('.pin-c span'), [{ opacity: 0, transform: 'translateY(-60px)' }, { opacity: 1, transform: 'none', offset: .6, easing: 'ease-out' }, { transform: 'translateY(-9px)', offset: .8, easing: 'ease-in' }, { opacity: 1, transform: 'none' }], 520, { easing: 'ease-in', fill: 'backwards' });
     p.querySelectorAll('.pin-c i').forEach((x, i) => mover(x, [{ opacity: .8, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(2.4)' }], 650, { delay: 310 + i * 180 }));
@@ -1770,7 +1770,7 @@
           aviso('info', 'info', 'Revisa los datos. Se abrirá el formulario de Google ya lleno para que lo confirmes, subas las fotos si las pide y lo envíes.')) +
       '<section class="card"><h2>1. Lugar y horario</h2>' + lista('tipo', 'Tipo de operativo', F.TIPOS) + texto('lugar', 'Lugar de fiscalización') +
       lista('distrito', 'Distrito', Object.values(F.DISTRITOS).flat()) + '<div class="ayuda">Provincia: <b id="fProv">' + esc(v.provincia) + '</b> · Región: <b>TUMBES</b></div>' +
-      texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">Úsala solo si sigues en el terminal. Se recordará para esta dirección.</div><div class="pin-f oculto" id="fPin"></div>' +
+      texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + '<button class="btn borde" id="fActa">' + ico('reporte', 20) + 'Leer del acta (PDF o captura)</button><input id="fActaF" type="file" accept="application/pdf,image/*" hidden><button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">Úsala solo si sigues en el terminal. Se recordará para esta dirección.</div><div class="pin-f oculto" id="fPin"></div>' +
       fila('f_fecha', 'Fecha', ov('f_fecha', 'date', v.fecha, 'data-f="fecha"')) + '<div class="dos" style="margin-top:16px">' + hora('hIni', 'Hora de inicio') + hora('hFin', 'Hora de fin') + '</div></section>' +
       '<section class="card"><h2>2. Resultados</h2>' + cant('total', 'Vehículos intervenidos') + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
       '<section class="card"><h2>3. Responsable y participantes</h2>' + (esMiembro() ? aviso('pend', 'info', 'Estás en un grupo: completa el personal y el apoyo policial con los datos de tu responsable. Se escriben una sola vez por turno.') : '') +
@@ -1794,6 +1794,21 @@
       if (k === 'pnp' || F.ENTIDADES.some(x => x[0] === k)) { if (formsTurno().comun.otros == null) { v.otros = F.listaInstituciones(v, extras); $('f_otros').value = v.otros; } }
       if (k === 'distrito') { cambiar('provincia', F.provinciaDe(e.target.value)); $('fProv').textContent = v.provincia; }
     });
+    // Para vehículos registrados sin coordenadas: se vuelve a leer su acta sin registrar el vehículo otra vez
+    $('fActa').onclick = () => $('fActaF').click();
+    $('fActaF').onchange = () => {
+      const f = $('fActaF').files[0]; if (!f) return;
+      conCarga($('fActa'), async () => {
+        const r = await leerArchivoActa(f), placa = x => String(x || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+        if (!$('fActaF')) return; $('fActaF').value = '';
+        if ((r.placa && placa(r.placa) !== placa(d.placa)) || (r.numero && d.numActa && r.numero !== d.numActa)) throw new Error('Esa acta es de otro vehículo. Sube la de la placa ' + d.placa + '.');
+        if (!r.coord) throw new Error('No se pudieron leer las coordenadas de esa acta. Escríbelas completas.');
+        $('f_coord').value = r.coord; cambiar('coord', r.coord); campoErr('f_coord', '');
+        [['hIni', r.horaIni], ['hFin', r.horaFin]].forEach(x => { if (!v[x[0]] && x[1]) { ponerHora($('f_' + x[0]), x[1]); cambiar(x[0], x[1]); campoErr('f_' + x[0], ''); } });
+        if (r.lugar) { const dist = F.distritoDe(r.lugar); $('f_distrito').value = dist; cambiar('distrito', dist); cambiar('provincia', F.provinciaDe(dist)); $('fProv').textContent = v.provincia; }
+        animarPin(r.coord, 'Coordenadas del acta');
+      });
+    };
     $('fGps').onclick = e => conCarga(e.currentTarget, async () => {
       if (!navigator.geolocation) throw new Error('Este celular no permite leer la ubicación. Escribe las coordenadas.');
       const p = await new Promise((ok, mal) => navigator.geolocation.getCurrentPosition(ok, x => mal(new Error(x.code === 1 ? 'Para usar tu ubicación, dale permiso a la app en el navegador.' : 'No se pudo leer tu ubicación. Intenta otra vez o escríbela.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }));
