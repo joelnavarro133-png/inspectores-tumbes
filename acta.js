@@ -98,14 +98,18 @@
     r.placa = pl ? pl[1].replace('-', '').toUpperCase() : '';
     const ruc = /RUC\s*\/?\s*DNI\s*:?\s*\n?\s*(\d{11}|\d{8})\b/i.exec(T) || /\b((?:10|15|17|20)\d{9})\b/.exec(T);
     r.ruc = ruc ? ruc[1] : '';
-    const rz = /Raz\.?\s*Soc\.?\s*\/?\s*Nom(?:bre)?\.?\s*:?\s*\n?\s*([^\n]+)/i.exec(t);
-    r.razon = rz && !/:/.test(rz[1]) ? rz[1].replace(/\s+/g, ' ').trim() : '';
-    // Una razón social larga sigue en la línea de abajo: se une hasta la forma societaria (S.A.C., E.I.R.L.…) o la siguiente etiqueta
+    // La razón social puede ocupar varias líneas. En una captura, su etiqueta queda a media altura y el nombre
+    // empieza en la línea de arriba: se junta lo de arriba, lo de la etiqueta y lo de abajo.
     const FORMA = /\b(?:S\.?\s?A\.?\s?C|S\.?\s?R\.?\s?L|E\.?\s?I\.?\s?R\.?\s?L|S\.?\s?A)\.?$/i;
-    if (r.razon) for (const l of t.slice(rz.index + rz[0].length).split('\n').slice(1, 4)) {
-      const x = l.replace(/\s+/g, ' ').trim();
-      if (FORMA.test(r.razon) || !x || /:|^\d+$|RUC/i.test(x)) break;
-      r.razon += ' ' + x;
+    const lin = t.split('\n').map(x => x.trim()).filter(Boolean), ETIQ = /Raz\.?\s*Soc\.?\s*\/?\s*Nom(?:bre)?\.?\s*:?\s*/i;
+    const k = lin.findIndex(x => ETIQ.test(x)), esNombre = x => !!x && !/:|^\d+$|RUC/i.test(x);
+    r.razon = '';
+    if (k >= 0) {
+      const p = [lin[k].replace(ETIQ, '')].filter(esNombre);
+      for (let q = k + 1; q <= k + 3 && esNombre(lin[q]) && !FORMA.test(p.join(' ')); q++) p.push(lin[q]);
+      const arriba = (lin[k - 1] || '').replace(/^[^A-ZÁÉÍÓÚÑ]+/, '');
+      if (p.length && /^[A-ZÁÉÍÓÚÑ&][A-ZÁÉÍÓÚÑ&.,'"\-]*(?: [A-ZÁÉÍÓÚÑ&.,'"\-]+)+$/.test(arriba) && !FORMA.test(arriba)) p.unshift(arriba);
+      r.razon = p.join(' ').replace(/\s+/g, ' ').trim();
     }
     if (!r.razon) { const s = /^([^\n:]{3,}\b(?:S\.?A\.?C\.?|S\.?R\.?L\.?|E\.?I\.?R\.?L\.?|S\.?A\.?))\s*$/m.exec(t); if (s) {
       const antes = (/([^\n]*)\n\s*$/.exec(t.slice(0, s.index)) || [])[1] || '';
@@ -114,6 +118,12 @@
     // lugar de intervención (puede ocupar varias líneas)
     const lu = /Lugar\s*de\s*Interv[a-z]*\.?\s*:?\s*([\s\S]*?)(?=\n[^\n]*(?:Fecha\s*y\s*hora|Raz\.?\s*Soc|Placa\s*:|RUC))/i.exec(t);
     r.lugar = lu ? lu[1].replace(/\s*\n\s*/g, ' ').replace(/-\s+/g, '-').replace(/\s+/g, ' ').replace(/\s*Coordenadas[\s\S]*$/i, '').replace(/:$/, '').trim() : '';
+    // Lo mismo con el lugar: "TUMBES-TUMBES-TUMBES KM. 249 +" puede quedar arriba de su etiqueta, o lejos de ella
+    const km = /^[^\n:]*[A-ZÑ]-[^\n:]*\bKM\b[^\n:]*$/im.exec(t);
+    if (km && !/\bKM\b/i.test(r.lugar)) {
+      const resto = /^\d{1,3}$/.test(r.lugar) ? r.lugar : (/^\n\s*(\d{1,3})\s*(?:\n|$)/.exec(t.slice(km.index + km[0].length)) || [])[1] || '';
+      r.lugar = (km[0].trim() + (/\+$/.test(km[0].trim()) && resto ? ' ' + resto : '')).replace(/-\s+/g, '-');
+    }
     if (r.lugar.length < 4 || r.lugar.length > 160) r.lugar = '';
     if (r.lugar) r.dudoso.push('dir');
     // coordenadas del lugar de intervención (para el formulario de Google)
@@ -194,7 +204,9 @@
     }
     if (!r.ruta) {
       const rf = /\bRuta\s*:?\s*([\s\S]*?)(?=\n[^\n]*(?:Modalidad|CITV|Conductor|Fecha\s*Venc|SOAT)|$)/i.exec(T);
-      const txt = rf ? rf[1].toUpperCase().split(/\bY\s*VIC|\(E\.?C|\bY\s*VV/)[0] : '';
+      // En una captura, la ruta también puede empezar en la línea de arriba de su etiqueta
+      const kr = lin.findIndex(x => /^Ruta\s*:/i.test(x)), ar = quitarTildes(lin[kr - 1] || '');
+      const txt = rf ? ((/^[^:]*[A-Z]-[^:]*$/i.test(ar) && !/\bKM\b/i.test(ar) ? ar + ' ' : '') + rf[1]).toUpperCase().split(/\bY\s*VIC|\(E\.?C|\bY\s*VV/)[0] : '';
       const ciu = []; let c3; const re3 = new RegExp('\\b(' + CIUDADES.join('|') + ')\\b', 'gi');
       while ((c3 = re3.exec(txt))) ciu.push(c3[1][0].toUpperCase() + c3[1].slice(1).toLowerCase());
       const fuera = ciu.filter(x => x !== 'Tumbes'), dest = fuera[fuera.length - 1];
