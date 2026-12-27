@@ -35,34 +35,44 @@
   // La dirección termina en "... DISTRITO-PROVINCIA": se busca el distrito solo al final de cada tramo, no en el nombre de la calle
   function distritoDe(dir) {
     const hallados = [], calle = /^(AV|AVENIDA|JR|JIRON|CALLE|CA|PSJE|PASAJE)\.?$/;
-    plano(dir).split(/\s*[-–,/]\s*/).forEach(t => Object.values(DISTRITOS).flat().forEach(x => {
+    plano(dir).replace(/\s*\bKM\b.*$/, '').split(/\s*[-–,/]\s*/).forEach(t => Object.values(DISTRITOS).flat().forEach(x => {
       if (x !== 'TUMBES' && (t === x || (t.endsWith(' ' + x) && !calle.test(t.slice(0, -x.length).trim())))) hallados.push(x);
     }));
     // "AGUAS VERDES-ZARUMILLA": Zarumilla también es provincia, así que se prefiere el otro distrito
     return hallados.find(x => x !== 'ZARUMILLA') || hallados[0] || 'TUMBES';
   }
-  // Coordenadas dentro del Perú, con el formato que pide el formulario: "latitud , longitud"
+  // Coordenadas dentro del Perú, con todos sus decimales y el formato del formulario: "latitud , longitud".
+  // En una captura se puede perder el signo menos, así que se repone. Con menos de 5 decimales se consideran incompletas.
   function coordenadas(txt) {
-    const m = /(-\d{1,2}[.,]\d{2,})[^\d-]{1,25}(-\d{2}[.,]\d{2,})/.exec(String(txt || '')); if (!m) return '';
-    const la = m[1].replace(',', '.'), lo = m[2].replace(',', '.');
+    const m = /(?:^|[^\d.,])-?\s?(\d{1,2}[.,]\d{5,})(?!\d)[^\d]{1,25}(\d{2}[.,]\d{5,})/.exec(String(txt || '')); if (!m) return '';
+    const la = '-' + m[1].replace(',', '.'), lo = '-' + m[2].replace(',', '.');
     return +la > -19 && +la < 0 && +lo > -82 && +lo < -68 ? la + ' , ' + lo : '';
+  }
+  const sinCasilla = insts => (insts || []).filter(i => { const n = plano(i.n); return n && Number(i.c) > 0 && !PNP.test(n) && !ENTIDADES.some(e => e[3].test(n)); }).map(i => i.n.trim() + ' (' + p2(Number(i.c)) + ')');
+  // Campo "Otros": todas las instituciones que participan con su personal, o "ninguno". `extras` son las que no tienen casilla propia.
+  function listaInstituciones(v, extras) {
+    const l = [['pnp', 'PNP']].concat(ENTIDADES).filter(e => Number(v[e[0]]) > 0).map(e => e[1] + ' (' + p2(Number(v[e[0]])) + ')').concat(extras || []);
+    return l.length ? l.join(' - ') : 'ninguno';
   }
 
   /* d: vehículo · o: { resp, personal: ['APELLIDOS NOMBRES'], pnp, insts: [{ n, c }], coord } */
   function valores(d, o) {
-    const emb = d.tipo === 'EMBARQUE', control = d.acta === 'control', dist = distritoDe(d.dir);
+    const emb = d.tipo === 'EMBARQUE', control = d.acta === 'control', dist = distritoDe(d.lugarActa || d.dir);
+    // Hora publicada en el reporte: en el embarque es la de salida (fin) y en el desembarque la de llegada (inicio). La otra es la del acta.
+    const hIni = (emb ? d.horaIniActa : d.hora || d.horaIniActa) || '', finActa = d.horaFinActa || (emb ? d.hActa : '') || '';
+    // Si al redondear la salida queda antes del inicio del acta, se usa el fin del acta
+    const hFin = emb && d.hora && d.hora >= hIni ? d.hora : finActa;
     const v = { unidad: 'TUMBES', tipo: TIPOS[1], lugar: d.dir || '', region: 'TUMBES', provincia: provinciaDe(dist), distrito: dist, coord: coordenadas(d.coord) || o.coord || '',
-      fecha: aISO(d.fecha), hIni: d.horaIniActa || (emb ? '' : d.hora) || '', hFin: (emb && d.hActa) || d.horaFinActa || '', jefe: 'NO',
+      fecha: aISO(d.fecha), hIni, hFin, jefe: 'NO',
       total: 1, conforme: control ? 0 : 1, noConforme: control ? 1 : 0, constatacion: 0, informe: 0,
       resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: Number(o.pnp) || 0, otros: '', mega: 'No' };
     ENTIDADES.forEach(e => { v[e[0]] = 0; });
-    const otros = [];
     (o.insts || []).forEach(i => {
       const n = plano(i.n), c = Number(i.c) || 0; if (!n || !c) return;
       const e = ENTIDADES.find(x => x[3].test(n));
-      if (e) v[e[0]] += c; else if (PNP.test(n)) v.pnp += c; else otros.push(i.n.trim() + ' (' + p2(c) + ')');
+      if (e) v[e[0]] += c; else if (PNP.test(n)) v.pnp += c;
     });
-    v.otros = otros.join(' - ');
+    v.otros = listaInstituciones(v, sinCasilla(o.insts));
     v.ocurrencias = [d.tipo, d.razon, 'PLACA ' + (d.placa || ''), 'RUTA ' + (d.ruta || ''), (d.pasajeros === '' || d.pasajeros == null ? 0 : d.pasajeros) + ' PASAJEROS'].concat(control ? ['ACTA DE CONTROL ' + (d.codigo || '')] : [], d.obs || []).filter(Boolean).map(x => String(x).trim()).join(', ').toUpperCase();
     return v;
   }
@@ -72,7 +82,7 @@
     Object.keys(ENTRADAS).forEach(k => { if (k !== 'otros' && String(v[k] == null ? '' : v[k]).trim() === '') e[k] = 'Falta este dato.'; });
     NUMEROS.forEach(k => { if (!e[k] && !/^\d+$/.test(String(v[k]))) e[k] = 'Escribe un número entero.'; });
     if (!e.sutran && Number(v.sutran) < 1) e.sutran = 'Debe haber al menos 1.';
-    if (!e.coord && !coordenadas(v.coord)) e.coord = 'Escribe latitud y longitud, por ejemplo -3.5669 , -80.4515';
+    if (!e.coord && !coordenadas(v.coord)) e.coord = 'Escribe latitud y longitud, con todos sus decimales, por ejemplo -3.5596802 , -80.4527699';
     return e;
   }
   function enlace(base, v) {
@@ -82,5 +92,5 @@
     }).filter(Boolean);
     return base.split(/[?#]/)[0] + '?usp=pp_url&' + pares.join('&');
   }
-  window.IAFormulario = { TIPOS, SI_NO, SI_NO_MEGA, DISTRITOS, ENTIDADES, ENTRADAS, COMUNES, valores, errores, enlace, coordenadas, provinciaDe, distritoDe };
+  window.IAFormulario = { TIPOS, SI_NO, SI_NO_MEGA, DISTRITOS, ENTIDADES, ENTRADAS, COMUNES, sinCasilla, listaInstituciones, valores, errores, enlace, coordenadas, provinciaDe, distritoDe };
 })();

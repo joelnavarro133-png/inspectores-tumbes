@@ -1208,7 +1208,7 @@
     const emb = r.tipo === 'EMBARQUE';
     const emp = empresaDe(r.ruc, r.razon) || {};
     return { acta: r.acta || 'conforme', tipo: r.tipo || '', razon: r.razon || '', ruc: r.ruc || '', placa: r.placa || '',
-      hActa: r.horaFin || '', coord: r.coord || '', hora: emb ? redondeaMedia(r.horaFin || '') : (r.tipo ? r.horaIni || '' : ''), fecha: r.fecha || dia,
+      hActa: r.horaFin || '', coord: r.coord || '', lugarActa: r.lugar || '', hora: emb ? redondeaMedia(r.horaFin || '') : (r.tipo ? r.horaIni || '' : ''), fecha: r.fecha || dia,
       conductores: r.conductores && r.conductores.length ? r.conductores.map(c => Object.assign({}, c, { n: nombreConductor(c.n) })) : [{ n: '', l: '' }], ruta: r.ruta || '', dir: emp.direccion || r.lugar || '', dirDeActa: !emp.direccion && !!r.lugar,
       pasajeros: r.pasajeros === '' || r.pasajeros == null ? '' : r.pasajeros, codigo: r.codigo || '', obs: [], numActa: r.numero || '', horaIniActa: r.horaIni || '', horaFinActa: r.horaFin || '' };
   }
@@ -1652,12 +1652,14 @@
     const ini = !esMiembro() && t.inicio || {};
     const personal = [resp].concat(otros.filter(m => m.su !== resp.su)).map(m => apellidosPrimero(m.su, m.nombre));
     const auto = F.valores(d, { resp: personal[0], personal, pnp: ini.pnp, insts: ini.insts, coord: (leer('coords_dir') || {})[claveRazon(d.dir)] });
-    return Object.assign(auto, f.comun, propio.cambios);
+    const v = Object.assign(auto, f.comun, propio.cambios);
+    if (f.comun.otros == null) v.otros = F.listaInstituciones(v, F.sinCasilla(ini.insts));
+    return v;
   }
   V['ter-form'] = function (id) {
     const volver = esMiembro() ? 'terminales' : 'ter-vehiculos', d = vivos(turno().vehiculos).find(x => x.id === id);
     if (!d || !CFG.FORM_URL) return ir(volver);
-    const v = datosFormulario(d), est = formDe(id).estado || '';
+    const v = datosFormulario(d), est = formDe(id).estado || '', extras = esMiembro() ? [] : F.sinCasilla((turno().inicio || {}).insts);
     const texto = (k, etq, extra) => fila('f_' + k, etq, '<input id="f_' + k + '" data-f="' + k + '" value="' + esc(v[k]) + '" ' + (extra || '') + '>', null, k === 'otros');
     const area = (k, etq) => fila('f_' + k, etq, '<textarea id="f_' + k + '" data-f="' + k + '" rows="3">' + esc(v[k]) + '</textarea>');
     const lista = (k, etq, ops) => fila('f_' + k, etq, '<select id="f_' + k + '" data-f="' + k + '">' + ops.map(o => '<option' + (o === v[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>');
@@ -1670,12 +1672,12 @@
           aviso('info', 'info', 'Revisa los datos. Se abrirá el formulario de Google ya lleno para que lo confirmes, subas las fotos si las pide y lo envíes.')) +
       '<section class="card"><h2>1. Lugar y horario</h2>' + lista('tipo', 'Tipo de operativo', F.TIPOS) + texto('lugar', 'Lugar de fiscalización') +
       lista('distrito', 'Distrito', Object.values(F.DISTRITOS).flat()) + '<div class="ayuda">Provincia: <b id="fProv">' + esc(v.provincia) + '</b> · Región: <b>TUMBES</b></div>' +
-      texto('coord', 'Coordenadas', 'placeholder="-3.5669 , -80.4515"') + '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">Úsala solo si sigues en el terminal. Se recordará para esta dirección.</div>' +
+      texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">Úsala solo si sigues en el terminal. Se recordará para esta dirección.</div>' +
       fila('f_fecha', 'Fecha', ov('f_fecha', 'date', v.fecha, 'data-f="fecha"')) + '<div class="dos" style="margin-top:16px">' + hora('hIni', 'Hora de inicio') + hora('hFin', 'Hora de fin') + '</div></section>' +
       '<section class="card"><h2>2. Resultados</h2>' + cant('total', 'Vehículos intervenidos') + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
       '<section class="card"><h2>3. Responsable y participantes</h2>' + (esMiembro() ? aviso('pend', 'info', 'Estás en un grupo: completa el personal y el apoyo policial con los datos de tu responsable. Se escriben una sola vez por turno.') : '') +
       texto('resp', 'Responsable (apellidos y nombres)') + cant('sutran', 'Participantes SUTRAN') + area('nombres', 'Participantes SUTRAN (separados por " - ")') + cant('pnp', 'PNP') +
-      '<details class="mas-ent"' + (conGente || v.otros ? ' open' : '') + '><summary>Otras entidades' + (conGente ? '' : ' (todas en 0)') + '</summary>' + F.ENTIDADES.map(e => cant(e[0], e[1])).join('') + texto('otros', 'Otros', 'placeholder="Entidad (02) - Entidad (10)"') + '</details>' +
+      '<details class="mas-ent"' + (conGente ? ' open' : '') + '><summary>Otras entidades' + (conGente ? '' : ' (todas en 0)') + '</summary>' + F.ENTIDADES.map(e => cant(e[0], e[1])).join('') + '</details>' + area('otros', 'Otros: instituciones que participan').replace(' <span class="req">*</span>', '') +
       lista('jefe', '¿Presencia del jefe de UD?', F.SI_NO) + '</section>' +
       '<section class="card"><h2>4. Cierre</h2>' + area('ocurrencias', 'Ocurrencias resaltantes') + lista('mega', '¿Corresponde a un megaoperativo?', F.SI_NO_MEGA) + '</section>' +
       '</main>' + pie('<button class="btn" id="fAbrir">' + ico('seguir', 20) + (est ? 'Abrir otra vez' : 'Abrir formulario lleno') + '</button>', true) + nav('inicio');
@@ -1690,6 +1692,8 @@
     app.querySelector('main').addEventListener('input', e => {
       const k = e.target.dataset.f; if (!k) return;
       cambiar(k, e.target.value);
+      // La lista de instituciones sigue a las cantidades, salvo que el inspector la haya escrito a mano
+      if (k === 'pnp' || F.ENTIDADES.some(x => x[0] === k)) { if (formsTurno().comun.otros == null) { v.otros = F.listaInstituciones(v, extras); $('f_otros').value = v.otros; } }
       if (k === 'distrito') { cambiar('provincia', F.provinciaDe(e.target.value)); $('fProv').textContent = v.provincia; }
     });
     $('fGps').onclick = e => conCarga(e.currentTarget, async () => {
