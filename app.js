@@ -1208,7 +1208,7 @@
     const emb = r.tipo === 'EMBARQUE';
     const emp = empresaDe(r.ruc, r.razon) || {};
     return { acta: r.acta || 'conforme', tipo: r.tipo || '', razon: r.razon || '', ruc: r.ruc || '', placa: r.placa || '',
-      hActa: r.horaFin || '', hora: emb ? redondeaMedia(r.horaFin || '') : (r.tipo ? r.horaIni || '' : ''), fecha: r.fecha || dia,
+      hActa: r.horaFin || '', coord: r.coord || '', hora: emb ? redondeaMedia(r.horaFin || '') : (r.tipo ? r.horaIni || '' : ''), fecha: r.fecha || dia,
       conductores: r.conductores && r.conductores.length ? r.conductores.map(c => Object.assign({}, c, { n: nombreConductor(c.n) })) : [{ n: '', l: '' }], ruta: r.ruta || '', dir: emp.direccion || r.lugar || '', dirDeActa: !emp.direccion && !!r.lugar,
       pasajeros: r.pasajeros === '' || r.pasajeros == null ? '' : r.pasajeros, codigo: r.codigo || '', obs: [], numActa: r.numero || '', horaIniActa: r.horaIni || '', horaFinActa: r.horaFin || '' };
   }
@@ -1623,11 +1623,94 @@
       '<div class="kpi3"><div><b class="c-pend">' + p2(v.length - rep) + '</b><small>Pendientes</small></div>' + cuadro('reloj', 'ambar', 22) + '</div></div>' +
       (g0 && g0.soyResponsable ? '<div class="card act-fila"><span class="ayuda">Lo de tu personal se actualiza solo cada 30 segundos.</span>' + botonActualizar('vAct') + '</div>' : '') +
       (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt">' + placaHTML(x.placa) + tag(x.enviado ? 'ok' : 'pend', x.enviado ? 'Reportado' : 'Pendiente', true) + '</div>' +
-        '<div class="vemp">' + esc(x.razon) + '</div>' + datosVeh(x) + (x.aNombre ? '<div class="u-sub">A nombre de ' + esc(x.aNombre.nombre) + '</div>' : '') + '<span class="vf">' + ico('flecha', 22) + '</span></a>').join('')
+        '<div class="vemp">' + esc(x.razon) + '</div>' + datosVeh(x) + (x.aNombre ? '<div class="u-sub">A nombre de ' + esc(x.aNombre.nombre) + '</div>' : '') + '<span class="vf">' + ico('flecha', 22) + '</span></a>' + botonForm(x.id)).join('')
         : vacio('bus', '', 'Todavía no registras vehículos en este turno.')) +
       '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio');
     document.getElementById('bNuevo').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
     enlazarActualizar('vAct', syncGrupo, () => V['ter-vehiculos']());
+  };
+
+  // ---------- Formulario de Google por vehículo ----------
+  // Se guarda aparte del vehículo: así no viaja al grupo ni se pierde cuando el responsable corrige la intervención.
+  const F = window.IAFormulario;
+  const formsTurno = () => { const f = leer('ter_forms'); return f && f.dia === hoyTxt() ? f : { dia: hoyTxt(), comun: {}, veh: {} }; };
+  const formDe = id => formsTurno().veh[id] || {};
+  const guardarForm = (id, cambios) => { const f = formsTurno(); f.veh[id] = Object.assign({}, f.veh[id], cambios); guardar('ter_forms', f); };
+  const FORM_TXT = { '': 'Llenar formulario', abierto: 'Formulario abierto: confirma si lo enviaste', enviado: 'Formulario enviado' };
+  const botonForm = id => { const e = formDe(id).estado || ''; return CFG.FORM_URL ? '<button class="btn-form ' + e + '" data-ir="ter-form/' + esc(id) + '">' + ico(e === 'enviado' ? 'ok_circulo' : 'lista', 18) + '<span>' + FORM_TXT[e] + '</span>' + ico('flecha', 18) + '</button>' : ''; };
+  // "APELLIDOS NOMBRES" como lo pide el formulario. Si no está en el directorio, se toman las dos últimas palabras como apellidos.
+  function apellidosPrimero(su, nombre) {
+    const u = su === usuario.su ? usuario : (leer('inspectores') || []).find(i => i.su === su || (!su && nombreCompleto(i) === nombre));
+    if (u) return (u.apellidos + ' ' + u.nombres).trim().toLocaleUpperCase('es');
+    const p = String(nombre || '').trim().split(/\s+/), n = p.length > 2 ? 2 : 1;
+    return p.slice(-n).concat(p.slice(0, -n)).join(' ').toLocaleUpperCase('es');
+  }
+  function datosFormulario(d) {
+    const t = turno(), g = miGrupo(), f = formsTurno(), propio = f.veh[d.id] || {};
+    const resp = esMiembro() ? { su: g.responsable, nombre: g.nombreResponsable } : { su: usuario.su, nombre: nombreCompleto(usuario) };
+    const otros = g ? (g.miembros || []).filter(m => m.estado === 'en_grupo' || m.estado === 'sin_app' || m.estado === 'invitado') : t.inicio ? t.inicio.personal : [];
+    const ini = !esMiembro() && t.inicio || {};
+    const personal = [resp].concat(otros.filter(m => m.su !== resp.su)).map(m => apellidosPrimero(m.su, m.nombre));
+    const auto = F.valores(d, { resp: personal[0], personal, pnp: ini.pnp, insts: ini.insts, coord: (leer('coords_dir') || {})[claveRazon(d.dir)] });
+    return Object.assign(auto, f.comun, propio.cambios);
+  }
+  V['ter-form'] = function (id) {
+    const volver = esMiembro() ? 'terminales' : 'ter-vehiculos', d = vivos(turno().vehiculos).find(x => x.id === id);
+    if (!d || !CFG.FORM_URL) return ir(volver);
+    const v = datosFormulario(d), est = formDe(id).estado || '';
+    const texto = (k, etq, extra) => fila('f_' + k, etq, '<input id="f_' + k + '" data-f="' + k + '" value="' + esc(v[k]) + '" ' + (extra || '') + '>', null, k === 'otros');
+    const area = (k, etq) => fila('f_' + k, etq, '<textarea id="f_' + k + '" data-f="' + k + '" rows="3">' + esc(v[k]) + '</textarea>');
+    const lista = (k, etq, ops) => fila('f_' + k, etq, '<select id="f_' + k + '" data-f="' + k + '">' + ops.map(o => '<option' + (o === v[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>');
+    const cant = (k, etq) => cantidad('f_' + k, etq, v[k]).replace('<input ', '<input data-f="' + k + '" ');
+    const hora = (k, etq) => tile('f_' + k, etq, v[k], '', 'data-f="' + k + '"');
+    const conGente = F.ENTIDADES.filter(e => Number(v[e[0]]) > 0).length;
+    app.innerHTML = top('Formulario', 'Terminales · ' + d.placa, volver) + '<main class="con-pie">' +
+      (est === 'enviado' ? aviso('info', 'ok_circulo', 'Ya marcaste este formulario como enviado. Si lo abres y lo envías otra vez, quedará duplicado.') :
+        est === 'abierto' ? '<section class="card"><h2>¿Ya enviaste el formulario?</h2><p>La app no puede saberlo: confírmalo cuando Google te muestre que se registró tu respuesta.</p><button class="btn ok" id="fSi">' + ico('ok_circulo', 20) + 'Sí, ya lo envié</button></section>' :
+          aviso('info', 'info', 'Revisa los datos. Se abrirá el formulario de Google ya lleno para que lo confirmes, subas las fotos si las pide y lo envíes.')) +
+      '<section class="card"><h2>1. Lugar y horario</h2>' + lista('tipo', 'Tipo de operativo', F.TIPOS) + texto('lugar', 'Lugar de fiscalización') +
+      lista('distrito', 'Distrito', Object.values(F.DISTRITOS).flat()) + '<div class="ayuda">Provincia: <b id="fProv">' + esc(v.provincia) + '</b> · Región: <b>TUMBES</b></div>' +
+      texto('coord', 'Coordenadas', 'placeholder="-3.5669 , -80.4515"') + '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">Úsala solo si sigues en el terminal. Se recordará para esta dirección.</div>' +
+      fila('f_fecha', 'Fecha', ov('f_fecha', 'date', v.fecha, 'data-f="fecha"')) + '<div class="dos" style="margin-top:16px">' + hora('hIni', 'Hora de inicio') + hora('hFin', 'Hora de fin') + '</div></section>' +
+      '<section class="card"><h2>2. Resultados</h2>' + cant('total', 'Vehículos intervenidos') + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
+      '<section class="card"><h2>3. Responsable y participantes</h2>' + (esMiembro() ? aviso('pend', 'info', 'Estás en un grupo: completa el personal y el apoyo policial con los datos de tu responsable. Se escriben una sola vez por turno.') : '') +
+      texto('resp', 'Responsable (apellidos y nombres)') + cant('sutran', 'Participantes SUTRAN') + area('nombres', 'Participantes SUTRAN (separados por " - ")') + cant('pnp', 'PNP') +
+      '<details class="mas-ent"' + (conGente || v.otros ? ' open' : '') + '><summary>Otras entidades' + (conGente ? '' : ' (todas en 0)') + '</summary>' + F.ENTIDADES.map(e => cant(e[0], e[1])).join('') + texto('otros', 'Otros', 'placeholder="Entidad (02) - Entidad (10)"') + '</details>' +
+      lista('jefe', '¿Presencia del jefe de UD?', F.SI_NO) + '</section>' +
+      '<section class="card"><h2>4. Cierre</h2>' + area('ocurrencias', 'Ocurrencias resaltantes') + lista('mega', '¿Corresponde a un megaoperativo?', F.SI_NO_MEGA) + '</section>' +
+      '</main>' + pie('<button class="btn" id="fAbrir">' + ico('seguir', 20) + (est ? 'Abrir otra vez' : 'Abrir formulario lleno') + '</button>', true) + nav('inicio');
+    const $ = s => document.getElementById(s);
+    // Solo se guarda lo que el inspector cambia; lo demás sigue tomando los datos del vehículo y del turno
+    const cambiar = (k, x) => {
+      v[k] = x; const f = formsTurno();
+      if (F.COMUNES.indexOf(k) >= 0) f.comun[k] = x;
+      else f.veh[id] = Object.assign({}, f.veh[id], { cambios: Object.assign({}, (f.veh[id] || {}).cambios, { [k]: x }) });
+      guardar('ter_forms', f);
+    };
+    app.querySelector('main').addEventListener('input', e => {
+      const k = e.target.dataset.f; if (!k) return;
+      cambiar(k, e.target.value);
+      if (k === 'distrito') { cambiar('provincia', F.provinciaDe(e.target.value)); $('fProv').textContent = v.provincia; }
+    });
+    $('fGps').onclick = e => conCarga(e.currentTarget, async () => {
+      if (!navigator.geolocation) throw new Error('Este celular no permite leer la ubicación. Escribe las coordenadas.');
+      const p = await new Promise((ok, mal) => navigator.geolocation.getCurrentPosition(ok, x => mal(new Error(x.code === 1 ? 'Para usar tu ubicación, dale permiso a la app en el navegador.' : 'No se pudo leer tu ubicación. Intenta otra vez o escríbela.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }));
+      const c = p.coords.latitude.toFixed(7) + ' , ' + p.coords.longitude.toFixed(7);
+      if (!$('f_coord')) return;
+      $('f_coord').value = c; cambiar('coord', c); campoErr('f_coord', '');
+      toast('Ubicación tomada, con un margen de ' + Math.round(p.coords.accuracy) + ' metros.');
+    });
+    if ($('fSi')) $('fSi').onclick = () => { guardarForm(id, { estado: 'enviado' }); toast('Formulario marcado como enviado.'); ir(volver); };
+    $('fAbrir').onclick = () => {
+      const err = F.errores(v);
+      Object.keys(F.ENTRADAS).forEach(k => { if (!$('f_' + k)) return; campoErr('f_' + k, err[k] || ''); });
+      const mal = Object.keys(err);
+      if (mal.length) { if (F.ENTIDADES.some(e => err[e[0]])) app.querySelector('.mas-ent').open = true; irAlError(); return toast(mal.length === 1 && mal[0] === 'coord' ? 'Faltan las coordenadas del terminal.' : 'Completa los datos marcados en rojo.'); }
+      if (!navigator.onLine) return toast('Sin señal. El formulario se abre cuando tengas internet.');
+      const cd = leer('coords_dir') || {}, dir = claveRazon(d.dir); if (dir) { cd[dir] = F.coordenadas(v.coord); guardar('coords_dir', cd); }
+      window.open(F.enlace(CFG.FORM_URL, v), '_blank');
+      guardarForm(id, { estado: 'abierto' }); V['ter-form'](id);
+    };
   };
 
   // ---------- 5. Mi grupo (responsable) ----------
@@ -1751,7 +1834,7 @@
     const sinSync = v.filter(x => !x.sync).length, pendEnv = v.length - env;
     const tarjeta = (d, mia) => '<div class="card veh' + (d.enviado ? '' : ' pendiente') + '"><div class="vt">' + placaHTML(d.placa) + tag(d.enviado ? 'ok' : 'pend', d.enviado ? 'Enviado' : 'Pendiente', true) + '</div><div class="vemp">' + esc(d.razon) + '</div>' +
       '<div class="vdat g"><span><b>Movimiento:</b> ' + (d.tipo === 'EMBARQUE' ? 'Embarque' : 'Desembarque') + '</span><span><b>Hora:</b> ' + esc(d.hora) + ' horas</span><span><b>Ruta:</b> ' + esc(rutaBonita(d.ruta)) + '</span><span><b>Pasajeros:</b> ' + esc(d.pasajeros) + '</span></div>' +
-      (mia ? '<div class="' + (d.enviado ? '' : 'dos') + '"><button class="btn chico sec azul-t" data-ir="ter-vehiculo/' + esc(d.id) + '">Corregir</button>' + (d.enviado ? '' : '<button class="btn chico ok" data-enviar="' + esc(d.id) + '">' + ico('enviar', 16) + 'Enviar</button>') + '</div>' : '<p>De ' + esc(d._nombre || '') + '</p>') + '</div>';
+      (mia ? '<div class="' + (d.enviado ? '' : 'dos') + '"><button class="btn chico sec azul-t" data-ir="ter-vehiculo/' + esc(d.id) + '">Corregir</button>' + (d.enviado ? '' : '<button class="btn chico ok" data-enviar="' + esc(d.id) + '">' + ico('enviar', 16) + 'Enviar</button>') + '</div>' : '<p>De ' + esc(d._nombre || '') + '</p>') + '</div>' + (mia ? botonForm(d.id) : '');
     const delGrupo = (g.intervenciones || []).filter(i => i.su !== usuario.su).map(i => Object.assign({}, i.datos, { _nombre: i.nombre }));
     const pest = g.verGrupo ? pestanaMiembro : 'mias';
     app.innerHTML = top('Terminales · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'reportes') + '<main>' +
@@ -2074,11 +2157,11 @@
     $('kTodo').onclick = enviarTodo;
     $('kVerTodo').onclick = () => vistaWsp('Reporte de término completo · Terminales', terminoCompleto(), enviarTodo);
     $('bCerrar').onclick = () => {
-      const faltan = [1, 2, 3].filter(i => turno().partes.indexOf(i) < 0);
-      ventana(cabHoja('parar', '¿Terminar el turno?', (faltan.length ? '<b style="color:var(--tinta)">Aún no envías la parte ' + faltan.join(' y ') + '.</b> ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Terminar</button></div>', w => {
+      const faltan = [1, 2, 3].filter(i => turno().partes.indexOf(i) < 0), sinForm = CFG.FORM_URL ? vivos(turno().vehiculos).filter(x => formDe(x.id).estado !== 'enviado').length : 0;
+      ventana(cabHoja('parar', '¿Terminar el turno?', (faltan.length ? '<b style="color:var(--tinta)">Aún no envías la parte ' + faltan.join(' y ') + '.</b> ' : '') + (sinForm ? '<b style="color:var(--tinta)">Falta confirmar el formulario de ' + sinForm + ' vehículo(s).</b> ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Terminar</button></div>', w => {
         w.querySelector('#bSi').onclick = () => {
           if (esResponsable() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token }).catch(() => {});
-          guardar('ter_turno', null); guardar('ter_grupo', null); guardar('dup_ok', null); setBorrador(null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('terminales');
+          guardar('ter_turno', null); guardar('ter_grupo', null); guardar('ter_forms', null); guardar('dup_ok', null); setBorrador(null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('terminales');
         };
       });
     };
