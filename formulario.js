@@ -58,10 +58,10 @@
   /* d: vehículo · o: { resp, personal: ['APELLIDOS NOMBRES'], pnp, insts: [{ n, c }], coord } */
   function valores(d, o) {
     const emb = d.tipo === 'EMBARQUE', control = d.acta === 'control', dist = distritoDe(d.lugarActa || d.dir);
-    // Hora publicada en el reporte: en el embarque es la de salida (fin) y en el desembarque la de llegada (inicio). La otra es la del acta.
-    const hIni = (emb ? d.horaIniActa : d.hora || d.horaIniActa) || '', finActa = d.horaFinActa || (emb ? d.hActa : '') || '';
-    // Si al redondear la salida queda antes del inicio del acta, se usa el fin del acta
-    const hFin = emb && d.hora && d.hora >= hIni ? d.hora : finActa;
+    // Embarque: empieza a la hora de salida aprobada en la app y termina a la hora del acta. Desembarque: las dos horas del acta.
+    const finActa = (emb && d.hActa) || d.horaFinActa || '', iniActa = d.horaIniActa || (emb ? '' : d.hora) || '';
+    // Si la salida aprobada es posterior al fin del acta, el inicio quedaría después del fin: se usa el inicio del acta
+    const hIni = emb && d.hora && !(finActa && d.hora > finActa) ? d.hora : iniActa, hFin = finActa;
     const v = { unidad: 'TUMBES', tipo: TIPOS[1], lugar: d.dir || '', region: 'TUMBES', provincia: provinciaDe(dist), distrito: dist, coord: coordenadas(d.coord) || o.coord || '',
       fecha: aISO(d.fecha), hIni, hFin, jefe: 'NO',
       total: 1, conforme: control ? 0 : 1, noConforme: control ? 1 : 0, constatacion: 0, informe: 0,
@@ -87,7 +87,7 @@
   }
   function enlace(base, v) {
     const pares = Object.keys(ENTRADAS).map(k => {
-      const x = NUMEROS.indexOf(k) >= 0 ? String(Number(v[k])) : k === 'coord' ? coordenadas(v[k]) : String(v[k] == null ? '' : v[k]).trim();
+      const x = NUMEROS.indexOf(k) >= 0 ? String(Number(v[k])) : k === 'coord' ? coordenadas(v[k]) : (k === 'hIni' || k === 'hFin') && v[k] ? v[k].slice(0, 5) + ':00' : String(v[k] == null ? '' : v[k]).trim();
       return x === '' ? '' : 'entry.' + ENTRADAS[k] + '=' + encodeURIComponent(x);
     }).filter(Boolean);
     return base.split(/[?#]/)[0] + '?usp=pp_url&' + pares.join('&');
