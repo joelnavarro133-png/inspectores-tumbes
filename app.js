@@ -1774,6 +1774,9 @@
   // Pantalla de revisión, igual para un vehículo de Terminales y para el turno de CEBAF. Solo se guarda lo que el inspector cambia.
   function pantallaForm(o) {
     const { d, v, est, extras } = o, id = d.id, cambiar = (k, x) => { v[k] = x; o.cambiar(k, x); };
+    // Los vehículos intervenidos no se escriben: siempre son la suma de conforme y no conforme
+    const sumar = () => { v.total = (parseInt(v.conforme, 10) || 0) + (parseInt(v.noConforme, 10) || 0); return v.total; };
+    sumar();
     const texto = (k, etq, extra) => fila('f_' + k, etq, '<input id="f_' + k + '" data-f="' + k + '" value="' + esc(v[k]) + '" ' + (extra || '') + '>', null, k === 'otros');
     const area = (k, etq) => fila('f_' + k, etq, '<textarea id="f_' + k + '" data-f="' + k + '" rows="3">' + esc(v[k]) + '</textarea>');
     const lista = (k, etq, ops) => fila('f_' + k, etq, '<select id="f_' + k + '" data-f="' + k + '">' + ops.map(o => '<option' + (o === v[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>');
@@ -1786,9 +1789,9 @@
           aviso('info', 'info', 'Revisa los datos. Se abrirá el formulario de Google ya lleno para que lo confirmes, subas las fotos si las pide y lo envíes.')) +
       '<section class="card"><h2>1. Lugar y horario</h2>' + lista('tipo', 'Tipo de operativo', F.TIPOS) + texto('lugar', 'Lugar de fiscalización') +
       lista('distrito', 'Distrito', Object.values(F.DISTRITOS).flat()) + '<div class="ayuda">Provincia: <b id="fProv">' + esc(v.provincia) + '</b> · Región: <b>TUMBES</b></div>' +
-      texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + (o.conActa ? '<button class="btn borde" id="fActa">' + ico('reporte', 20) + 'Leer del acta (PDF o captura)</button><input id="fActaF" type="file" accept="application/pdf,image/*" hidden>' : '') + '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">' + o.ayudaGps + '</div><div class="pin-f oculto" id="fPin"></div>' +
+      texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + (o.conActa ? '<button class="btn borde" id="fActa">' + ico('reporte', 20) + 'Leer del acta (PDF o captura)</button><input id="fActaF" type="file" accept="application/pdf,image/*" hidden>' : '') + (o.ayudaGps ? '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">' + o.ayudaGps + '</div>' : '') + '<div class="pin-f oculto" id="fPin"></div>' +
       fila('f_fecha', 'Fecha', ov('f_fecha', 'date', v.fecha, 'data-f="fecha"')) + '<div class="dos" style="margin-top:16px">' + hora('hIni', 'Hora de inicio') + hora('hFin', 'Hora de fin') + '</div></section>' +
-      '<section class="card"><h2>2. Resultados</h2>' + cant('total', 'Vehículos intervenidos') + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
+      '<section class="card"><h2 style="margin-bottom:12px">2. Resultados</h2><div class="total-c"><div><small class="t">Vehículos intervenidos</small><small>Conforme + No conforme</small></div><b id="fTotal">' + v.total + '</b></div>' + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
       '<section class="card"><h2>3. Responsable y participantes</h2>' + (o.nota || '') +
       texto('resp', 'Responsable (apellidos y nombres)') + cant('sutran', 'Participantes SUTRAN') + area('nombres', 'Participantes SUTRAN (separados por " - ")') + cant('pnp', 'PNP') +
       '<details class="mas-ent"' + (conGente ? ' open' : '') + '><summary>Otras entidades' + (conGente ? '' : ' (todas en 0)') + '</summary>' + F.ENTIDADES.map(e => cant(e[0], e[1])).join('') + '</details>' + area('otros', 'Otros: instituciones que participan').replace(' <span class="req">*</span>', '') +
@@ -1799,6 +1802,7 @@
     app.querySelector('main').addEventListener('input', e => {
       const k = e.target.dataset.f; if (!k) return;
       cambiar(k, e.target.value);
+      if (k === 'conforme' || k === 'noConforme') { const a = v.total; ponerNumero($('fTotal'), sumar(), a, v.total); }
       // La lista de instituciones sigue a las cantidades, salvo que el inspector la haya escrito a mano
       if (k === 'pnp' || F.ENTIDADES.some(x => x[0] === k)) { if (!o.otrosAMano()) { v.otros = F.listaInstituciones(v, extras); $('f_otros').value = v.otros; } }
       if (k === 'distrito') { cambiar('provincia', F.provinciaDe(e.target.value)); $('fProv').textContent = v.provincia; }
@@ -1818,7 +1822,7 @@
         animarPin(r.coord, 'Coordenadas del acta');
       });
     };
-    $('fGps').onclick = e => conCarga(e.currentTarget, async () => {
+    if (o.ayudaGps) $('fGps').onclick = e => conCarga(e.currentTarget, async () => {
       if (!navigator.geolocation) throw new Error('Este celular no permite leer la ubicación. Escribe las coordenadas.');
       const p = await new Promise((ok, mal) => navigator.geolocation.getCurrentPosition(ok, x => mal(new Error(x.code === 1 ? 'Para usar tu ubicación, dale permiso a la app en el navegador.' : 'No se pudo leer tu ubicación. Intenta otra vez o escríbela.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }));
       const c = p.coords.latitude.toFixed(7) + ' , ' + p.coords.longitude.toFixed(7);
@@ -2864,12 +2868,11 @@
     const personal = [ini.resp].concat(ini.personal).map((m, i) => apellidosPrimero(i ? m.su : usuario.su, m.nombre));
     const auto = F.valoresTurno({ lugar: CEB_LUGAR, fecha: ini.fIni, hIni: ini.hIni, hFin: t.cierre.hFin, conforme: T.IC, noConforme: T.AC, codigos: T.cods, incidencias: ini.incExtra,
       detalle: [['IC TTP REGULAR', T.reg], ['IC TTP INTERNACIONAL', T.ttpI], ['IC TTM INTERNACIONAL', T.ttmI], ['IC TTM MATPEL INTERNACIONAL', T.mat], ['ACTAS DE CONTROL', T.AC]] },
-    { resp: personal[0], personal, insts, coord: (leer('coords_dir') || {})[claveRazon(CEB_LUGAR)] });
+    { resp: personal[0], personal, insts });
     const v = Object.assign(auto, fm.cambios), extras = F.sinCasilla(insts), manual = () => ((cebTurno().form || {}).cambios || {}).otros != null;
     if (!manual()) v.otros = F.listaInstituciones(v, extras);
     const id = 'ceb' + t.creado;
-    pantallaForm({ d: { id, origen: 'termino', resultado: T.IC + ' conformes, ' + T.AC + ' no conformes' }, v, est: fm.estado || '', volver: 'cebaf', sub: 'CEBAF · ' + p2(T.TI) + ' intervenciones', dir: CEB_LUGAR, extras, otrosAMano: manual,
-      ayudaGps: 'Úsala solo si estás en el CEBAF. Se recordará para tus próximos turnos.', faltaCoord: 'Faltan las coordenadas del CEBAF.',
+    pantallaForm({ d: { id, origen: 'termino', resultado: T.IC + ' conformes, ' + T.AC + ' no conformes' }, v, est: fm.estado || '', volver: 'cebaf', sub: 'CEBAF · ' + p2(T.TI) + ' intervenciones', extras, otrosAMano: manual, faltaCoord: 'Faltan las coordenadas del CEBAF.',
       cambiar: (k, x) => guardarF({ cambios: Object.assign({}, (cebTurno().form || {}).cambios, { [k]: x }) }),
       abierto: () => { guardarF({ estado: 'abierto' }); window.scrollTo(0, 0); V['ceb-form'](); },
       enviado: () => { guardarF({ estado: 'enviado' }); delete pasoVisto[id]; ir('cebaf'); setTimeout(() => { vibrar(18); terminarCeb('Formulario enviado'); }, 450); } });

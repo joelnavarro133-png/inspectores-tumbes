@@ -82,10 +82,10 @@
   }
   // Turno completo de CEBAF: un solo formulario con todas las intervenciones sumadas.
   // Si el turno pasa la medianoche va la fecha de inicio, porque el formulario solo tiene una.
-  const CEBAF_DISTRITO = 'AGUAS VERDES';
+  const CEBAF_DISTRITO = 'AGUAS VERDES', CEBAF_COORD = '-3.511113 , -80.251037';
   /* t: { lugar, fecha, hIni, hFin, conforme, noConforme, detalle: [[nombre, cantidad]], codigos, incidencias } */
   function valoresTurno(t, o) {
-    const v = { unidad: 'TUMBES', tipo: TIPOS[4], lugar: t.lugar, region: 'TUMBES', provincia: provinciaDe(CEBAF_DISTRITO), distrito: CEBAF_DISTRITO, coord: o.coord || '',
+    const v = { unidad: 'TUMBES', tipo: TIPOS[4], lugar: t.lugar, region: 'TUMBES', provincia: provinciaDe(CEBAF_DISTRITO), distrito: CEBAF_DISTRITO, coord: CEBAF_COORD,
       fecha: aISO(t.fecha), hIni: t.hIni || '', hFin: t.hFin || '', jefe: 'NO',
       total: t.conforme + t.noConforme, conforme: t.conforme, noConforme: t.noConforme, constatacion: 0, informe: 0,
       resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: 0, otros: '', mega: 'No' };
