@@ -1621,6 +1621,7 @@
       (!t.inicio ? aviso('pend', 'info', 'Aún no envías el reporte inicial de este turno.') : '') +
       '<div class="dos"><div class="kpi3"><div><b class="c-ok">' + p2(rep) + '</b><small>Reportados</small></div>' + cuadro('ok_circulo', 'verde', 22) + '</div>' +
       '<div class="kpi3"><div><b class="c-pend">' + p2(v.length - rep) + '</b><small>Pendientes</small></div>' + cuadro('reloj', 'ambar', 22) + '</div></div>' +
+      anilloForm(v) +
       (g0 && g0.soyResponsable ? '<div class="card act-fila"><span class="ayuda">Lo de tu personal se actualiza solo cada 30 segundos.</span>' + botonActualizar('vAct') + '</div>' : '') +
       (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt">' + placaHTML(x.placa) + tag(x.enviado ? 'ok' : 'pend', x.enviado ? 'Reportado' : 'Pendiente', true) + '</div>' +
         '<div class="vemp">' + esc(x.razon) + '</div>' + datosVeh(x) + (x.aNombre ? '<div class="u-sub">A nombre de ' + esc(x.aNombre.nombre) + '</div>' : '') + '<span class="vf">' + ico('flecha', 22) + '</span></a>' + botonForm(x.id)).join('')
@@ -1628,6 +1629,7 @@
       '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio');
     document.getElementById('bNuevo').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
     enlazarActualizar('vAct', syncGrupo, () => V['ter-vehiculos']());
+    animarEnviado();
   };
 
   // ---------- Formulario de Google por vehículo ----------
@@ -1636,8 +1638,8 @@
   const formsTurno = () => { const f = leer('ter_forms'); return f && f.dia === hoyTxt() ? f : { dia: hoyTxt(), comun: {}, veh: {} }; };
   const formDe = id => formsTurno().veh[id] || {};
   const guardarForm = (id, cambios) => { const f = formsTurno(); f.veh[id] = Object.assign({}, f.veh[id], cambios); guardar('ter_forms', f); };
-  const FORM_TXT = { '': 'Llenar formulario', abierto: 'Formulario abierto: confirma si lo enviaste', enviado: 'Formulario enviado' };
-  const botonForm = id => { const e = formDe(id).estado || ''; return CFG.FORM_URL ? '<button class="btn-form ' + e + '" data-ir="ter-form/' + esc(id) + '">' + ico(e === 'enviado' ? 'ok_circulo' : 'lista', 18) + '<span>' + FORM_TXT[e] + '</span>' + ico('flecha', 18) + '</button>' : ''; };
+  const FORM_TXT = { '': 'Llenar formulario', abierto: 'Formulario abierto: confirma si lo enviaste', enviado: 'Formulario' };
+  const botonForm = id => { const e = formDe(id).estado || ''; return CFG.FORM_URL ? '<button class="btn-form' + (e ? ' f-' + e : '') + '" data-ir="ter-form/' + esc(id) + '">' + ico(e === 'enviado' ? 'ok_circulo' : 'lista', 18) + '<span>' + FORM_TXT[e] + '</span>' + (e === 'enviado' ? '<i class="sello" aria-hidden="true">ENVIADO</i>' : '') + ico('flecha', 18) + '</button>' : ''; };
   // "APELLIDOS NOMBRES" como lo pide el formulario. Si no está en el directorio, se toman las dos últimas palabras como apellidos.
   function apellidosPrimero(su, nombre) {
     const u = su === usuario.su ? usuario : (leer('inspectores') || []).find(i => i.su === su || (!su && nombreCompleto(i) === nombre));
@@ -1656,6 +1658,92 @@
     if (f.comun.otros == null) v.otros = F.listaInstituciones(v, F.sinCasilla(ini.insts));
     return v;
   }
+  // ---- Animaciones del formulario ----
+  let formRecien = null; // vehículo que se acaba de marcar como enviado: su sello cae al volver a la lista
+  const pasoVisto = {}, llenadoVisto = new Set();
+  // Con acta, los datos vuelan de la hoja al formulario; sin acta, se llenan uno por uno con el contador. Un toque la salta.
+  async function animarLlenado(d, v) {
+    if (quieto || llenadoVisto.has(d.id)) return;
+    llenadoVisto.add(d.id);
+    const mal = F.errores(v), total = Object.keys(F.ENTRADAS).length, llenos = total - Object.keys(mal).length;
+    const w = document.createElement('div'); w.className = 'prep'; w.setAttribute('role', 'status'); w.setAttribute('aria-label', 'Preparando el formulario');
+    const quitar = () => { if (!w.isConnected || w.dataset.fin) return; w.dataset.fin = '1'; removeEventListener('hashchange', quitar); mover(w, [{ opacity: 1 }, { opacity: 0 }], 160, { fill: 'forwards' }).onfinish = () => w.remove(); };
+    const sigue = () => w.isConnected && !w.dataset.fin, espera = ms => new Promise(r => setTimeout(r, ms));
+    w.onclick = quitar; addEventListener('hashchange', quitar);
+    const conActa = d.origen === 'acta';
+    if (conActa) {
+      const datos = [['Placa', d.placa], ['Horario', v.hIni + ' a ' + v.hFin], ['Ruta', d.ruta], ['Pasajeros', d.pasajeros]];
+      w.innerHTML = '<div class="prep-esc"><div class="prep-acta"><b>Acta</b>' + ico('reporte', 60) + '</div><div class="prep-form"><b>Formulario</b>' + datos.map(x => '<div class="pc"><span>' + x[0] + '</span>' + ico('ok_circulo', 18) + '</div>').join('') + '</div>' + datos.map((x, i) => '<i class="tag ok vuela" style="top:' + (44 + i * 26) + 'px">' + esc(x[1]) + '</i>').join('') + '</div>';
+      document.body.appendChild(w); mover(w, [{ opacity: 0 }, { opacity: 1 }], 160);
+      const de = [...w.querySelectorAll('.vuela')], a = [...w.querySelectorAll('.pc svg')];
+      a.forEach(x => { x.style.opacity = 0; }); await espera(180);
+      for (let i = 0; i < de.length; i++) {
+        if (!sigue()) return;
+        const p = de[i].getBoundingClientRect(), q = a[i].getBoundingClientRect(), x = q.right - p.right, y = q.top - p.top;
+        mover(de[i], [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'none', offset: .25 }, { opacity: 1, transform: 'translate(' + x * .55 + 'px,' + (y * .35 - 24) + 'px)', offset: .65 }, { opacity: 0, transform: 'translate(' + x + 'px,' + y + 'px) scale(.8)' }], 520, { easing: 'ease-in-out', fill: 'both' });
+        mover(a[i], [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], 200, { delay: 440, fill: 'both' });
+        await espera(170);
+      }
+      await espera(680);
+    } else {
+      const datos = [['Lugar', v.lugar, 'lugar'], ['Coordenadas', v.coord, 'coord'], ['Horario', v.hIni && v.hFin ? v.hIni + ' a ' + v.hFin : '', 'hFin'], ['Resultado', Number(v.noConforme) ? 'No conforme' : 'Conforme', 'total'], ['Participantes', v.sutran + ' SUTRAN', 'sutran']];
+      w.innerHTML = '<div class="prep-form solo"><div class="u-head"><b>Preparando formulario</b><b class="c-azul"><span class="cta">0</span> de ' + total + '</b></div>' + datos.map(x => { const f = mal[x[2]] || !x[1]; return '<div class="pc' + (f ? ' falta' : '') + '">' + ico(f ? 'info' : 'ok_circulo', 18) + '<span>' + x[0] + '</span><em>' + esc(f ? 'Por completar' : x[1]) + '</em></div>'; }).join('') + '<div class="riel"><i></i></div></div>';
+      document.body.appendChild(w); mover(w, [{ opacity: 0 }, { opacity: 1 }], 160);
+      const c = [...w.querySelectorAll('.pc')], n = w.querySelector('.cta'), r = w.querySelector('.riel i'), k = llenos / total;
+      c.forEach(x => x.querySelectorAll('svg,em').forEach(y => { y.style.opacity = 0; }));
+      await espera(120);
+      for (let i = 0; i < c.length; i++) {
+        if (!sigue()) return;
+        mover(c[i].querySelector('em'), [{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], 240, { fill: 'both' });
+        mover(c[i].querySelector('svg'), [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], 220, { delay: 70, fill: 'both' });
+        mover(r, [{ transform: 'scaleX(' + k * i / 5 + ')' }, { transform: 'scaleX(' + k * (i + 1) / 5 + ')' }], 200, { fill: 'both' });
+        n.textContent = Math.round(llenos * (i + 1) / 5); await espera(150);
+      }
+      await espera(600);
+    }
+    quitar();
+  }
+  // Bus que avanza por los pasos del trámite: acta, revisión, Google y enviado
+  const PASOS_F = { '': 1, abierto: 2, enviado: 3 };
+  const rutaForm = (d, est) => { const n = PASOS_F[est]; return '<section class="card ruta-f" role="img" aria-label="Paso ' + (n + 1) + ' de 4"><div class="via"><i style="transform:scaleX(' + n / 3 + ')"></i></div><div class="bus-f"><span style="transform:translateX(' + n / 3 * 100 + '%)"><b>' + ico('bus', 30) + '</b></span></div><ol>' + [d.origen === 'acta' ? 'Acta' : 'Datos', 'Revisión', 'Google', 'Enviado'].map((x, i) => '<li class="' + (i <= n ? 'ya' : '') + '">' + x + '</li>').join('') + '</ol></section>'; };
+  function moverBus(id, est) {
+    const n = PASOS_F[est], de = pasoVisto[id] == null ? n - 1 : pasoVisto[id]; pasoVisto[id] = n;
+    if (de >= n) return;
+    alVolver(() => {
+      const b = app.querySelector('.bus-f span'), r = app.querySelector('.via i'), li = app.querySelectorAll('.ruta-f li')[n]; if (!b) return;
+      const o = { easing: 'cubic-bezier(.45,0,.2,1)' };
+      mover(b, [{ transform: 'translateX(' + de / 3 * 100 + '%)' }, { transform: 'translateX(' + n / 3 * 100 + '%)' }], 520, o);
+      mover(r, [{ transform: 'scaleX(' + de / 3 + ')' }, { transform: 'scaleX(' + n / 3 + ')' }], 520, o);
+      mover(li, [{ transform: 'none' }, { transform: 'scale(1.15)' }, { transform: 'none' }], 240, { delay: 440 });
+    });
+  }
+  // El pin cae y aparecen las coordenadas tomadas
+  function animarPin(c) {
+    const p = document.getElementById('fPin'); if (!p) return;
+    p.innerHTML = '<div class="pin-c"><i></i><i></i><span>' + ico('lugar', 44) + '</span></div><div><b>Ubicación tomada</b><span class="tag ok">' + esc(c) + '</span></div>'; p.classList.remove('oculto');
+    if (quieto) return;
+    mover(p.querySelector('.pin-c span'), [{ opacity: 0, transform: 'translateY(-60px)' }, { opacity: 1, transform: 'none', offset: .6, easing: 'ease-out' }, { transform: 'translateY(-9px)', offset: .8, easing: 'ease-in' }, { opacity: 1, transform: 'none' }], 520, { easing: 'ease-in', fill: 'backwards' });
+    p.querySelectorAll('.pin-c i').forEach((x, i) => mover(x, [{ opacity: .8, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(2.4)' }], 650, { delay: 310 + i * 180 }));
+    mover(p.lastElementChild, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 240, { delay: 420, fill: 'backwards' }); vibrar(10);
+  }
+  // Anillo con los formularios enviados del turno
+  function anilloForm(v) {
+    if (!CFG.FORM_URL || !v.length) return '';
+    const e = v.filter(x => formDe(x.id).estado === 'enviado').length, n = v.length;
+    return '<section class="card anillo-f' + (e === n ? ' listo' : '') + '" data-e="' + e + '" data-n="' + n + '"><div><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="an" cx="32" cy="32" r="27" pathLength="1" style="stroke-dashoffset:' + (1 - e / n) + (e ? '' : ';opacity:0') + '"/></svg><b>' + e + '/' + n + '</b></div><span><b>Formularios de Google</b><small>' + (e === n ? 'Todos enviados' : 'Falta confirmar ' + (n - e)) + '</small></span></section>';
+  }
+  // Al volver a la lista: cae el sello del vehículo y avanza el anillo
+  function animarEnviado() {
+    const id = formRecien; formRecien = null; if (!id) return;
+    const b = [...app.querySelectorAll('.btn-form')].find(x => x.dataset.ir === 'ter-form/' + id), s = b && b.querySelector('.sello'); if (!s) return;
+    b.scrollIntoView({ block: 'center' }); if (quieto) return;
+    mover(s, [{ opacity: 0, transform: 'rotate(-20deg) scale(2.6)' }, { opacity: 1, transform: 'rotate(-6deg) scale(.92)', offset: .7 }, { opacity: 1, transform: 'rotate(-6deg)' }], 340, { delay: 260, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'backwards' });
+    [b.previousElementSibling, b].forEach(x => x && mover(x, [{ transform: 'none' }, { transform: 'scale(.985)' }, { transform: 'none' }], 180, { delay: 500 })); setTimeout(() => vibrar(18), 500);
+    const a = app.querySelector('.anillo-f'); if (!a) return;
+    const e = +a.dataset.e, n = +a.dataset.n;
+    mover(a.querySelector('.an'), [{ strokeDashoffset: 1 - (e - 1) / n }, { strokeDashoffset: 1 - e / n }], 420, { delay: 700, fill: 'backwards' });
+    if (e === n) mover(a.querySelector('div > b'), [{ transform: 'none' }, { transform: 'scale(1.2)' }, { transform: 'none' }], 300, { delay: 1050 });
+  }
   V['ter-form'] = function (id) {
     const volver = esMiembro() ? 'terminales' : 'ter-vehiculos', d = vivos(turno().vehiculos).find(x => x.id === id);
     if (!d || !CFG.FORM_URL) return ir(volver);
@@ -1666,13 +1754,13 @@
     const cant = (k, etq) => cantidad('f_' + k, etq, v[k]).replace('<input ', '<input data-f="' + k + '" ');
     const hora = (k, etq) => tile('f_' + k, etq, v[k], '', 'data-f="' + k + '"');
     const conGente = F.ENTIDADES.filter(e => Number(v[e[0]]) > 0).length;
-    app.innerHTML = top('Formulario', 'Terminales · ' + d.placa, volver) + '<main class="con-pie">' +
+    app.innerHTML = top('Formulario', 'Terminales · ' + d.placa, volver) + '<main class="con-pie">' + rutaForm(d, est) +
       (est === 'enviado' ? aviso('info', 'ok_circulo', 'Ya marcaste este formulario como enviado. Si lo abres y lo envías otra vez, quedará duplicado.') :
         est === 'abierto' ? '<section class="card"><h2>¿Ya enviaste el formulario?</h2><p>La app no puede saberlo: confírmalo cuando Google te muestre que se registró tu respuesta.</p><button class="btn ok" id="fSi">' + ico('ok_circulo', 20) + 'Sí, ya lo envié</button></section>' :
           aviso('info', 'info', 'Revisa los datos. Se abrirá el formulario de Google ya lleno para que lo confirmes, subas las fotos si las pide y lo envíes.')) +
       '<section class="card"><h2>1. Lugar y horario</h2>' + lista('tipo', 'Tipo de operativo', F.TIPOS) + texto('lugar', 'Lugar de fiscalización') +
       lista('distrito', 'Distrito', Object.values(F.DISTRITOS).flat()) + '<div class="ayuda">Provincia: <b id="fProv">' + esc(v.provincia) + '</b> · Región: <b>TUMBES</b></div>' +
-      texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">Úsala solo si sigues en el terminal. Se recordará para esta dirección.</div>' +
+      texto('coord', 'Coordenadas', 'placeholder="-3.5596802 , -80.4527699"') + '<button class="btn borde" id="fGps">' + ico('lugar', 20) + 'Usar mi ubicación actual</button><div class="ayuda">Úsala solo si sigues en el terminal. Se recordará para esta dirección.</div><div class="pin-f oculto" id="fPin"></div>' +
       fila('f_fecha', 'Fecha', ov('f_fecha', 'date', v.fecha, 'data-f="fecha"')) + '<div class="dos" style="margin-top:16px">' + hora('hIni', 'Hora de inicio') + hora('hFin', 'Hora de fin') + '</div></section>' +
       '<section class="card"><h2>2. Resultados</h2>' + cant('total', 'Vehículos intervenidos') + cant('conforme', 'Conforme') + cant('noConforme', 'No conforme') + cant('constatacion', 'Acta de constatación') + cant('informe', 'Informe') + '</section>' +
       '<section class="card"><h2>3. Responsable y participantes</h2>' + (esMiembro() ? aviso('pend', 'info', 'Estás en un grupo: completa el personal y el apoyo policial con los datos de tu responsable. Se escriben una sola vez por turno.') : '') +
@@ -1701,10 +1789,10 @@
       const p = await new Promise((ok, mal) => navigator.geolocation.getCurrentPosition(ok, x => mal(new Error(x.code === 1 ? 'Para usar tu ubicación, dale permiso a la app en el navegador.' : 'No se pudo leer tu ubicación. Intenta otra vez o escríbela.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }));
       const c = p.coords.latitude.toFixed(7) + ' , ' + p.coords.longitude.toFixed(7);
       if (!$('f_coord')) return;
-      $('f_coord').value = c; cambiar('coord', c); campoErr('f_coord', '');
-      toast('Ubicación tomada, con un margen de ' + Math.round(p.coords.accuracy) + ' metros.');
+      $('f_coord').value = c; cambiar('coord', c); campoErr('f_coord', ''); animarPin(c);
+      toast('Ubicación con un margen de ' + Math.round(p.coords.accuracy) + ' metros.');
     });
-    if ($('fSi')) $('fSi').onclick = () => { guardarForm(id, { estado: 'enviado' }); toast('Formulario marcado como enviado.'); ir(volver); };
+    if ($('fSi')) $('fSi').onclick = () => { guardarForm(id, { estado: 'enviado' }); formRecien = id; pasoVisto[id] = 3; ir(volver); };
     $('fAbrir').onclick = () => {
       const err = F.errores(v);
       Object.keys(F.ENTRADAS).forEach(k => { if (!$('f_' + k)) return; campoErr('f_' + k, err[k] || ''); });
@@ -1712,9 +1800,10 @@
       if (mal.length) { if (F.ENTIDADES.some(e => err[e[0]])) app.querySelector('.mas-ent').open = true; irAlError(); return toast(mal.length === 1 && mal[0] === 'coord' ? 'Faltan las coordenadas del terminal.' : 'Completa los datos marcados en rojo.'); }
       if (!navigator.onLine) return toast('Sin señal. El formulario se abre cuando tengas internet.');
       const cd = leer('coords_dir') || {}, dir = claveRazon(d.dir); if (dir) { cd[dir] = F.coordenadas(v.coord); guardar('coords_dir', cd); }
-      window.open(F.enlace(CFG.FORM_URL, v), '_blank');
-      guardarForm(id, { estado: 'abierto' }); V['ter-form'](id);
+      salioA = Date.now(); window.open(F.enlace(CFG.FORM_URL, v), '_blank');
+      guardarForm(id, { estado: 'abierto' }); window.scrollTo(0, 0); V['ter-form'](id);
     };
+    moverBus(id, est); if (!est) animarLlenado(d, v);
   };
 
   // ---------- 5. Mi grupo (responsable) ----------
@@ -1848,7 +1937,7 @@
         '<button class="btn" id="bReg" style="margin:0 0 14px">' + ico('mas_circulo', 22) + 'Registrar intervención</button>' +
         '<section class="card"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2><div class="grid2" style="gap:12px">' +
         '<div class="kpi4 md ok"><b>' + p2(env) + '</b><small>Enviadas</small></div><div class="kpi4 md pend"><b>' + p2(pendEnv) + '</b><small>Pendientes de enviar</small></div></div>' +
-        '<p style="margin-top:12px">' + (sinSync ? sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.' : 'Todas tus intervenciones ya están en la app del responsable.') + '</p></section>' + tarjetaCrono() +
+        '<p style="margin-top:12px">' + (sinSync ? sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.' : 'Todas tus intervenciones ya están en la app del responsable.') + '</p></section>' + anilloForm(v) + tarjetaCrono() +
         '<div class="sec-title">Mis registros del turno</div>' + (v.length ? v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora))).map(d => tarjeta(d, true)).join('') : vacio('bus', '', 'Aún no registras intervenciones.'))
         : '<div class="sec-title">Intervenciones del grupo (solo lectura)</div>' + (delGrupo.length ? delGrupo.map(d => tarjeta(d, false)).join('') : vacio('usuarios', '', 'Aún no hay intervenciones de tus compañeros.'))) +
       '<p class="ayuda c">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p><button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio');
@@ -1859,6 +1948,7 @@
       const tt = turno(), x = tt.vehiculos.find(y => y.id === b.dataset.enviar); if (!x) return;
       x.enviado = true; x.sync = false; guardarTurno(tt); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + x.placa, textoVehiculo(x)); syncGrupo(); V.terminales();
     });
+    animarEnviado();
   }
 
   // ---------- Un solo operativo a la vez ----------
