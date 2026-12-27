@@ -82,12 +82,12 @@
   }
   // Turno completo de CEBAF o Cancas: un solo formulario con todas las intervenciones sumadas.
   // Si el turno pasa la medianoche va la fecha de inicio, porque el formulario solo tiene una.
-  // Puntos fijos de control. Sin coordenadas, se usan las últimas que tomó el inspector en ese punto (o.coord).
-  const SITIOS = { cebaf: { tipo: TIPOS[4], distrito: 'AGUAS VERDES', coord: '-3.511113 , -80.251037' }, cancas: { tipo: TIPOS[5], distrito: 'CANOAS DE PUNTA SAL', coord: '' } };
+  // Puntos fijos de control, con el tipo de operativo y las coordenadas que confirmó la unidad
+  const SITIOS = { cebaf: { tipo: TIPOS[4], distrito: 'AGUAS VERDES', coord: '-3.511113 , -80.251037' }, cancas: { tipo: TIPOS[5], distrito: 'CANOAS DE PUNTA SAL', coord: '-3.932680 , -80.917405' } };
   /* t: { lugar, fecha, hIni, hFin, conforme, noConforme, detalle: [[nombre, cantidad]], codigos, incidencias } */
   function valoresTurno(sitio, t, o) {
     const S = SITIOS[sitio];
-    const v = { unidad: 'TUMBES', tipo: S.tipo, lugar: t.lugar, region: 'TUMBES', provincia: provinciaDe(S.distrito), distrito: S.distrito, coord: S.coord || o.coord || '',
+    const v = { unidad: 'TUMBES', tipo: S.tipo, lugar: t.lugar, region: 'TUMBES', provincia: provinciaDe(S.distrito), distrito: S.distrito, coord: S.coord,
       fecha: aISO(t.fecha), hIni: t.hIni || '', hFin: t.hFin || '', jefe: 'NO',
       total: t.conforme + t.noConforme, conforme: t.conforme, noConforme: t.noConforme, constatacion: 0, informe: 0,
       resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: 0, otros: '', mega: 'No' };
