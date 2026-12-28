@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['historial', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto'];
+  const PERSONALES = ['historial', 'charla_env', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -125,6 +125,20 @@
     return !!antes || !!mia;
   }
   if (token && usuario && !leer('dueno')) guardar('dueno', usuario.su);
+  // Borrado general del historial: con HISTORIAL_DESDE en config.js, cada celular quita los reportes anteriores a ese momento
+  // y no los vuelve a bajar de la hoja. Lo que aún no sube se queda hasta que suba. Los turnos abiertos no se tocan.
+  const CORTE_HIST = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(CFG.HISTORIAL_DESDE || '') ? CFG.HISTORIAL_DESDE : '';
+  function sinBorrados(h) {
+    if (!CORTE_HIST) return h;
+    return h.filter(r => {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(r.fecha);
+      if (!r.subido || !m || m[3] + '-' + m[2] + '-' + m[1] + 'T' + r.hora >= CORTE_HIST) return true;
+      // La charla de hoy ya enviada se recuerda aparte, para que Inicio no la pida otra vez
+      if (r.apartado === 'Charla diaria' && r.fecha === fecha(new Date())) guardar('charla_env', { fecha: r.fecha, hora: r.hora, texto: r.texto });
+      return false;
+    });
+  }
+  { const h = leer('historial'); if (CORTE_HIST && h) guardar('historial', sinBorrados(h)); }
   // Entrada con contraseña o registro: si el celular tenía datos de otra persona, la app se vuelve a cargar con los del nuevo usuario
   function entrarComo(t, u) {
     const recargar = cambiarDueno(u.su); setSesion(t, u);
@@ -495,7 +509,10 @@
     if (!c || JSON.stringify(c) === JSON.stringify(leer('charlas'))) return;
     guardar('charlas', c); if (location.hash === '#inicio' && !document.querySelector('.velo')) render();
   }
-  const charlaEnviada = () => (leer('historial') || []).find(r => r.apartado === 'Charla diaria' && r.fecha === hoyTxt());
+  const charlaEnviada = () => {
+    const c = leer('charla_env');
+    return (leer('historial') || []).find(r => r.apartado === 'Charla diaria' && r.fecha === hoyTxt()) || (c && c.fecha === hoyTxt() ? c : undefined);
+  };
   function tarjetaCharla() {
     const t = temaDe(new Date()), e = charlaEnviada();
     if (!t) return '<section class="card charla"><div class="ch-f">' + cuadro('chat', 'gris') + '<div><b>Charla de hoy</b><small>El cronograma no tiene tema para hoy.</small></div></div></section>';
@@ -1267,7 +1284,7 @@
       const r = await api('guardarReportes', { token, reportes: pend });
       const ok = new Set(r.guardados);
       const h2 = (leer('historial') || []).map(x => ok.has(x.id) ? Object.assign(x, { subido: true }) : x);
-      guardar('historial', h2);
+      guardar('historial', sinBorrados(h2));
     } catch (e) { /* se reintenta luego */ } finally { subiendo = false; }
   }
   function enviarWhatsApp(apartado, tipo, texto) {
@@ -3836,7 +3853,7 @@
         const unidos = local.concat(r.reportes.filter(x => !ids.has(x.id)).map(x => Object.assign(x, { subido: true })));
         const clave = x => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.fecha) || []; return (m[3] || '') + (m[2] || '') + (m[1] || '') + x.hora; };
         unidos.sort((a, b) => clave(b).localeCompare(clave(a)));
-        guardar('historial', unidos.slice(0, 500));
+        guardar('historial', sinBorrados(unidos).slice(0, 500));
         if (location.hash === '#historial') pintar();
       } catch (e) { /* se queda con lo guardado */ }
     }
