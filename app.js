@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['historial', 'charla_env', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto'];
+  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -231,7 +231,7 @@
   function top(titulo, sub, atras, o) {
     o = o || {};
     return '<header class="top' + (o.cls ? ' ' + o.cls : '') + (titulo.length > 13 ? ' largo' : '') + '">' + (atras ? '<button class="back" data-ir="' + atras + '" aria-label="Volver">' + ico('atras') + '</button>' : '') +
-      '<div class="tt">' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '<h1' + (titulo.length > 17 ? ' class="l"' : '') + '>' + esc(titulo) + '</h1>' + (o.bajo || '') + '</div>' + (o.pill || redPill()) + '</header>';
+      '<div class="tt">' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '<h1' + (titulo.length > 17 ? ' class="l"' : '') + '>' + esc(titulo) + '</h1>' + (o.bajo || '') + '</div>' + (o.pill || redPill()) + (o.clima ? cajaClima(o.clima) : '') + '</header>';
   }
   function nav(activo) {
     const a = (r, n, t) => '<a href="#' + r + '" class="' + (activo === r ? 'on' : '') + '"' + (activo === r ? ' aria-current="page"' : '') + '><span class="i">' + ico(n, 22) + '</span>' + t + '</a>';
@@ -436,7 +436,7 @@
     const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede), op = operativoActivo();
     const fuera = op ? 'Estás en el operativo de ' + NOMBRE_OP[op] : '', espera = op ? '' : tag('pend', 'En espera', true);
     const pg = proximoPago(); diaInicio = hoyTxt();
-    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + (limitado() ? aviso('info', 'info', 'Tienes acceso limitado. Para cambiarlo, conversa con el administrador.') : '') + (libre('charla') ? tarjetaCharla() : '') +
+    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + (limitado() ? aviso('info', 'info', 'Tienes acceso limitado. Para cambiarlo, conversa con el administrador.') : '') + cajaClima('inicio') + (libre('charla') ? tarjetaCharla() : '') +
       (op ? aviso('pend', 'info', 'Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.') : '') +
       (puede('transporte') ? (op === 'ceb' ? tarjetaMenu('', 'bus', 'Transporte', fuera, '', true) : tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes', '', false, op ? 'aqui' : '')) : '') +
       (puede('internacional') ? (op === 'ter' || op === 'can' ? tarjetaMenu('', 'mundo', 'Internacional', fuera, '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF', '', false, op ? 'aqui' : '')) : '') +
@@ -448,6 +448,99 @@
     const ep = document.getElementById('bPago'); if (ep) ep.onclick = () => ventanaPagos(ep);
     if (pg && !pg.faltan && leer('pago_visto') !== pg.iso) { guardar('pago_visto', pg.iso); setTimeout(lluviaBilletes, 450); }
   };
+
+  // ---------- Clima ----------
+  // Avisos del SENAMHI. Solo se ven en la app: nunca entran en el texto de un reporte. Si el servidor aún no tiene la función, no se muestra nada.
+  const LUGARES = { tumbes: ['Tumbes', 'Tumbes, Tumbes'], cancas: ['Cancas', 'Panamericana Norte km 1196'], cebaf: ['CEBAF', 'Panamericana Norte km 1293'] };
+  const LUGAR_DE = { Terminales: 'tumbes', Cancas: 'cancas', CEBAF: 'cebaf' };
+  const NIVEL = { 2: ['am', 'amarillo'], 3: ['na', 'naranja'], 4: ['ro', 'rojo'] };
+  const icoLluvia = '<svg class="cl-i ll" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 7.2 3.5 3.5 0 0 1 17 14z" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 17v2"/><path d="M12 17v2"/><path d="M16 17v2"/></g></svg>';
+  const icoTermo = '<svg class="cl-i te" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a2.7 2.7 0 0 0-2.7 2.7v8.1a4.6 4.6 0 1 0 5.4 0V5.5A2.7 2.7 0 0 0 12 2.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="17.3" r="2.5" fill="currentColor"/><path class="hg" d="M12 16V7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const icoViento = '<svg class="cl-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a2.8 2.8 0 1 0-2.7-3.6M3 13h15a2.8 2.8 0 1 1-2.7 3.6M3 17h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const icoClima = e => e === 'lluvia' ? icoLluvia : e === 'viento' ? icoViento : e === 'temp' ? icoTermo : ico('alerta', 22);
+  const CLIMA_MIN = 30 * 60000, UBIC_MIN = 10 * 60000;
+  // climaAqui queda solo en la memoria: ni el punto ni su resultado se guardan en el celular
+  let climaSin = false, climaFalla = false, climaPide = null, climaProbo = 0, climaAqui = null, climaAquiProbo = 0, climaUbicando = false, climaVisto = {};
+  // El dato de otro día no sirve: los niveles cambian cada día
+  const climaHoy = () => { const c = leer('clima'); return c && c.fecha === hoyTxt() ? c : null; };
+  const ordenAvisos = l => (l || []).filter(a => NIVEL[a.nivel]).slice().sort((a, b) => b.nivel - a.nivel || (b.evento === 'lluvia') - (a.evento === 'lluvia'));
+  // Lo que se muestra: l es un lugar fijo o 'aqui', el punto donde está el celular
+  function climaDe(l) {
+    if (l === 'aqui') return climaAqui && climaAqui.fecha === hoyTxt() ? climaAqui : null;
+    const c = climaHoy(); return c && c.lugares && c.lugares[l] ? { titulo: LUGARES[l][0], sub: LUGARES[l][1], hora: c.hora, fecha: c.fecha, avisos: ordenAvisos(c.lugares[l]) } : null;
+  }
+  const nivelTag = (a, conNombre) => '<span class="cl-n ' + NIVEL[a.nivel][0] + '">' + (conNombre ? esc(a.nombre) + ' · nivel ' : 'Nivel ') + NIVEL[a.nivel][1] + '</span>';
+  const horaClima = c => navigator.onLine ? '<small class="cl-h">SENAMHI · ' + esc(c.hora) + ' horas</small>' : '<small class="cl-h off">Sin señal. Dato de las ' + esc(c.hora) + ' horas</small>';
+  const htmlClima = l => { if (climaSin) return ''; if (l === 'inicio') return tarjetaClima(); const c = climaDe(l); return c ? cabClima(c) : ''; };
+  const cajaClima = l => '<div class="cl-caja" data-cl="' + l + '">' + htmlClima(l) + '</div>';
+  const cabClima = c => '<button type="button" class="cl-cab" data-clima><span class="cl-ca">' + (c.avisos[0] ? icoClima(c.avisos[0].evento) : icoTermo) + '<b>Clima</b></span>' + (c.avisos[0] ? nivelTag(c.avisos[0], true) : '<span class="cl-sa">Sin avisos vigentes</span>') + (c.avisos.length > 1 ? '<span class="cl-mas" aria-label="y ' + (c.avisos.length - 1) + ' más">+' + (c.avisos.length - 1) + '</span>' : '') + ico('flecha', 18) + '</button>';
+  // La temperatura saldrá aquí cuando el servidor tenga la clave del SENAMHI
+  const lugarTemperatura = '<div class="cl-t">' + icoTermo + '<span><b>Temperatura</b><small>Disponible próximamente</small></span></div>';
+  function tarjetaClima() {
+    const u = climaDe('aqui'), c = u || climaDe('tumbes'), activa = leer('clima_ubic');
+    if (!c) return climaFalla ? '<section class="card clima falla" aria-label="Clima">' + ico('nube', 24) + '<p>No se pudo consultar al SENAMHI.</p><button type="button" class="btn-mini blanco" data-cl-otra>Reintentar</button></section>' : '';
+    const o = c.avisos.slice(1), a = c.avisos[0];
+    return '<section class="card clima" aria-label="Clima"><div class="cl-a"><span class="cl-u' + (u ? '' : ' sin') + '">' + ico('lugar', 20) + '<span><b>' + esc(c.titulo) + '</b><small>' + (u ? 'Tu ubicación actual' : climaUbicando ? 'Buscando tu ubicación…' : 'Sin tu ubicación') + '</small></span></span>' + horaClima(c) + '</div>' +
+      (u || climaUbicando || !navigator.onLine ? '' : '<div class="cl-per"><p>' + (activa ? 'No se pudo usar tu ubicación. Mientras tanto ves el clima de Tumbes.' : 'Activa tu ubicación para ver el clima donde estás. Se lee solo al abrir Inicio y no se guarda.') + '</p><button type="button" class="btn-mini lleno" data-cl-ubic>' + (activa ? 'Intentar otra vez' : 'Activar ubicación') + '</button></div>') +
+      '<button type="button" class="cl-c" data-clima>' + lugarTemperatura + (a ? '<span class="cl-f ' + NIVEL[a.nivel][0] + '">' + ico('alerta', 20) + '<span><b>Aviso nivel ' + NIVEL[a.nivel][1] + ' · ' + esc(a.nombre) + '</b>' + (o.length ? '<small>También: ' + o.map(x => esc(x.nombre.toLowerCase()) + ' (' + NIVEL[x.nivel][1] + ')').join(', ') + '</small>' : '') + '</span>' + ico('flecha', 20) + '</span>'
+        : '<span class="cl-f nada">' + ico('info', 20) + '<span>No se encontraron avisos vigentes</span>' + ico('flecha', 20) + '</span>') + '</button></section>';
+  }
+  function detalleClima(c) {
+    ventana(cabHoja('lugar', 'Clima en ' + esc(c.titulo), esc(c.sub)) + lugarTemperatura + '<h4 class="cl-tit">Avisos del SENAMHI para hoy</h4>' +
+      (c.avisos.length ? c.avisos.map((x, i) => '<article class="cl-v" style="--i:' + i + '"><span class="cl-o ' + NIVEL[x.nivel][0] + '">' + icoClima(x.evento) + '</span><div><b>' + esc(x.nombre) + '</b>' + nivelTag(x) + '<div class="cl-e" aria-hidden="true">' + [2, 3, 4].map(n => '<i class="' + (n <= x.nivel ? NIVEL[n][0] : '') + '"></i>').join('') + '</div><small>Aviso N.° ' + esc(x.numero) + (x.desde && x.hasta ? ' · Del ' + esc(x.desde) + ' al ' + esc(x.hasta) : '') + '</small></div></article>').join('')
+        : aviso('info', 'info', 'No se encontraron avisos vigentes para este lugar. Confírmalo en la página oficial.')) +
+      '<p class="ayuda">Fuente: SENAMHI. ' + (navigator.onLine ? 'Consultado' : 'Sin señal: último dato,') + ' el ' + esc(c.fecha) + ' a las ' + esc(c.hora) + ' horas. Solo se ve en la app.</p>' +
+      '<div class="btn-row"><button class="btn sec" data-cerrar>Cerrar</button><a class="btn" target="_blank" rel="noopener" href="https://observatorio.senamhi.gob.pe/gestion-riesgo-desastres/avisos-meteorologicos">Página oficial</a></div>');
+  }
+  // Llena los espacios de clima de la pantalla actual, sin volver a dibujar lo demás
+  function pintarClima() {
+    document.querySelectorAll('.cl-caja').forEach(x => {
+      const l = x.dataset.cl, h = htmlClima(l);
+      if (x.dataset.h === h) return;
+      x.dataset.h = h; x.innerHTML = h;
+      if (h && !climaVisto[l]) { climaVisto[l] = true; mover(x.firstChild, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], 320); }
+    });
+  }
+  // Una sola consulta a la vez. Con punto, también trae el clima de donde está el celular
+  function pedirClima(punto, ya) {
+    if (climaPide) return punto ? climaPide.then(() => pedirClima(punto)) : climaPide;
+    const c = climaHoy();
+    if (climaSin || !navigator.onLine || !CFG.API_URL || (!punto && !ya && (Date.now() - climaProbo < 60000 || (c && Date.now() - c.leido < CLIMA_MIN)))) return Promise.resolve();
+    climaProbo = Date.now();
+    climaPide = api('clima', punto ? { token, punto } : { token }).then(r => {
+      climaFalla = false; guardar('clima', Object.assign({}, r.clima, { leido: Date.now() }));
+      if (punto) climaAqui = r.aqui ? { titulo: r.aqui.nombre || 'Tu ubicación', sub: 'Tu ubicación actual', hora: r.clima.hora, fecha: r.clima.fecha, avisos: ordenAvisos(r.aqui.avisos) } : null;
+    }).catch(e => { if (/Acción desconocida/.test(e.message)) climaSin = true; else climaFalla = true; }).then(() => { climaPide = null; pintarClima(); });
+    return climaPide;
+  }
+  // La ubicación se lee solo si el inspector la activó, al abrir Inicio y como mucho cada 10 minutos. Va redondeada, cerca de 1 km
+  function ubicarClima(toco) {
+    if (climaSin || climaUbicando || !navigator.onLine || !navigator.geolocation || !leer('clima_ubic') || (!toco && Date.now() - climaAquiProbo < UBIC_MIN)) return;
+    climaUbicando = true; climaAquiProbo = Date.now(); pintarClima();
+    const fin = () => { climaUbicando = false; pintarClima(); };
+    navigator.geolocation.getCurrentPosition(p => { const r = n => Math.round(n * 100) / 100; pedirClima([r(p.coords.longitude), r(p.coords.latitude)]).then(fin); },
+      x => { climaAqui = null; fin(); if (toco) toast(x.code === 1 ? 'Para usar tu ubicación, dale permiso a la app en el navegador.' : 'No se pudo leer tu ubicación. Intenta otra vez.'); },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: UBIC_MIN });
+  }
+  function clima() {
+    if (!document.querySelector('.cl-caja')) return;
+    pintarClima(); pedirClima().then(() => { if (location.hash === '#inicio') ubicarClima(); });
+  }
+  ['online', 'offline'].forEach(e => addEventListener(e, clima));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) clima(); });
+  // Se guarda junto al reporte, aparte de su texto, para verlo en el Historial
+  function climaParaHistorial(apartado) {
+    const l = LUGAR_DE[apartado], c = l && !climaSin && climaDe(l);
+    return c ? { lugar: l, hora: c.hora, avisos: c.avisos.map(a => ({ evento: a.evento, nombre: a.nombre, nivel: a.nivel })) } : undefined;
+  }
+  const climaLista = c => { const a = c && ordenAvisos(c.avisos)[0]; return a ? '<span class="cl-r">' + icoClima(a.evento) + nivelTag(a, true) + '</span>' : ''; };
+  const climaReporte = c => { if (!c || !LUGARES[c.lugar]) return ''; const l = ordenAvisos(c.avisos); return '<section class="card cl-rep"><h2>Clima al enviar este reporte</h2><p>' + LUGARES[c.lugar][0] + ' · dato de las ' + esc(c.hora) + ' horas</p>' + (l.length ? l.map(x => '<div class="cl-x">' + icoClima(x.evento) + '<b>' + esc(x.nombre) + '</b>' + nivelTag(x) + '</div>').join('') : '<p>No se encontraron avisos vigentes.</p>') + '<p class="cl-no">' + ico('candado', 16) + 'Solo se ve en la app. No forma parte del mensaje enviado.</p></section>'; };
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-cl-otra]')) { climaFalla = false; return conCarga(e.target.closest('button'), () => pedirClima(null, true)); }
+    if (e.target.closest('[data-cl-ubic]')) { guardar('clima_ubic', 1); return ubicarClima(true); }
+    const b = e.target.closest('[data-clima]'); if (!b) return;
+    const l = b.closest('.cl-caja').dataset.cl, c = l === 'inicio' ? climaDe('aqui') || climaDe('tumbes') : climaDe(l); if (c) detalleClima(c);
+  });
 
   // ---------- Fecha de pago y charla diaria ----------
   // Las fechas y los temas están en cronogramas.js
@@ -1269,7 +1362,7 @@
   // ---- Historial: se guarda en el celular y sube a la hoja cuando hay señal ----
   function registrarEnvio(apartado, tipo, texto) {
     const h = leer('historial') || [];
-    const r = { id: nid(), fecha: hoyTxt(), hora: horaTxt(), apartado, tipo, texto, subido: false };
+    const r = { id: nid(), fecha: hoyTxt(), hora: horaTxt(), apartado, tipo, texto, clima: climaParaHistorial(apartado), subido: false };
     h.unshift(r); guardar('historial', h.slice(0, 500));
     subirHistorial();
     return r;
@@ -2249,7 +2342,7 @@
     const todas = v.concat(intervsGrupo()), k = kpiTurno(todas), pend = v.filter(x => !x.enviado).length;
     if (t.inicio && t.inicioEnviado == null) t.inicioEnviado = true; // turnos de la versión anterior
     const nPartes = t.partes.length, e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = nPartes ? 'ok' : t.inicioEnviado ? 'activo' : '', e3 = nPartes === 3 ? 'ok' : nPartes ? 'activo' : '';
-    app.innerHTML = top('Terminales', 'Reportes · ' + fechaLarga(t.dia), 'reportes', { cls: 'montado' }) + '<main>' +
+    app.innerHTML = top('Terminales', 'Reportes · ' + fechaLarga(t.dia), 'reportes', { cls: 'montado', clima: 'tumbes' }) + '<main>' +
       '<div class="giro3"><div class="cara fr"><section class="card resumen"><div class="u-head"><h2 style="font-size:15px">Resumen del turno</h2>' + (t.inicio ? '<small class="ayuda">' + esc(t.inicio.hIni) + ' horas – ' + esc(t.inicio.hFin) + ' horas</small>' : tag('off', 'Sin iniciar')) + '</div><div class="grid2' + (t.inicio || k.n ? '' : ' cero') + '">' +
       '<div class="kpi4"><b>' + p2(k.n) + '</b><small>Intervenciones</small></div><div class="kpi4"><b>' + k.pax + '</b><small>Pasajeros</small></div>' +
       kpiGira('EMBARQUE', k.emb, 'Embarques') + kpiGira('DESEMBARQUE', k.des, 'Desembarques') + '</div></section></div><div class="cara at"></div></div>' + avisoLimitado() +
@@ -2857,7 +2950,7 @@
     }
     const t = cebTurno(), h = t.horas, tot = h.reduce((s, x) => s + totalCorte(x.q), 0);
     const e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = !t.inicioEnviado ? '' : t.partes.length ? 'ok' : 'activo', e3 = t.partes.length ? 'ok' : '';
-    app.innerHTML = top('CEBAF', 'Internacional', 'internacional', libre('hora') ? { cls: 'montado' } : null) + '<main>' + (libre('hora') ? tarjetaProgreso('ceb') : '') + avisoLimitado() + '<section class="linea" aria-label="Reportes del turno">' +
+    app.innerHTML = top('CEBAF', 'Internacional', 'internacional', { cls: libre('hora') ? 'montado' : '', clima: 'cebaf' }) + '<main>' + (libre('hora') ? tarjetaProgreso('ceb') : '') + avisoLimitado() + '<section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'ceb-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
       (!libre('hora') ? '' : hito(e2, 'ceb-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot))) +
       hito(e3 || (t.inicioEnviado && !libre('hora') ? 'activo' : ''), 'ceb-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), libre('hora') ? 'Totales sumados, infracciones y cierre' : 'Escribe los totales del turno') +
@@ -3507,7 +3600,7 @@
     }
     const t = canTurno(), h = t.horas, tot = h.reduce((s, x) => s + totalCorteCan(x.q), 0);
     const e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = !t.inicioEnviado ? '' : t.partes.length ? 'ok' : 'activo', e3 = t.partes.length ? 'ok' : '';
-    app.innerHTML = top('Cancas', 'Reportes', 'reportes', libre('hora') ? { cls: 'montado' } : null) + '<main>' + (libre('hora') ? tarjetaProgreso('can') : '') + avisoLimitado() + '<section class="linea" aria-label="Reportes del turno">' +
+    app.innerHTML = top('Cancas', 'Reportes', 'reportes', { cls: libre('hora') ? 'montado' : '', clima: 'cancas' }) + '<main>' + (libre('hora') ? tarjetaProgreso('can') : '') + avisoLimitado() + '<section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'can-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
       (!libre('hora') ? '' : hito(e2, 'can-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot))) +
       hito(e3 || (t.inicioEnviado && !libre('hora') ? 'activo' : ''), 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), libre('hora') ? 'Totales sumados, infracciones y cierre' : 'Escribe los totales del turno') +
@@ -3829,7 +3922,7 @@
       if (id) {
         const r = h.find(x => x.id === id);
         if (!r) return ir('historial');
-        app.innerHTML = top('Reporte abierto', r.apartado + ' · ' + r.hora + ' horas', 'historial', { pill: '<span class="red verde"><i></i>Enviado</span>' }) + '<main class="con-pie sin-nav">' + aviso('info', 'candado', 'Solo lectura. Este reporte no se puede cambiar.') + '<h2 class="sec-title">' + esc(r.tipo) + ' · ' + esc(r.fecha) + '</h2><div class="burbuja">' + wsp(r.texto) + '<span class="hora-b">' + esc(r.hora) + ' ' + ico('doblecheck', 16) + '</span></div></main>' + pie('<button class="btn" id="bCopiar">' + ico('copiar', 20) + 'Copiar texto</button>');
+        app.innerHTML = top('Reporte abierto', r.apartado + ' · ' + r.hora + ' horas', 'historial', { pill: '<span class="red verde"><i></i>Enviado</span>' }) + '<main class="con-pie sin-nav">' + aviso('info', 'candado', 'Solo lectura. Este reporte no se puede cambiar.') + '<h2 class="sec-title">' + esc(r.tipo) + ' · ' + esc(r.fecha) + '</h2><div class="burbuja">' + wsp(r.texto) + '<span class="hora-b">' + esc(r.hora) + ' ' + ico('doblecheck', 16) + '</span></div>' + climaReporte(r.clima) + '</main>' + pie('<button class="btn" id="bCopiar">' + ico('copiar', 20) + 'Copiar texto</button>');
         document.getElementById('bCopiar').onclick = () => copiarTexto(r.texto);
         return;
       }
@@ -3840,7 +3933,7 @@
       app.innerHTML = top('Historial de reportes', 'Registro inalterable') + '<main>' +
         (pend ? aviso('pend', 'nube', pend + ' reporte(s) se subirán a la hoja cuando tengas señal.') : '') +
         (h.length ? h.map(r => (r.fecha !== dia ? '<div class="sec-title dia">' + esc(rotulo(dia = r.fecha)) + '</div>' : '') +
-          '<a class="card menu fino" href="#historial/' + esc(r.id) + '">' + icT(r) + '<span class="txt"><b>' + esc(r.tipo) + '</b><span>' + esc(r.apartado) + ' · ' + esc(r.hora) + ' horas</span></span><span class="flecha">' + ico('flecha', 22) + '</span></a>').join('')
+          '<a class="card menu fino" href="#historial/' + esc(r.id) + '">' + icT(r) + '<span class="txt"><b>' + esc(r.tipo) + '</b><span>' + esc(r.apartado) + ' · ' + esc(r.hora) + ' horas</span>' + climaLista(r.clima) + '</span><span class="flecha">' + ico('flecha', 22) + '</span></a>').join('')
           : '<section class="card vacio"><span class="vi redonda gris">' + ico('historial', 32) + '</span><h2>Aún no hay reportes</h2><p>Aquí verás, solo para leer, cada reporte que envíes por WhatsApp.</p></section>') +
         '</main>' + nav('historial');
     };
@@ -3905,6 +3998,7 @@
     const sentido = sentidoDe(location.hash);
     window.scrollTo(0, 0);
     V[ruta](param);
+    clima();
     entrar(sentido);
     try { avisoCorte(); avisoCorteCan(); } catch (e) { }
     if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); syncGrupo().then(revisarInvitacion); }
