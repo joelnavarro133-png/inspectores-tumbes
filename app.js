@@ -924,15 +924,22 @@
     finally { hCarga = false; }
   }
   const horarioViejo = ms => { const d = leer('horario'); return !d || Date.now() - d.leido > ms; };
-  // Tarjeta de Inicio: el próximo turno de hoy o de mañana
+  // Días sin registrar, desde el primer día que tiene en la app hasta hoy (como máximo, los últimos 31)
+  function hFaltan() {
+    const d = leer('horario'); if (!d || !d.turnos.length) return []; const h = hHoy(), con = {}; d.turnos.forEach(t => { con[t.fecha] = 1; });
+    let f = Object.keys(con).sort()[0]; const l = []; if (f < hMas(h, -30)) f = hMas(h, -30); for (; f <= h; f = hMas(f, 1)) if (!con[f]) l.push(f); return l;
+  }
+  const hFaltaTxt = l => l.length === 1 ? (l[0] === hHoy() ? 'Falta tu horario de hoy' : 'Falta tu horario del ' + hLarga(l[0])) : 'Faltan ' + l.length + ' días de tu horario';
+  // Tarjeta de Inicio: el próximo turno de hoy o de mañana y, si falta un día, el aviso para ingresarlo
   function tarjetaHorario() {
     const d = leer('horario'), h = hHoy(), m = hMas(h, 1), ya = new Date().toTimeString().slice(0, 5);
     const t = d && d.turnos.filter(x => x.lugar && (x.fecha === m || (x.fecha === h && (x.fin < x.inicio || x.fin > ya)))).sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio))[0];
-    return tarjetaMenu('horario', 'calendario', 'Mi horario', t ? (t.fecha === h ? 'Hoy' : 'Mañana') + ': ' + hLugar(t.lugar) + ', ' + t.inicio + ' a ' + t.fin : 'Tu turno del día, la semana y el mes');
+    const fa = hFaltan();
+    return (fa.length ? '<a class="mh-aviso mh-falta" href="#horario/falta"><i></i><div><b>' + hFaltaTxt(fa) + '</b>Ingrésalo para que tu control esté completo.</div>' + ico('flecha', 20) + '</a>' : '') + tarjetaMenu('horario', 'calendario', 'Mi horario', t ? (t.fecha === h ? 'Hoy' : 'Mañana') + ': ' + hLugar(t.lugar) + ', ' + t.inicio + ' a ' + t.fin : 'Tu turno del día, la semana y el mes');
   }
 
   V.horario = function (param) {
-    const h = hHoy(); if (/^\d{4}-\d\d-\d\d$/.test(param || '')) { hDia = param; hv = 'dia'; } else { hv = 'dia'; hDia = ''; }
+    const h = hHoy(); if (/^\d{4}-\d\d-\d\d$/.test(param || '')) { hDia = param; hv = 'dia'; } else { hv = 'dia'; hDia = param === 'falta' ? hFaltan()[0] || '' : ''; }
     hMes = (hDia || h).slice(0, 7); hSemana = hLunes(hDia || h);
     pintarHorario(true);
     if (horarioViejo(60000)) traerHorario().then(() => { if (location.hash.startsWith('#horario') && !document.querySelector('.velo')) pintarHorario(true); });
@@ -950,26 +957,27 @@
   }
   const hSimple = (et, f, a, b, extra) => '<section class="card">' + et + '<p>' + hTit(hLarga(f)) + '</p><h2 class="mh-gr">' + a + '</h2><p>' + b + '</p>' + (extra || '') + '</section>';
   function hTarjetaDia(M, f) {
-    const x = M.dia(f), h = hHoy(), con = libre('horas'), et = (f === h ? tag('ok', 'Hoy') + ' ' : f === hMas(h, 1) ? tag('info', 'Mañana') + ' ' : '') + (x.feriado ? tag('pend', 'Feriado: ' + esc(x.feriado)) : ''), motB = t => con ? '<button class="btn chico suave" style="margin-top:12px" data-hmot="' + f + '">' + t + '</button>' : '';
-    if (x.estado === 'sinpub') return hSimple(et, f, 'Aún sin publicar', f < h ? 'No se publicó el horario de este día en la app.' : 'Aparecerá aquí cuando el administrador lo publique, normalmente un día antes.');
-    if (x.estado === 'sinmi') return hSimple(et, f, 'No figuras en este horario', 'El horario de este día se publicó sin tu nombre, o todavía no habías aceptado los términos. Si crees que es un error, consulta con el administrador.');
-    if (x.estado === 'feriado') return hSimple(et, f, 'Feriado, sin turno', 'Cuenta como feriado y no como uno de tus dos descansos.');
-    if (x.estado === 'descanso') return hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.', motB(x.motivo ? 'Cambiar motivo' : 'Fue otra cosa'));
-    if (x.estado === 'pide') return con ? hSimple(et, f, 'Tercer descanso de la semana', 'Indica si fue una compensación, una licencia u otro motivo.', '<button class="btn chico" style="margin-top:12px" data-hmot="' + f + '">Indicar motivo</button>') : hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.');
-    if (x.estado === 'motivo') return hSimple(et, f, hMot(x.motivo.tipo), (x.motivo.feriado ? 'Compensa el feriado del ' + hCorta(x.motivo.feriado) + ' con ' + hN(x.motivo.horas) + ' h. ' : '') + 'Registrado por ti.', motB('Cambiar motivo'));
+    const x = M.dia(f), h = hHoy(), con = libre('horas'), et = (f === h ? tag('ok', 'Hoy') + ' ' : f === hMas(h, 1) ? tag('info', 'Mañana') + ' ' : '') + (x.feriado ? tag('pend', 'Feriado: ' + esc(x.feriado)) : ''), ing = t => f <= hMas(h, 31) ? '<button class="btn chico' + (t ? ' suave' : '') + '" style="margin-top:12px" data-hing="' + f + '">' + (t || 'Ingresar mi horario') + '</button>' : '', mio = (M.d.turnos.find(t => t.fecha === f) || {}).propio, cam = mio ? '<p>Ingresado por ti.</p>' + ing('Cambiar horario') : '', motB = t => con ? '<button class="btn chico suave" style="margin-top:12px" data-hmot="' + f + '">' + t + '</button>' : '';
+    if (x.estado === 'sinpub') return hSimple(et, f, 'Sin horario registrado', f <= h ? 'Ingresa tu lugar y tus horas, o indica que fue descanso.' : 'Aparecerá aquí cuando el administrador lo publique. También puedes ingresarlo tú.', ing());
+    if (x.estado === 'sinmi') return hSimple(et, f, 'No figuras en este horario', 'El horario de este día se publicó sin tu nombre, o todavía no habías aceptado los términos. Puedes ingresarlo tú.', ing());
+    if (x.estado === 'feriado') return hSimple(et, f, 'Feriado, sin turno', 'Cuenta como feriado y no como uno de tus dos descansos.', cam);
+    if (x.estado === 'descanso') return hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.', motB(x.motivo ? 'Cambiar motivo' : 'Fue otra cosa') + cam);
+    if (x.estado === 'pide') return con ? hSimple(et, f, 'Tercer descanso de la semana', 'Indica si fue una compensación, una licencia u otro motivo.', '<button class="btn chico" style="margin-top:12px" data-hmot="' + f + '">Indicar motivo</button>' + cam) : hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.', cam);
+    if (x.estado === 'motivo') return hSimple(et, f, hMot(x.motivo.tipo), (x.motivo.feriado ? 'Compensa el feriado del ' + hCorta(x.motivo.feriado) + ' con ' + hN(x.motivo.horas) + ' h. ' : '') + 'Registrado por ti.', motB('Cambiar motivo') + cam);
     return x.turnos.map(t => {
       const g = M.motor.desglosarTurno(Object.assign({}, t, { descRef: t.refrigerio })), min = v => +v.slice(0, 2) * 60 + +v.slice(3), dif = (a, b) => ((min(b) - min(a)) % 1440 + 1440) % 1440 / 60, ida = dif(t.recojo, t.inicio), vuelta = dif(t.fin, t.retorno), tot = g.turno + g.traslado, st = t.sinTraslado && !t.horasFijas, w = v => v / tot * 100 + '%', cuadra = st || (!t.horasFijas && g.total === t.horas);
       return '<section class="card">' + et + '<p>' + hTit(hLarga(f)) + '</p><h2 class="mh-gr">' + esc(hLugar(t.detalle)) + '</h2><div class="mh-hora">' + t.inicio + ' a ' + t.fin + '</div>' + (t.fin <= t.inicio ? '<p>Termina el día siguiente</p>' : '') + (t.obs ? '<p>' + esc(hTit(t.obs.toLowerCase())) + '</p>' : '') +
         '<div class="mh-linea"><i class="tr" style="width:' + w(ida) + '"></i><i class="tu" style="width:' + w(g.turno) + '"></i><i class="tr" style="width:' + w(vuelta) + '"></i></div><div class="mh-ley">' + (g.traslado ? '<span><b class="tr"></b>' + (ida ? 'Recojo ' + t.recojo : '') + (ida && vuelta ? ', ' : '') + (vuelta ? 'retorno ' + t.retorno : '') + '</span>' : '') + '<span><b class="tu"></b>Turno</span></div>' +
-        (con ? '<div class="mh-cuenta">' + (cuadra ? '<div><span>Turno</span><span>' + hN(g.turno) + ' h</span></div>' + (g.traslado ? '<div><span>Traslado de ida y vuelta</span><span>' + (st ? 'No se cuenta' : '+ ' + hN(g.traslado) + ' h') + '</span></div>' : '') + (g.refrigerio ? '<div><span>Refrigerio</span><span>− ' + hN(g.refrigerio) + ' h</span></div>' : '') : '<div><span>' + esc(t.explicacion) + '</span></div>') + '<div class="tot"><span>Horas programadas</span><span>' + hN(t.horas) + ' h</span></div></div>' : '') + '</section>';
+        (con ? '<div class="mh-cuenta">' + (cuadra ? '<div><span>Turno</span><span>' + hN(g.turno) + ' h</span></div>' + (g.traslado ? '<div><span>Traslado de ida y vuelta</span><span>' + (st ? 'No se cuenta' : '+ ' + hN(g.traslado) + ' h') + '</span></div>' : '') + (g.refrigerio ? '<div><span>Refrigerio</span><span>− ' + hN(g.refrigerio) + ' h</span></div>' : '') : '<div><span>' + esc(t.explicacion) + '</span></div>') + '<div class="tot"><span>Horas programadas</span><span>' + hN(t.horas) + ' h</span></div></div>' : '') + cam + '</section>';
     }).join('');
   }
   function hVerDia(M) {
-    const h = hHoy(), m = hMas(h, 1);
-    if (hDia) return '<div class="mh-ir"><button data-hmueve="-1" aria-label="Día anterior">' + ico('atras', 22) + '</button><b>' + hTit(hLarga(hDia)) + '</b><button data-hmueve="1" aria-label="Día siguiente">' + ico('flecha', 22) + '</button></div>' + hTarjetaDia(M, hDia) + (hDia !== h ? '<button class="btn suave" data-hd="">Volver a hoy</button>' : '');
-    return (M.pub[m] ? hTarjetaDia(M, m) + hTarjetaDia(M, h) : hTarjetaDia(M, h) + hTarjetaDia(M, m)) + bloqueadas(['horas']);
+    const h = hHoy(), m = hMas(h, 1), fa = hFaltan().filter(f => f !== (hDia || h));
+    const avi = fa.length ? '<div class="mh-aviso mh-falta"><i></i><div><b>' + hFaltaTxt(fa) + '</b>Toca un día para ingresarlo.<span class="mh-dias">' + fa.slice(-8).map(f => '<button data-hing="' + f + '">' + H_DIAS[hSem(f)].slice(0, 3) + ' ' + +f.slice(8) + '</button>').join('') + '</span></div></div>' : '';
+    if (hDia) return avi + '<div class="mh-ir"><button data-hmueve="-1" aria-label="Día anterior">' + ico('atras', 22) + '</button><b>' + hTit(hLarga(hDia)) + '</b><button data-hmueve="1" aria-label="Día siguiente">' + ico('flecha', 22) + '</button></div>' + hTarjetaDia(M, hDia) + (hDia !== h ? '<button class="btn suave" data-hd="">Volver a hoy</button>' : '');
+    return avi + (M.pub[m] ? hTarjetaDia(M, m) + hTarjetaDia(M, h) : hTarjetaDia(M, h) + hTarjetaDia(M, m)) + bloqueadas(['horas']);
   }
-  const H_ETI = { descanso: 'Descanso', feriado: 'Feriado', sinpub: 'Aún sin publicar', sinmi: 'No figuras', pide: 'Falta indicar el motivo' };
+  const H_ETI = { descanso: 'Descanso', feriado: 'Feriado', sinpub: 'Sin registrar', sinmi: 'Sin registrar', pide: 'Falta indicar el motivo' };
   // Barra de la semana: turnos, lo que se compensó y lo que falta indicar
   function hBarra(s) {
     const total = Math.max(s.tope, s.horas + s.mas), w = v => v / total * 100 + '%', resto = s.pregunta || s.programada ? s.falta : 0;
@@ -1002,9 +1010,9 @@
     const l = menos.map(s => it('a', 'Semana con menos de ' + hN(s.tope) + ' h', 'Del ' + hCorta(s.lunes) + ' al ' + hCorta(hMas(s.lunes, 6)) + ': faltan ' + hN(s.falta) + ' h.', '<button class="btn-mini" data-hsem="' + s.lunes + '">Indicar</button>')).concat(
       pide.map(x => it('a', 'Más de 2 descansos en la semana', 'Falta el motivo del ' + hLarga(x.fecha) + '.', '<button class="btn-mini" data-hmot="' + x.fecha + '">Indicar</button>')),
       al.map(a => it(a.nivel === 'ALTA' ? 'r' : 'a', esc(a.titulo), esc(a.explicacion) + (a.codigo === 'EXCESO_SEMANAL' || a.codigo === 'DATO_POR_REVISAR' ? '' : ' Corresponde ' + esc(a.esperado) + ' y figura ' + esc(a.real) + '.'))));
-    return hNavMes() + '<section class="card"><h2>Tus horas programadas</h2>' + hTotales(r.totales) + (() => { const f = r.dias[r.dias.length - 1].fecha, ult = (M.d.regimenes || []).filter(x => x.desde <= f).pop(); return ult && (ult.regimen !== 'general' || ult.desde.slice(0, 7) === hMes) ? '<p style="margin-top:12px"><b>' + H_REG[ult.regimen][0] + '</b> desde el ' + hDmy(ult.desde) + '. ' + H_REG[ult.regimen][1] + '</p>' : ''; })() + '</section><section class="card"><h2>Lo que conviene revisar</h2>' + (l.length ? l.join('') : it('', 'Todo en orden', 'No hay nada por revisar con los días publicados.')) + '</section>' +
+    return hNavMes() + '<section class="card"><h2>Tus horas programadas</h2>' + hTotales(r.totales) + (() => { const f = r.dias[r.dias.length - 1].fecha, ult = (M.d.regimenes || []).filter(x => x.desde <= f).pop(); return ult && (ult.regimen !== 'general' || ult.desde.slice(0, 7) === hMes) ? '<p style="margin-top:12px"><b>' + H_REG[ult.regimen][0] + '</b> desde el ' + hDmy(ult.desde) + '. ' + H_REG[ult.regimen][1] + '</p>' : ''; })() + '</section><section class="card"><h2>Lo que conviene revisar</h2>' + (l.length ? l.join('') : it('', 'Todo en orden', 'No hay nada por revisar con los días registrados.')) + '</section>' +
       (fer.length ? '<section class="card"><h2>Feriados con turno por compensar</h2>' + fer.map(f => { const v = f.diasRestantes < 0; return it(v ? 'r' : f.estado === 'POR_VENCER' ? 'a' : '', esc(f.nombre) + ', ' + hCorta(f.fecha), hN(f.horas) + ' h programadas' + (f.compensadas ? ', ' + hN(f.compensadas) + ' h ya compensadas' : '') + '. ' + (f.aunNoOcurre ? 'Podrás compensarlas hasta el ' + hCorta(f.fechaLimite) + '.' : v ? 'El plazo venció el ' + hCorta(f.fechaLimite) + ' con ' + hN(f.porCompensar) + ' h sin compensar.' : 'Quedan ' + hN(f.porCompensar) + ' h hasta el ' + hCorta(f.fechaLimite) + ' (' + (f.diasRestantes === 1 ? '1 día' : f.diasRestantes + ' días') + ').')); }).join('') + '</section>' : '') +
-      '<p class="ayuda c">Son horas programadas según el horario publicado. La app no registra tu hora real de ingreso ni de salida.</p>';
+      '<p class="ayuda c">Son horas programadas según el horario publicado o el que ingresaste. La app no registra tu hora real de ingreso ni de salida.</p>';
   }
   function hEventos() {
     const q = (s, fn) => app.querySelectorAll(s).forEach(b => b.onclick = () => fn(b)), otra = document.getElementById('hOtra');
@@ -1014,7 +1022,7 @@
     q('[data-hmueve]', b => { hDia = hMas(hDia, +b.dataset.hmueve); hMes = hDia.slice(0, 7); hSemana = hLunes(hDia); pintarHorario(); });
     q('[data-hsmueve]', b => { hSemana = hMas(hSemana, +b.dataset.hsmueve); pintarHorario(); });
     q('[data-hmmueve]', b => { const n = +hMes.slice(0, 4) * 12 + +hMes.slice(5) - 1 + +b.dataset.hmmueve; hMes = Math.floor(n / 12) + '-' + pad(n % 12 + 1); pintarHorario(); });
-    q('[data-hmot]', b => ventanaMotivo(b.dataset.hmot)); q('[data-hsem]', b => ventanaSemana(b.dataset.hsem));
+    q('[data-hing]', b => ventanaTurno(b.dataset.hing)); q('[data-hmot]', b => ventanaMotivo(b.dataset.hmot)); q('[data-hsem]', b => ventanaSemana(b.dataset.hsem));
   }
   const REBOTE = 'cubic-bezier(.3,1.4,.5,1)', hEntra = (l, k, ms, base, paso, ease) => [...l].forEach((e, i) => mover(e, k, ms, { delay: base + Math.min(i, 31) * paso, fill: 'backwards', easing: ease || SUAVE }));
   function hAnimar() {
@@ -1030,6 +1038,38 @@
   }
   const hGuardarLocal = fn => { const d = leer('horario'); fn(d); d.leido = Date.now(); guardar('horario', d); hModelo = null; };
   const hOp = (k, on, a, b, icono) => '<button type="button" class="mh-op' + (on ? ' on' : '') + '" data-op="' + k + '" aria-pressed="' + !!on + '">' + (icono ? cuadro(icono) : '') + '<span>' + a + (b ? '<small>' + b + '</small>' : '') + '</span></button>';
+  // El inspector ingresa a mano su día: turno o descanso. Al elegir un lugar se proponen las horas de su último turno allí.
+  function ventanaTurno(f) {
+    const d = leer('horario'), a = d.turnos.find(t => t.fecha === f), L = ['PP CANCAS', 'PP. CEBAF', 'TERMINALES CERCANOS', 'TERMINALES LEJANOS', 'OFICINA'], otro = a && a.lugar && L.indexOf(a.lugar) < 0;
+    let el = a ? (a.lugar ? 'turno' : 'descanso') : '';
+    const w = ventana('<h3>Tu horario del ' + hLarga(f) + '</h3><p class="ayuda">Ingresa lo que te asignaron para este día.</p><div id="htOp"></div><div id="htC">' + campo('htL', 'Lugar', '<select id="htL"><option value="">Elige</option>' + L.map(x => '<option value="' + x + '"' + (a && a.lugar === x ? ' selected' : '') + '>' + hLugar(x) + '</option>').join('') + '<option value="otro"' + (otro ? ' selected' : '') + '>Otro lugar</option></select>', null, true) +
+      '<div id="htO">' + campo('htT', 'Nombre del lugar', '<input id="htT" maxlength="60" value="' + esc(otro ? a.lugar : '') + '">', null, true) + '</div><div class="dos" style="margin-top:12px">' + tile('htI', 'Inicio', a ? a.inicio : '') + tile('htF', 'Fin', a ? a.fin : '') + '</div><div class="dos" style="margin-top:10px">' + tile('htR', 'Recojo, si hay', a ? a.recojo : '') + tile('htV', 'Retorno, si hay', a ? a.retorno : '') + '</div></div>' + H_RESP +
+      (a ? '<div class="btn-row"><button class="btn rojo" id="htQ">Borrar</button><button class="btn" id="htOk">Guardar</button></div>' : '<button class="btn" id="htOk">Guardar</button>'));
+    const $ = s => w.querySelector(s), pon = (id, v) => { const e = $('#' + id); e.value = v || ''; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+    const pinta = () => {
+      $('#htOp').innerHTML = hOp('turno', el === 'turno', (f >= hHoy() ? 'Tengo' : 'Tuve') + ' turno', '', 'reloj') + hOp('descanso', el === 'descanso', 'Descanso, sin turno', '', 'calendario');
+      $('#htC').classList.toggle('oculto', el !== 'turno'); $('#htO').classList.toggle('oculto', val('htL') !== 'otro'); $('#htOk').disabled = !el;
+      w.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { const v = b.dataset.op !== el; el = b.dataset.op; pinta(); if (v && el === 'turno') hEntra($('#htC').children, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], 240, 0, 60); });
+    };
+    pinta(); hEntra(w.querySelectorAll('.mh-op'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 240, 100, 60);
+    $('#htL').onchange = () => {
+      const l = val('htL'), u = d.turnos.filter(t => t.lugar === l && t.fecha !== f).sort((x, y) => y.fecha.localeCompare(x.fecha))[0]; $('#htO').classList.toggle('oculto', l !== 'otro');
+      if (u) { pon('htI', u.inicio); pon('htF', u.fin); pon('htR', u.recojo); pon('htV', u.retorno); hEntra(w.querySelectorAll('.tile'), [{ transform: 'scale(.95)' }, { transform: 'none' }], 300, 0, 50, REBOTE); }
+    };
+    const envia = (b, x, txt) => conCarga(b, async () => {
+      await api('turnoGuardar', Object.assign({ token, fecha: f }, x));
+      hGuardarLocal(q => { q.turnos = q.turnos.filter(t => t.fecha !== f); if (!x.quitar) q.turnos.push({ fecha: f, lugar: x.lugar, recojo: x.recojo, inicio: x.inicio, fin: x.fin, retorno: x.retorno, nota: '', propio: true }); });
+      w.remove(); vibrar(12); toast(txt); pintarHorario();
+    });
+    if (a) $('#htQ').onclick = e => envia(e.currentTarget, { quitar: true }, 'Horario borrado.');
+    $('#htOk').onclick = e => {
+      if (el === 'descanso') return envia(e.currentTarget, { descanso: true, lugar: '', recojo: '', inicio: '', fin: '', retorno: '' }, 'Horario guardado.');
+      const v = val('htL'), lugar = v === 'otro' ? val('htT').trim().toUpperCase() : v; if (!v) return campoErr('htL', 'Elige el lugar.'); if (!lugar) return campoErr('htT', 'Escribe el lugar.');
+      if (!val('htI')) return campoErr('htI', 'Completa la hora.'); if (!val('htF')) return campoErr('htF', 'Completa la hora.');
+      if (val('htI') === val('htF')) return campoErr('htF', 'Debe ser distinta al inicio.');
+      envia(e.currentTarget, { lugar, inicio: val('htI'), fin: val('htF'), recojo: val('htR'), retorno: val('htV') }, 'Horario guardado.');
+    };
+  }
   // Motivo de un día sin turno
   function ventanaMotivo(f) {
     const M = horarioModelo(), act = M.d.motivos[f] || {}; let el = act.tipo || '', fer = act.feriado || '';
