@@ -23,12 +23,12 @@ window.IA_ACCESO = (function () {
     privacidad(a, esc) {
       return [
         ['Responsable', esc(a.responsable) + ', con domicilio en ' + esc(a.domicilio) + '. Contacto: ' + esc(a.contacto) + '.'],
-        ['Datos del usuario', 'Nombres, apellidos, código SU, teléfono, cargo, sede, foto de perfil opcional, reportes enviados y datos para las notificaciones. La ubicación solo se lee cuando el usuario toca el botón para usarla.'],
+        ['Datos del usuario', 'Nombres, apellidos, código SU, teléfono, cargo, sede, foto de perfil opcional, reportes enviados y datos para las notificaciones. La ubicación se lee cuando el usuario toca el botón para usarla y, si activa el clima de su ubicación, también al abrir Inicio. Para el clima se usa redondeada, con cerca de 1 km de margen, y no se guarda en su cuenta ni en los reportes.'],
         ['Datos de las intervenciones', 'Empresa, RUC, placa, ruta y pasajeros, además de los nombres y licencias de los conductores que figuran en las actas.'],
         ['Para qué se usan', 'Solo para crear cuentas, preparar reportes, coordinar grupos, enviar avisos y dar soporte. El paso automático al modo limitado depende solo de la fecha de ingreso y el administrador puede cambiarlo.'],
         ['No se venden ni se ceden', 'Los datos no se venden, no se usan para publicidad ni se entregan a terceros para sus propios fines, salvo obligación legal.'],
         ['Quién puede verlos', 'El administrador ve las cuentas y los reportes. Los usuarios habilitados ven el nombre, código SU, teléfono y foto de sus compañeros. El responsable de un grupo ve las intervenciones de su equipo.'],
-        ['Servicios que intervienen', 'Los datos se guardan en Google Sheets. Las fotos de actas se leen con Google Drive y la copia temporal se elimina al terminar. Las notificaciones usan Firebase, de Google. Estos servidores pueden estar fuera del Perú.'],
+        ['Servicios que intervienen', 'Los datos se guardan en Google Sheets. Las fotos de actas se leen con Google Drive y la copia temporal se elimina al terminar. Las notificaciones usan Firebase, de Google. Para mostrar el clima, el punto redondeado se consulta en el SENAMHI y en Google Maps, sin datos del usuario. Estos servidores pueden estar fuera del Perú.'],
         ['Envíos que hace el usuario', 'Cuando el usuario envía un reporte por WhatsApp o abre y envía el formulario de Google, los datos llegan a esos servicios y a quienes él elija o administren el formulario.'],
         ['Conservación', 'Los datos se guardan mientras la cuenta esté activa. Si se cancela, la app borra la cuenta, la foto y los reportes a los ' + a.plazo + ' meses. No se borran los reportes de compañeros que mencionan al usuario, lo que ya se envió por WhatsApp o por el formulario, ni lo guardado en su propio celular.'],
         ['Si no se entregan los datos', 'Los datos de la cuenta son necesarios para usar la app. La foto y la ubicación son opcionales.'],
