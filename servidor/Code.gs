@@ -253,9 +253,10 @@ const ACCIONES = {
     const h = asegurarHoja(HOJA_EMPRESAS, COL_E);
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      const e = buscar(HOJA_EMPRESAS, 'ruc', ruc);
+      // Si la empresa ya estaba registrada sin RUC, se completa esa fila en vez de crear otra
+      const e = buscar(HOJA_EMPRESAS, 'ruc', ruc) || unica(todos(HOJA_EMPRESAS).filter(function (x) { return !x.ruc && mismaEmpresa(x.razon, p.razon); }));
       const fila = ["'" + ruc, limpio(p.razon), limpio(p.direccion), new Date(), "'" + u.su];
-      if (e) h.getRange(e._fila, 1, 1, fila.length).setValues([fila]); else h.appendRow(fila);
+      if (e) { h.getRange(e._fila, 1, 1, fila.length).setValues([fila]); renombrarEnCronograma(e.razon, limpio(p.razon)); } else h.appendRow(fila);
     } finally { lock.releaseLock(); }
     return {};
   },
@@ -519,6 +520,7 @@ const ACCIONES = {
       usuarios: todos(HOJA_USUARIOS).map(publico),
       empresas: todos(HOJA_EMPRESAS).map(function (e) { return { id: e._fila, ruc: e.ruc, razon: e.razon, direccion: e.direccion, zona: e.zona || '' }; }),
       cronograma: cronograma(),
+      subeCronograma: true,
       charlas: charlas(),
       catalogo: catalogo().map(function (c) { return { id: c.id, tipo: c.tipo, nombre: c.nombre }; }),
       reportesHoy: hist.filter(function (r) { return r.fecha === hoy; }).length,
@@ -533,6 +535,8 @@ const ACCIONES = {
     try {
       const fila = Number(p.id) || 0;
       if (fila && (fila < 2 || fila > h.getLastRow())) throw err('La empresa ya no existe. Actualiza el panel.');
+      // Si las filas se movieron desde que se abrió el panel, no se toca otra empresa por error
+      if (fila && p.antes != null && limpio(h.getRange(fila, COL_E.indexOf('razon') + 1).getValue()) !== limpio(p.antes)) throw err('La lista de empresas cambió. Actualiza el panel e intenta de nuevo.');
       if (p.borrar) { if (!fila) throw err('Falta la empresa.'); h.deleteRow(fila); return {}; }
       const ruc = String(p.ruc || '').replace(/\D/g, ''), razon = limpio(p.razon), dir = limpio(p.direccion);
       if (ruc && !/^\d{11}$/.test(ruc)) throw err('El RUC debe tener 11 dígitos.');
@@ -540,7 +544,10 @@ const ACCIONES = {
       if (ruc) { const otra = buscar(HOJA_EMPRESAS, 'ruc', ruc); if (otra && otra._fila !== fila) throw err('Ese RUC ya está registrado.'); }
       const zona = p.zona === 'cercano' ? 'cercano' : p.zona === 'lejano' ? 'lejano' : '';
       const valores = [ruc ? "'" + ruc : '', razon, dir, new Date(), "'" + adm.su, zona];
-      if (fila) h.getRange(fila, 1, 1, valores.length).setValues([valores]); else h.appendRow(valores);
+      if (fila) {
+        const antes = h.getRange(fila, COL_E.indexOf('razon') + 1).getValue();
+        h.getRange(fila, 1, 1, valores.length).setValues([valores]); renombrarEnCronograma(antes, razon);
+      } else h.appendRow(valores);
     } finally { lock.releaseLock(); }
     return {};
   },
@@ -567,9 +574,50 @@ const ACCIONES = {
       if (!/^\d{2}:\d{2}$/.test(p.desde || '') || !/^\d{2}:\d{2}$/.test(p.hasta || '')) throw err('Escribe las horas de inicio y fin.');
       if (p.hasta <= p.desde) throw err('La hora de fin debe ser después de la hora de inicio.');
       const razon = limpio(p.razon);
-      if (!todos(HOJA_EMPRESAS).some(function (e) { return mismaRazon(e.razon, razon); })) throw err('Elige un terminal de la lista de empresas.');
+      if (!empresaDelCronograma(todos(HOJA_EMPRESAS), razon)) throw err('Elige un terminal de la lista de empresas.');
       const valores = ["'" + p.desde, "'" + p.hasta, razon, new Date(), "'" + adm.su];
       if (fila) h.getRange(fila, 1, 1, valores.length).setValues([valores]); else h.appendRow(valores);
+    } finally { lock.releaseLock(); }
+    return { cronograma: cronograma() };
+  },
+
+  // Cronograma leído de una imagen o PDF: reemplaza todos los horarios y la vigencia.
+  // Cada fila llega enlazada a una empresa registrada, o con los datos de una empresa nueva que el administrador confirmó.
+  adminCronogramaSubir: function (p) {
+    const adm = administrador(p.token), f = /^\d{2}\/\d{2}\/\d{4}$/, hm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const iso = function (x) { return x.split('/').reverse().join(''); };
+    if (!f.test(p.inicio || '') || !f.test(p.fin || '')) throw err('Escribe las fechas de inicio y fin.');
+    if (iso(p.fin) < iso(p.inicio)) throw err('La fecha de fin no puede ser antes del inicio.');
+    if (!Array.isArray(p.filas) || !p.filas.length || p.filas.length > 60) throw err('El cronograma no tiene horarios válidos.');
+    asegurarHoja(HOJA_EMPRESAS, COL_E); cronograma();
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const he = hoja(HOJA_EMPRESAS), emp = todos(HOJA_EMPRESAS), nuevas = [];
+      // Primero se revisa todo; recién después se escribe
+      const filas = p.filas.map(function (x) {
+        if (!hm.test(x.desde || '') || !hm.test(x.hasta || '')) throw err('Revisa las horas del cronograma.');
+        if (x.hasta <= x.desde) throw err('La hora de fin debe ser después de la hora de inicio (' + x.desde + ').');
+        const razon = limpio(x.razon), ruc = String(x.ruc || '').replace(/\D/g, '');
+        if (!razon) throw err('Falta elegir la empresa de las ' + x.desde + '.');
+        if (x.nueva) {
+          const ya = emp.concat(nuevas).filter(function (e) { return claveRazon(e.razon) === claveRazon(razon); })[0];
+          if (ya) return { x: x, e: ya };
+          const dir = limpio(x.direccion);
+          if (!dir) throw err('Falta la dirección de ' + razon + '.');
+          const n = { ruc: '', razon: razon, direccion: dir, zona: x.zona === 'cercano' ? 'cercano' : 'lejano' };
+          nuevas.push(n); return { x: x, e: n };
+        }
+        const e = emp.filter(function (y) { return ruc ? y.ruc === ruc : !y.ruc && claveRazon(y.razon) === claveRazon(razon); })[0];
+        if (!e) throw err('La empresa ' + razon + ' ya no está en la lista. Actualiza el panel.');
+        return { x: x, e: e };
+      });
+      nuevas.forEach(function (n) { he.appendRow(['', n.razon, n.direccion, new Date(), "'" + adm.su, n.zona]); });
+      const h = hoja(HOJA_CRONO), antes = h.getLastRow() - 1;
+      const valores = filas.map(function (y) { return ["'" + y.x.desde, "'" + y.x.hasta, y.e.razon, new Date(), "'" + adm.su]; });
+      h.getRange(2, 1, valores.length, COL_R.length).setValues(valores);
+      if (antes > valores.length) h.getRange(2 + valores.length, 1, antes - valores.length, COL_R.length).clearContent();
+      const v = catalogo().filter(function (c) { return c.tipo === 'vigencia'; })[0], vig = ['vigencia', p.inicio + '|' + p.fin, new Date(), "'" + adm.su];
+      if (v) hoja(HOJA_CATALOGO).getRange(v.id, 1, 1, 4).setValues([vig]); else hoja(HOJA_CATALOGO).appendRow(vig);
     } finally { lock.releaseLock(); }
     return { cronograma: cronograma() };
   },
@@ -868,6 +916,34 @@ function mismaRazon(a, b) {
   const corta = x.length < y.length ? x : y, larga = corta === x ? y : x;
   return corta.length >= 8 && larga.slice(-corta.length) === corta;
 }
+// Palabras propias del nombre, sin las que comparten casi todas: "EMPRESA DE TRANSPORTES CHICLAYO S.A." queda en CHICLAYO
+function palabrasPropias(r) {
+  const vistas = {};
+  return String(r || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\./g, '').split(/[^A-Z0-9]+/).filter(function (w) {
+    if (!w || vistas[w] || /^(EMP|EMPRESAS?|TRANSP\w*|TERRESTRES?|TURIS\w*|TOURS?|INTERNAC\w*|SERVICIOS?|SOCIEDAD|ANONIMA|CERRADA|RESPONSABILIDAD|LIMITADA|EXPRESO|PERU|SAC|SAA?|SRL|SCRL\w*|EIRL|LTDA|ET|DE|DEL|EL|LA|LOS|LAS|Y|E|S|A|C|R|L)$/.test(w)) return false;
+    vistas[w] = true; return true;
+  }).sort();
+}
+function mismaEmpresa(a, b) {
+  if (mismaRazon(a, b)) return true;
+  const x = palabrasPropias(a).join(' '); return !!x && x === palabrasPropias(b).join(' ');
+}
+function unica(l) { return l.length === 1 ? l[0] : null; }
+// Empresa de una fila del cronograma: por nombre exacto o, si solo una empresa calza, por nombre parecido.
+function empresaDelCronograma(emp, razon) {
+  const k = claveRazon(razon), conRuc = function (l) { const c = l.filter(function (e) { return e.ruc; }); return unica(c.length ? c : l); };
+  const exactas = emp.filter(function (e) { return claveRazon(e.razon) === k; });
+  if (exactas.length) return exactas.filter(function (e) { return e.ruc; })[0] || exactas[0];
+  const mias = palabrasPropias(razon), contiene = function (a, b) { return a.length > 0 && a.every(function (w) { return b.indexOf(w) >= 0; }); };
+  return conRuc(emp.filter(function (e) { return mismaRazon(e.razon, razon); }))
+    || conRuc(emp.filter(function (e) { const s = palabrasPropias(e.razon); return contiene(s, mias) || contiene(mias, s); }));
+}
+// Si una empresa cambia de nombre, sus horarios del cronograma cambian con ella
+function renombrarEnCronograma(antes, ahora) {
+  const k = claveRazon(antes); if (!k || k === claveRazon(ahora)) return;
+  asegurarHoja(HOJA_CRONO, COL_R);
+  todos(HOJA_CRONO).forEach(function (f) { if (claveRazon(f.razon) === k) escribirEn(HOJA_CRONO, COL_R, f._fila, { razon: ahora }); });
+}
 // Rutas e instituciones que maneja el administrador. La primera vez se carga la lista aprobada de rutas.
 function charlas() {
   asegurarHoja(HOJA_CHARLAS, COL_CH);
@@ -880,13 +956,18 @@ function catalogo() {
   if (h.getLastRow() < 2) RUTAS_INICIALES.forEach(function (r) { h.appendRow(['ruta', r, new Date(), 'carga inicial']); });
   return todos(HOJA_CATALOGO).filter(function (c) { return c.nombre; }).map(function (c) { return { id: c._fila, tipo: c.tipo, nombre: c.nombre }; });
 }
+// Los terminales iniciales se cargan una sola vez, en una hoja vacía. Antes se revisaban en cada consulta
+// y volvía a aparecer toda empresa que el administrador borraba o renombraba.
 function sembrarTerminales() {
-  const lista = todos(HOJA_EMPRESAS), h = hoja(HOJA_EMPRESAS);
-  TERMINALES_TUMBES.forEach(function (t) {
-    const ya = lista.filter(function (e) { return mismaRazon(e.razon, t[0]); })[0];
-    if (!ya) h.appendRow(['', t[0], t[1], new Date(), 'carga inicial', t[2]]);
-    else if (!ya.zona) escribirEn(HOJA_EMPRESAS, COL_E, ya._fila, { zona: t[2] });
-  });
+  const cargados = function () { return catalogo().some(function (c) { return c.tipo === 'config' && c.nombre === 'terminales_cargados'; }); };
+  if (cargados()) return;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (cargados()) return;
+    const h = hoja(HOJA_EMPRESAS);
+    if (h.getLastRow() < 2) TERMINALES_TUMBES.forEach(function (t) { h.appendRow(['', t[0], t[1], new Date(), 'carga inicial', t[2]]); });
+    hoja(HOJA_CATALOGO).appendRow(['config', 'terminales_cargados', new Date(), 'carga inicial']);
+  } finally { lock.releaseLock(); }
 }
 // Cronograma vigente: filas con la dirección y la zona de su empresa. La primera vez se carga el de la UD.
 function cronograma() {
@@ -901,7 +982,7 @@ function cronograma() {
   const vig = (catalogo().filter(function (c) { return c.tipo === 'vigencia'; })[0] || { nombre: '|' }).nombre.split('|');
   const emp = todos(HOJA_EMPRESAS);
   const filas = todos(HOJA_CRONO).filter(function (f) { return f.desde && f.razon; }).map(function (f) {
-    const e = emp.filter(function (x) { return mismaRazon(x.razon, f.razon); })[0] || {};
+    const e = empresaDelCronograma(emp, f.razon) || {};
     return { id: f._fila, desde: hhmm(f.desde), hasta: hhmm(f.hasta), razon: e.razon || f.razon, direccion: e.direccion || '', zona: e.zona === 'cercano' ? 'cercano' : 'lejano' };
   }).sort(function (a, b) { return a.desde.localeCompare(b.desde); });
   return { inicio: vig[0] || '', fin: vig[1] || '', filas: filas };

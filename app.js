@@ -737,8 +737,10 @@
         (lista.length ? lista.map(e => '<div class="card"><div class="u-head" style="align-items:flex-start"><div><b>' + esc(e.razon) + '</b>' + (e.ruc ? '<div class="u-sub">RUC: ' + esc(e.ruc) + '</div>' : '<div>' + tag('pend', 'RUC por completar') + '</div>') + '</div>' + (e.zona ? zonaT(e.zona) : '') + '</div><div class="pie-e"><span class="u-sub">' + esc(e.direccion) + '</span>' + ed('data-edit-e', e.id) + '</div></div>').join('') : nada('No hay empresas con ese dato.'));
     }
     if (admPest === 'cronograma') {
+      if (ct.paso) return pintarSubidaCrono(m);
       const c = ADM.cronograma || { filas: [] };
       html += '<div class="card"><div class="u-head"><b style="font-size:13px">Vigencia: ' + (c.inicio ? 'Del ' + esc(c.inicio) + ' al ' + esc(c.fin) : 'Sin fechas') + '</b>' + ed('id', 'aVig') + '</div><p class="ayuda" style="margin:8px 0 0">Fuera de estas fechas, Terminales funciona sin cronograma. La zona (cercano o lejano) se cambia en Empresas.</p></div>' +
+        '<section class="card"><h2>Subir cronograma nuevo</h2><p>Sube la imagen o el PDF que envía la UD. La app enlaza cada horario con tus empresas y tú lo revisas antes de guardar.</p>' + (ADM.subeCronograma ? '' : aviso('pend', 'info', 'Para guardar el cronograma falta actualizar el Apps Script de tu Google Sheets.')) + '<button class="btn" id="ctFoto">' + ico('camara', 22) + 'Subir imagen</button><button class="btn suave" id="ctPdf">' + ico('pdf', 22) + 'Subir PDF</button><input id="ctFFoto" type="file" accept="image/*" hidden><input id="ctFPdf" type="file" accept="application/pdf" hidden></section>' +
         '<div class="u-head sec-f"><h2 class="sec-h">Horarios programados</h2>' + mas('aNuevaF') + '</div>' +
         (c.filas.length ? c.filas.map(f => '<div class="card"><div class="u-head">' + zonaT(f.zona) + ed('data-edit-f', f.id) + '</div><div class="u-head"><b style="font-size:14px">' + esc(f.desde) + ' a ' + esc(f.hasta) + ' · ' + esc(f.razon) + '</b></div><div class="u-sub">' + esc(f.direccion) + '</div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios.'));
     }
@@ -785,9 +787,93 @@
     const ne = document.getElementById('aNuevaE'); if (ne) ne.onclick = () => editarEmpresaAdm(null);
     m.querySelectorAll('[data-edit-f]').forEach(x => x.onclick = () => editarFilaCrono(ADM.cronograma.filas.find(f => String(f.id) === x.dataset.editF)));
     const nf = document.getElementById('aNuevaF'); if (nf) nf.onclick = () => editarFilaCrono(null);
+    [['ctFoto', 'ctFFoto'], ['ctPdf', 'ctFPdf']].forEach(x => {
+      const f = document.getElementById(x[1]); if (!f) return;
+      document.getElementById(x[0]).onclick = () => { f.value = ''; f.click(); }; f.onchange = () => { if (f.files[0]) leerCronoTer(m, f.files[0]); };
+    });
     const av = document.getElementById('aVig'); if (av) av.onclick = () => editarVigencia();
     const nc = document.getElementById('aNuevoC'); if (nc) nc.onclick = () => editarCatalogo(null);
     if (resaltar) { const el = document.getElementById('u-' + resaltar); el && el.scrollIntoView({ block: 'center' }); }
+  }
+  // ---------- Cronograma de terminales: subir imagen o PDF, enlazar con las empresas registradas y guardar ----------
+  // Cada fila de ct.filas: desde, hasta, leido (texto del documento), dir, e (empresa enlazada), nueva (empresa por crear) y nivel
+  let ct = { paso: '' };
+  // El documento va en orden: una hora anterior a la de la fila previa, o un horario muy largo, suele ser un número mal leído
+  const ctHoraRara = f => { const i = ct.filas.indexOf(f), p = ct.filas[i - 1], min = h => +h.slice(0, 2) * 60 + +h.slice(3); return !f.horaOk && ((p && p.desde > f.desde) || min(f.hasta) - min(f.desde) > 360); };
+  const ctFalta = f => !f.desde || !f.hasta || f.hasta <= f.desde || ctHoraRara(f) ? 'hora' : f.nueva ? '' : !f.e ? 'elige' : f.nivel === 'duda' ? 'confirma' : '';
+  const ctIguales = f => ct.filas.filter(x => x === f || (f.leido && window.IATerminales.clave(x.leido) === window.IATerminales.clave(f.leido)));
+  async function leerCronoTer(m, file) {
+    const foto = !/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name);
+    if (foto && !navigator.onLine) return toast('Para leer una imagen necesitas señal. El PDF se lee sin señal.');
+    const este = ct = { paso: 'leyendo', foto }, aqui = () => ct === este;
+    pintarSubidaCrono(m); scrollTo(0, 0);
+    try {
+      const r = await window.IATerminales.leer(file, async imagen => (await api('leerActa', { token, imagen, tipo: 'image/jpeg' })).texto, ADM.empresas);
+      if (!aqui()) return;
+      ct = { paso: 'revisar', filas: r.filas, inicio: r.inicio, fin: r.fin };
+      if (!m.isConnected || admPest !== 'cronograma') return toast('Cronograma leído. Revísalo en Administrador, Cronograma.');
+      pintarSubidaCrono(m); scrollTo(0, 0);
+      m.querySelectorAll('[data-ct]').forEach((e, k) => mover(e, [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], 300, { delay: Math.min(k, 8) * 45, fill: 'backwards' }));
+    } catch (e) { if (!aqui()) return; ct = { paso: '' }; toast(e.message); if (m.isConnected && admPest === 'cronograma') pintarAdmin(); }
+  }
+  function pintarSubidaCrono(m) {
+    m.classList.toggle('con-pie', ct.paso === 'revisar');
+    if (ct.paso === 'leyendo') {
+      m.innerHTML = '<div class="cr-lee"><p class="est" role="status">Leyendo el cronograma…</p><p class="ayuda c">' + (ct.foto ? 'Una imagen puede tardar hasta un minuto.' : 'Toma unos segundos.') + '</p><div class="pr"><i></i></div></div>';
+      mover(m.querySelector('.pr i'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(.92)' }], ct.foto ? 15000 : 1500, { easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }); return;
+    }
+    const EST = { '': ['ok', 'Enlazada'], hora: ['err', 'Revisa la hora'], elige: ['err', 'Elige la empresa'], confirma: ['pend', 'Confirma'] };
+    const faltan = ct.filas.filter(ctFalta).length, fechas = ct.inicio && ct.fin && ct.inicio <= ct.fin, listo = !faltan && fechas && ct.filas.length;
+    const nuevas = new Set(ct.filas.filter(f => f.nueva).map(f => window.IATerminales.clave(f.nueva.razon))).size;
+    m.innerHTML = '<div class="card"><h2>Revisa el cronograma</h2><p>' + ct.filas.length + (ct.filas.length === 1 ? ' horario leído' : ' horarios leídos') + '. ' + (faltan ? (faltan === 1 ? 'Falta revisar 1.' : 'Falta revisar ' + faltan + '.') : nuevas ? (nuevas === 1 ? 'Se creará 1 empresa nueva.' : 'Se crearán ' + nuevas + ' empresas nuevas.') : 'Todos usan empresas ya registradas; no se crea ninguna.') + '</p>' +
+      '<div class="dos"><div>' + fila('ctIni', 'Vigente desde', ov('ctIni', 'date', ct.inicio)) + '</div><div>' + fila('ctFin', 'Hasta', ov('ctFin', 'date', ct.fin)) + '</div></div>' +
+      (ct.inicio && ct.fin && !fechas ? '<p class="error-txt">La fecha de fin no puede ser antes del inicio.</p>' : '') + '</div>' +
+      (ADM.subeCronograma ? '' : aviso('pend', 'info', 'Aún no se puede guardar: falta actualizar el Apps Script de tu Google Sheets.')) +
+      aviso('info', 'info', 'Compara las horas con tu documento. Al guardar, estos horarios reemplazan a los actuales.') +
+      ct.filas.map((f, i) => {
+        const q = ctFalta(f), sig = ct.filas[i + 1], cruza = !q && sig && !ctFalta(sig) && f.hasta > sig.desde, est = f.nueva && !q ? ['info', 'Empresa nueva'] : EST[q], n = f.nueva || f.e;
+        return '<div class="card' + (q ? ' franja' : '') + '" data-ct="' + i + '"><div class="u-head"><b style="font-size:14px">' + esc(f.desde || '--:--') + ' a ' + esc(f.hasta || '--:--') + ' horas</b>' + tag(est[0], est[1]) + '</div>' +
+          (n ? '<div class="u-head"><b style="font-size:14px">' + esc(n.razon) + '</b></div>' : '') +
+          (cruza ? '<div class="u-sub" style="color:var(--ambar)">Se cruza con el horario de las ' + esc(sig.desde) + '.</div>' : '') +
+          '<div class="pie-e"><span class="u-sub">' + (n && window.IATerminales.clave(n.razon) === window.IATerminales.clave(f.leido) ? '' : 'En el documento: ' + esc(f.leido || 'no se pudo leer')) + '</span><button class="btn-mini" data-ct-ed="' + i + '">' + (q === 'elige' ? 'Elegir' : 'Cambiar') + '</button></div>' +
+          (q === 'confirma' ? '<button class="btn chico" style="margin-top:10px" data-ct-si="' + i + '">Sí, es esta empresa</button>' : '') + '</div>';
+      }).join('') + '<button class="btn suave" id="ctCancela">Cancelar</button>' + pie('<button class="btn ok" id="ctGuarda"' + (listo && ADM.subeCronograma ? '' : ' disabled') + '>' + (faltan ? 'Falta revisar ' + faltan : fechas ? 'Guardar cronograma' : 'Faltan las fechas') + '</button>');
+    ['ctIni', 'ctFin'].forEach(k => { document.getElementById(k).onchange = e => { ct[k === 'ctIni' ? 'inicio' : 'fin'] = e.target.value; pintarSubidaCrono(m); }; });
+    m.querySelectorAll('[data-ct-si]').forEach(b => b.onclick = () => { ctIguales(ct.filas[b.dataset.ctSi]).forEach(x => { if (x.e) x.nivel = 'ok'; }); vibrar(8); pintarSubidaCrono(m); });
+    m.querySelectorAll('[data-ct-ed]').forEach(b => b.onclick = () => editarFilaSubida(m, ct.filas[b.dataset.ctEd]));
+    document.getElementById('ctCancela').onclick = () => { ct = { paso: '' }; pintarAdmin(); scrollTo(0, 0); };
+    document.getElementById('ctGuarda').onclick = e => conCarga(e.currentTarget, async () => {
+      const dmy = f => f.split('-').reverse().join('/');
+      const r = await api('adminCronogramaSubir', { token, inicio: dmy(ct.inicio), fin: dmy(ct.fin), filas: ct.filas.map(f => Object.assign({ desde: f.desde, hasta: f.hasta }, f.nueva ? Object.assign({ nueva: true }, f.nueva) : { ruc: f.e.ruc, razon: f.e.razon })) });
+      ADM.cronograma = r.cronograma; guardar('cronograma', r.cronograma); ct = { paso: '' }; toast('Cronograma guardado.'); vibrar(20);
+      await recargarAdm(); scrollTo(0, 0); bajarBases();
+    });
+  }
+  function editarFilaSubida(m, f) {
+    const l = ADM.empresas.slice().sort((a, b) => a.razon.localeCompare(b.razon, 'es')), act = f.nueva ? 'nueva' : f.e ? String(f.e.id) : '';
+    let zona = f.nueva ? f.nueva.zona : 'lejano';
+    ventana('<h3>Horario del cronograma</h3><p class="ayuda">En el documento: ' + esc(f.leido || 'no se pudo leer') + '</p><div class="dos" style="margin:14px 0 0">' + tile('xDe', 'Desde', f.desde) + tile('xA', 'Hasta', f.hasta) + '</div>' +
+      fila('xEmp', 'Empresa', '<select id="xEmp"><option value="">Elige la empresa</option>' + l.map(e => '<option value="' + e.id + '"' + (act === String(e.id) ? ' selected' : '') + '>' + esc(e.razon) + (e.ruc ? '' : ' (sin RUC)') + '</option>').join('') + '<option value="nueva"' + (act === 'nueva' ? ' selected' : '') + '>No está en la lista: crear nueva</option></select>') +
+      '<div id="xNueva"' + (act === 'nueva' ? '' : ' class="oculto"') + '>' + fila('xRaz', 'Razón social', '<input id="xRaz" value="' + esc(f.nueva ? f.nueva.razon : f.leido) + '">') + fila('xDir', 'Dirección del terminal', '<input id="xDir" value="' + esc(f.nueva ? f.nueva.direccion : f.dir) + '">') +
+      '<label>Zona del terminal</label>' + seg('xZona', [['cercano', 'Cercano'], ['lejano', 'Lejano']], zona) + '</div>' +
+      '<div class="btn-row"><button class="btn rojo" id="xQuita">Quitar</button><button class="btn" id="xOk">Listo</button></div>', v => {
+      const s = v.querySelector('#xEmp'); enlazarSeg(v, (n, x) => { zona = x; });
+      s.onchange = () => v.querySelector('#xNueva').classList.toggle('oculto', s.value !== 'nueva');
+      v.querySelector('#xQuita').onclick = () => { ct.filas = ct.filas.filter(x => x !== f); v.remove(); pintarSubidaCrono(m); };
+      v.querySelector('#xOk').onclick = () => {
+        const de = v.querySelector('#xDe').value, a = v.querySelector('#xA').value; if (!de || !a || a <= de) return toast('La hora de fin debe ser después de la hora de inicio.');
+        if (!s.value) return toast('Elige la empresa.');
+        let c;
+        if (s.value === 'nueva') {
+          const razon = v.querySelector('#xRaz').value.replace(/\s+/g, ' ').trim(), direccion = v.querySelector('#xDir').value.replace(/\s+/g, ' ').trim();
+          if (!razon || !direccion) return toast('Completa la razón social y la dirección.');
+          const ya = ADM.empresas.find(e => window.IATerminales.clave(e.razon) === window.IATerminales.clave(razon));
+          if (ya) { toast('Esa empresa ya está registrada. Se enlazó con ella.'); c = { e: ya, nueva: null, nivel: 'ok' }; } else c = { e: null, nueva: { razon, direccion, zona }, nivel: 'ok' };
+        } else c = { e: ADM.empresas.find(e => String(e.id) === s.value), nueva: null, nivel: 'ok' };
+        // La misma empresa suele repetirse en el día: el enlace vale para todos sus horarios
+        ctIguales(f).forEach(x => Object.assign(x, c)); f.desde = de; f.hasta = a; f.horaOk = true; v.remove(); pintarSubidaCrono(m);
+      };
+    });
   }
   // ---------- Charlas del mes: subir captura o PDF, revisar por semanas y guardar ----------
   // cr.celdas guarda el tema de cada casilla del calendario (semana × 7 + día); el mes decide a qué fecha va
@@ -925,15 +1011,20 @@
       '<label>Zona del terminal</label>' + seg('eZona', [['cercano', 'Cercano'], ['lejano', 'Lejano'], ['', 'No es terminal']], e ? (e.zona || '') : '') +
       '<div class="btn-row">' + (e ? '<button class="btn rojo" id="eBorrar">Borrar</button>' : '<button class="btn sec" data-cerrar>Cancelar</button>') + '<button class="btn" id="eOk">Guardar</button></div>', v => {
       let zona = e ? (e.zona || '') : ''; enlazarSeg(v, (n, x) => { zona = x; });
-      v.querySelector('#eOk').onclick = x => conCarga(x.currentTarget, async () => {
-        await api('adminEmpresa', { token, id: e ? e.id : 0, razon: v.querySelector('#eRaz').value, ruc: v.querySelector('#eRuc').value, direccion: v.querySelector('#eDir').value, zona });
+      v.querySelector('#eOk').onclick = x => {
+        // Antes de crear una empresa, se avisa si ya hay una con nombre parecido
+        const b = x.currentTarget, igual = e || b.dataset.seguro ? null : window.IATerminales.buscar(v.querySelector('#eRaz').value, ADM.empresas).e;
+        if (igual) { b.dataset.seguro = '1'; b.closest('.btn-row').insertAdjacentHTML('beforebegin', '<div style="height:14px"></div>' + aviso('pend', 'info', 'Se parece a <b>' + esc(igual.razon) + '</b>, que ya está registrada. Si es otra empresa, toca Guardar otra vez.')); return; }
+        conCarga(b, async () => {
+        await api('adminEmpresa', { token, id: e ? e.id : 0, antes: e ? e.razon : null, razon: v.querySelector('#eRaz').value, ruc: v.querySelector('#eRuc').value, direccion: v.querySelector('#eDir').value, zona });
         v.remove(); toast('Empresa guardada.'); await recargarAdm(); bajarBases();
-      });
-      if (e) v.querySelector('#eBorrar').onclick = x => { if (x.currentTarget.dataset.seguro) return conCarga(x.currentTarget, async () => { await api('adminEmpresa', { token, id: e.id, borrar: true }); v.remove(); toast('Empresa borrada.'); await recargarAdm(); }); x.currentTarget.dataset.seguro = '1'; x.currentTarget.textContent = 'Toca otra vez para borrar'; };
+        });
+      };
+      if (e) v.querySelector('#eBorrar').onclick = x => { if (x.currentTarget.dataset.seguro) return conCarga(x.currentTarget, async () => { await api('adminEmpresa', { token, id: e.id, antes: e.razon, borrar: true }); v.remove(); toast('Empresa borrada.'); await recargarAdm(); bajarBases(); }); x.currentTarget.dataset.seguro = '1'; x.currentTarget.textContent = 'Toca otra vez para borrar'; };
     });
   }
   function editarFilaCrono(f) {
-    const terms = ADM.empresas.filter(e => e.zona).map(e => e.razon).sort((a, b) => a.localeCompare(b, 'es'));
+    const terms = ADM.empresas.filter(e => e.zona || (f && e.razon === f.razon)).map(e => e.razon).sort((a, b) => a.localeCompare(b, 'es'));
     ventana('<h3>' + (f ? 'Editar horario' : 'Agregar horario') + '</h3>' +
       '<div class="dos" style="margin:14px 0 0">' + tile('fDe', 'Desde', f ? f.desde : '') + tile('fA', 'Hasta', f ? f.hasta : '') + '</div>' +
       fila('fRaz', 'Terminal', '<select id="fRaz"><option value="">Elige el terminal</option>' + terms.map(r => '<option' + (f && r === f.razon ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>', 'Solo aparecen las empresas marcadas como cercano o lejano.', true) +
@@ -994,7 +1085,9 @@
     try {
       const r = await api('datosTurno', { token });
       guardar('inspectores', (r.inspectores || []).map(conNombres));
-      const e = leer('empresas') || {}, n = {};
+      // La lista del servidor manda: lo borrado allí sale del celular. Solo se conserva lo registrado hoy, que puede no haber subido
+      const antes = leer('empresas') || {}, e = {}, n = {};
+      turno().vehiculos.forEach(x => { if (antes[x.ruc]) e[x.ruc] = antes[x.ruc]; });
       r.empresas.forEach(x => { if (x.ruc) e[x.ruc] = { razon: x.razon, direccion: x.direccion }; else if (x.razon) n[claveRazon(x.razon)] = { razon: x.razon, direccion: x.direccion }; });
       guardar('empresas', e); guardar('empresas_nombre', n);
       if (r.rutas && r.rutas.length) { guardar('rutas', r.rutas); RUTAS = r.rutas; }
@@ -2235,10 +2328,10 @@
       '<p class="n">' + (act ? 'Ahora: ' + esc(act.razon) + ' · ' + esc(act.desde) + ' a ' + esc(act.hasta) + ' horas' : 'Ahora no toca ningún terminal') + '</p>' +
       (sig ? '<p>Sigue: ' + esc(sig.razon) + ' · ' + esc(sig.desde) + ' horas</p>' : '') + '<div class="barra"><i style="width:' + (e.length ? ok / e.length * 100 : 0) + '%"></i></div></a>';
   }
-  // El cronograma se actualiza una vez por sesión al abrir Terminales (el administrador puede cambiarlo)
-  let cronoBajado = false;
+  // El cronograma se actualiza al abrir Terminales, como máximo cada 2 minutos (puede cambiar en el panel o en la hoja)
+  let cronoBajado = 0;
   function refrescarCrono(alCambiar) {
-    if (cronoBajado) return; cronoBajado = true;
+    if (Date.now() - cronoBajado < 120000) return; cronoBajado = Date.now();
     const antes = JSON.stringify(leer('cronograma'));
     bajarBases().then(() => { if (JSON.stringify(leer('cronograma')) !== antes) alCambiar(); });
   }
