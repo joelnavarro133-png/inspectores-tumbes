@@ -132,6 +132,20 @@
     r.coord = leerC(cerca) || leerC(T);
     // conductores con su licencia, en orden
     r.conductores = [];
+    // En una captura la etiqueta puede quedar entre las dos líneas del nombre, o todas las etiquetas primero y los
+    // valores después. Por eso se parte de cada licencia y se sube línea por línea mientras lo que haya sea nombre.
+    const sinEtiq = x => x.replace(/Conductor\s*[0OI]?\d*\s*:?/i, '').replace(/(?:N\s*\S{0,2}\s*)?Licencia\s*:?/i, '').trim();
+    lin.forEach((x, i) => {
+      const m = /^(.*?)\b([A-Z]\d{7,9})$/.exec(sinEtiq(x)); if (!m || /\d|:/.test(m[1])) return;
+      const p = m[1].trim() ? [m[1].trim()] : [];
+      for (let q = i - 1; q >= 0 && p.length < 4; q--) {
+        const y = sinEtiq(lin[q]); if (!y) continue;
+        if (!/^[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ .'’-]*$/.test(y) || FORMA.test(y)) break;
+        p.unshift(y);
+      }
+      r.conductores.push({ n: p.join(' ').replace(/\s+/g, ' ').trim(), l: m[2] });
+    });
+    const leidos = r.conductores; r.conductores = [];
     // Cada licencia cierra un conductor: su nombre son las líneas en mayúsculas que hay entre la licencia
     // anterior (o la etiqueta "Conductor 01") y esta. Así se lee aunque el nombre ocupe dos líneas y la
     // etiqueta "Conductor 02:" quede entre ellas.
@@ -158,6 +172,7 @@
       });
       if (lic.length) r.dudoso.push('conductores');
     }
+    if (leidos.length && leidos.every(c => c.n.length >= 5) && leidos.length >= r.conductores.length) { r.conductores = leidos; r.dudoso = r.dudoso.filter(x => x !== 'conductores'); if (leidos.some(c => c.n.split(' ').length < 3)) r.dudoso.push('conductores'); }
     // código de la falta (acta de control): el que va en el encabezado, p. ej. S.2.a o C.4c
     if (r.acta === 'control') {
       const enc = T.split(/Agente|Placa\s*:/i)[0];
