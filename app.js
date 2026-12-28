@@ -2345,7 +2345,7 @@
     const cl = '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(), m = pasajesPorDia();
     const dias = Object.keys(m).filter(k => k.endsWith(cl) && m[k]).sort().reverse(), tot = dias.reduce((s, k) => s + m[k], 0), max = Math.max(8, ...dias.map(k => m[k]));
     return '<section class="card"><div class="mes-n"><button class="back2" id="mMenos" aria-label="Mes anterior">' + ico('atras', 22) + '</button><b>' + mesTxt(d) + '</b><button class="back2" id="mMas" aria-label="Mes siguiente"' + (pasMes >= 0 ? ' disabled' : '') + '>' + ico('flecha', 22) + '</button></div>' +
-      '<div class="pas-t"><b>' + soles(tot) + '</b><span>' + (dias.length ? 'en ' + dias.length + (dias.length === 1 ? ' turno' : ' turnos') : 'Sin pasajes este mes') + '</span></div>' +
+      '<div class="pas-t"><b>' + soles(tot) + '</b><span>' + (dias.length ? 'en ' + dias.length + (dias.length === 1 ? ' día' : ' días') : 'Sin pasajes este mes') + '</span></div>' +
       (dias.length ? '<div class="dias">' + dias.map(k => '<div class="dia-p"><span>' + (k === hoyTxt() ? 'Hoy' : fechaLarga(k).replace(/ \d{4}$/, '')) + '</span><i><u style="width:' + m[k] / max * 100 + '%"></u></i><b>' + soles(m[k]) + '</b></div>').join('') + '</div>' : '') + '</section>';
   }
   // cambio: se vuelve a pintar porque llegaron datos; solo se animan los boletos nuevos
