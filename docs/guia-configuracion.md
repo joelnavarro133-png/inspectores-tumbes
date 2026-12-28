@@ -8,8 +8,7 @@ Los nombres de los botones de Google pueden variar un poco; si alguno no coincid
 
 1. En [sheets.new](https://sheets.new) crea una hoja nueva y llámala `InspectApp - Base de datos`. No la compartas con nadie.
 2. En la hoja, ve a **Extensiones → Apps Script**.
-3. Borra todo lo que aparece en el archivo `Código.gs` y pega el contenido de este archivo:
-   https://raw.githubusercontent.com/joelnavarro133-png/inspectores-tumbes/main/servidor/Code.gs
+3. Borra todo lo que aparece en el archivo `Código.gs` y pega el contenido del `Code.gs` que te entrego en los archivos del proyecto.
 4. Al inicio del código, en `CONFIG`, reemplaza:
    - `PON_AQUI_EL_CORREO_DEL_ADMINISTRADOR` por el correo donde quieres recibir los avisos de usuarios nuevos.
    - `PON_AQUI_TU_CODIGO_SU` por tu código SU completo (SU seguido de 6 dígitos). Quien se registre con ese código queda como administrador habilitado.
