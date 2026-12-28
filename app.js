@@ -131,7 +131,16 @@
     if (!recargar) return ir(destino());
     location.hash = destino(); location.reload();
   }
-  const setSesion = (t, u) => { if (!t) guardar('fotos', null); else if (t === token) guardar('dueno', u.su); u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); };
+  const setSesion = (t, u) => { if (!t) guardar('fotos', null); else if (t === token) guardar('dueno', u.su); u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); if (limitado()) ['ter_grupo', 'ceb_grupo', 'can_grupo'].forEach(k => guardar(k, null)); };
+
+  // ---------- Control de acceso ----------
+  // El servidor envía "acceso" solo cuando el administrador encendió el control. Sin él, la app funciona completa.
+  const acc = () => (usuario && usuario.acceso) || null;
+  const limitado = () => !!acc() && acc().modo === 'limitado';
+  const libre = f => !limitado() || (acc().funciones || []).indexOf(f) >= 0; // 'grupo' nunca está entre las funciones del modo limitado
+  const NO_MODO = 'Esta función no está disponible en el modo limitado. Consulta con el administrador.';
+  const formOn = () => !!CFG.FORM_URL && libre('form');
+  const FUNC_RUTA = { charla: 'charla', 'ter-grupo': 'grupo', 'ter-form': 'form', 'ceb-form': 'form', 'can-form': 'form', 'ceb-hora': 'hora', 'can-hora': 'hora' };
 
   // ---------- Servidor ----------
   async function api(accion, datos) {
@@ -275,8 +284,35 @@
   // Apartados que el administrador le quitó al usuario
   const puede = f => !((usuario && usuario.sinAcceso) || []).includes(f);
   const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-|cancas|can-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
+  // Funciones del modo completo que el usuario limitado ve con candado
+  const BLOQ = { foto: ['escaner', 'Leer acta', 'Foto o PDF, sin escribir'], veh: ['enviar', 'Reporte por vehículo', 'Envío por WhatsApp'], hora: ['reloj', 'Reporte por hora', 'Suma los totales del turno'], form: ['lista', 'Formulario de Google', 'Se abre ya lleno'], grupo: ['usuarios', 'Grupo operativo', 'Responsable e invitaciones'] };
+  const bloqueadas = l => { const x = l.filter(k => !libre(k)); return x.length ? '<div class="sec-title">Solo en el modo completo</div>' + x.map(k => '<button type="button" class="card menu bloq" data-bloq="' + BLOQ[k][1] + '">' + cuadro(BLOQ[k][0]) + '<span class="txt"><b>' + BLOQ[k][1] + '</b>' + tag('off', 'No disponible') + '<span>' + BLOQ[k][2] + '</span></span><span class="flecha">' + ico('candado', 22) + '</span></button>').join('') : ''; };
+  const avisoLimitado = () => limitado() ? aviso('info', 'info', 'Modo limitado: los datos se ingresan a mano.') : '';
+  document.addEventListener('click', e => { const b = e.target.closest('[data-bloq]'); if (b) ventana('<div class="invit"><span class="ii">' + ico('candado', 34) + '</span><h3>' + b.dataset.bloq + '</h3><p>Esta función no está disponible en tu modo de acceso. Consulta con el administrador.</p></div><button class="btn" data-cerrar>Entendido</button>'); });
+  // Acompañantes en el modo limitado: solo nombres para el texto del reporte
+  const cajaNombres = d => '<p style="margin-top:12px">Los nombres solo salen en el texto del reporte. No se envían invitaciones ni se forma un grupo.</p><label for="pNombres">Acompañantes</label><div class="campo"><textarea id="pNombres" rows="4" placeholder="Un nombre por línea">' + esc(d.personal.map(x => x.nombre).join('\n')) + '</textarea></div>';
+  const leerNombres = d => { const c = document.getElementById('pNombres'); if (c) d.personal = [...new Set(c.value.split('\n').map(nombrePropio).filter(Boolean))].map(n => d.personal.find(x => x.nombre === n) || { su: '', nombre: n, sinApp: true }); };
+  const verTexto = (titulo, l) => ventana('<h3>' + titulo + '</h3><ol class="terminos">' + l.map(x => '<li><b>' + x[0] + '.</b> ' + x[1] + '</li>').join('') + '</ol><button class="btn" data-cerrar>Entendido</button>');
+  const enlazarTextos = () => { document.getElementById('verT').onclick = () => verTexto('Términos y condiciones', IA_ACCESO.terminos(acc(), esc)); document.getElementById('verP').onclick = () => verTexto('Aviso de privacidad', IA_ACCESO.privacidad(acc(), esc)); };
+  const BOTONES_TEXTOS = '<button class="btn suave" id="verT">Leer términos y condiciones</button><button class="btn suave" id="verP">Leer aviso de privacidad</button>';
+
   // ---------- Pantallas ----------
   const V = {};
+  // Primer ingreso, o cuando cambian los términos
+  V.condiciones = function () {
+    const a = acc();
+    app.innerHTML = '<div class="ingreso" data-firma="1"><div class="marca"><div class="logo">' + ico('escudo', 36) + '</div><h1>' + (a.enPlazo ? 'Te damos la bienvenida' : 'Términos de uso') + '</h1><p class="lema">Revisa y acepta antes de seguir.</p></div>' +
+      '<div class="card">' + (a.enPlazo ? '<p>Modo completo hasta el</p><div class="fecha-g">' + esc(a.fin) + '</div><p>Son ' + a.dias + ' días de prueba. El administrador define contigo tu modo de acceso. Si aún no lo ha definido ese día, pasas al modo limitado.</p>' : '') + BOTONES_TEXTOS +
+      '<label class="acepta"><input type="checkbox" id="acT"><span>Leí y acepto los términos y condiciones.</span></label><label class="acepta"><input type="checkbox" id="acP"><span>Autorizo el uso de mis datos según el aviso de privacidad.</span></label>' +
+      '<button class="btn" id="bEmpezar" disabled>Empezar</button><button class="link centro" id="bSalir">Cerrar sesión</button></div></div>';
+    const $ = x => document.getElementById(x); enlazarTextos();
+    $('acT').onchange = $('acP').onchange = () => { $('bEmpezar').disabled = !($('acT').checked && $('acP').checked); };
+    $('bEmpezar').onclick = e => conCarga(e.currentTarget, async () => {
+      const r = await api('aceptarTerminos', { token, terminos: $('acT').checked, datos: $('acP').checked, version: a.version });
+      setSesion(token, r.usuario); ir(destino());
+    });
+    $('bSalir').onclick = salir;
+  };
   let diaInicio = ''; // día con el que se dibujó Inicio: si la app queda abierta y cambia el día, se vuelve a dibujar
 
   V.ingreso = function () {
@@ -386,7 +422,7 @@
     const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede), op = operativoActivo();
     const fuera = op ? 'Estás en el operativo de ' + NOMBRE_OP[op] : '', espera = op ? '' : tag('pend', 'En espera', true);
     const pg = proximoPago(); diaInicio = hoyTxt();
-    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + tarjetaCharla() +
+    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + (limitado() ? aviso('info', 'info', 'Tienes acceso limitado. Para cambiarlo, conversa con el administrador.') : '') + (libre('charla') ? tarjetaCharla() : '') +
       (op ? aviso('pend', 'info', 'Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.') : '') +
       (puede('transporte') ? (op === 'ceb' ? tarjetaMenu('', 'bus', 'Transporte', fuera, '', true) : tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes', '', false, op ? 'aqui' : '')) : '') +
       (puede('internacional') ? (op === 'ter' || op === 'can' ? tarjetaMenu('', 'mundo', 'Internacional', fuera, '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF', '', false, op ? 'aqui' : '')) : '') +
@@ -484,8 +520,8 @@
   };
   V.reportes = function () {
     app.innerHTML = top('Reportes', 'Transporte', 'transporte') + '<main>' +
-      (operativoActivo() === 'can' ? tarjetaMenu('', 'terminales', 'Terminales', 'Estás en el operativo de Cancas', '', true) : tarjetaMenu('terminales', 'terminales', 'Terminales', 'Inicio, por vehículo y término')) +
-      (operativoActivo() === 'ter' ? tarjetaMenu('', 'cancas', 'Cancas', 'Estás en el operativo de Terminales', '', true) : tarjetaMenu('cancas', 'cancas', 'Cancas', 'Inicio, por hora y término')) + '</main>' + nav('inicio');
+      (operativoActivo() === 'can' ? tarjetaMenu('', 'terminales', 'Terminales', 'Estás en el operativo de Cancas', '', true) : tarjetaMenu('terminales', 'terminales', 'Terminales', limitado() ? 'Inicio y término, a mano' : 'Inicio, por vehículo y término')) +
+      (operativoActivo() === 'ter' ? tarjetaMenu('', 'cancas', 'Cancas', 'Estás en el operativo de Terminales', '', true) : tarjetaMenu('cancas', 'cancas', 'Cancas', limitado() ? 'Inicio y término, a mano' : 'Inicio, por hora y término')) + '</main>' + nav('inicio');
   };
   V.perfil = function () {
     const u = usuario, ini = ((u.nombres || 'I')[0] + (u.apellidos || 'A')[0]).toUpperCase();
@@ -500,7 +536,10 @@
       '<button class="btn suave" id="bClave">' + ico('llave', 22) + (u.tieneClave ? 'Cambiar contraseña' : 'Crear contraseña para ingresar con Código SU') + '</button></div>' +
       '<div class="card">' + cab('candado', 'Solo lectura', 'Para corregirlos, comunícate con el administrador.', 'gris') + '<dl class="dl">' +
       it('Código SU', u.su) + it('Cargo', u.cargo) + it('Sede', u.sede) + (u.correo ? it('Correo', u.correo) : '') + it('Rol', u.rol === 'administrador' ? 'Administrador' : 'Inspector') + '</dl></div>' +
+      (acc() ? '<div class="card"><div class="u-head"><h2>Tu acceso</h2>' + (limitado() ? tag('off', 'Limitado') : tag('ok', 'Completo')) + '</div><p>' + (limitado() ? 'Reportes de inicio y de término, a mano. Consulta con el administrador si necesitas más funciones.'
+        : acc().enPlazo && acc().fin ? 'Tienes el modo completo hasta el ' + esc(acc().fin) + '. Si el administrador aún no ha definido tu acceso ese día, pasas al modo limitado.' : 'Tienes todas las funciones de la app.') + '</p>' + BOTONES_TEXTOS + '</div>' : '') +
       '<button class="btn rojo" id="bSalir">' + ico('salir', 20) + 'Cerrar sesión</button></main>' + nav('perfil');
+    if (acc()) enlazarTextos();
     document.getElementById('bGuardar').onclick = e => conCarga(e.currentTarget, async () => {
       const g = id => document.getElementById(id).value;
       const n = { nombres: g('pNombres').trim().replace(/\s+/g, ' '), apellidos: g('pApellidos').trim().replace(/\s+/g, ' '), telefono: g('pTel').replace(/\D/g, '') };
@@ -714,7 +753,7 @@
   const ESTADO_U = { habilitado: ['ok', 'Activo'], pendiente: ['pend', 'Pendiente'], deshabilitado: ['err', 'Deshabilitado'] };
   V.admin = async function (param) {
     if (usuario.rol !== 'administrador') return ir('inicio');
-    if (param && ['usuarios', 'funciones', 'inspectores', 'empresas', 'cronograma', 'charlas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
+    if (param && ['usuarios', 'accesos', 'funciones', 'inspectores', 'empresas', 'cronograma', 'charlas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
     if (param) admPest = 'usuarios';
     if (!ADM) pintarAdmin(null, true);
     try { ADM = await api('adminDatos', { token }); }
@@ -722,8 +761,74 @@
     pintarAdmin(param);
   };
   const recargarAdm = async () => { ADM = await api('adminDatos', { token }); pintarAdmin(); };
+  // ---------- Panel: accesos ----------
+  let accVista = 'accesos', accFiltro = 'todos';
+  function pintarAccesos(m) {
+    const A = ADM.acceso;
+    if (!A) { m.innerHTML = aviso('pend', 'info', 'Para usar el control de acceso falta actualizar el Apps Script de tu Google Sheets.'); return; }
+    if (!A.activo) accVista = 'config';
+    const nom = nombreCompleto, segA = [['accesos', 'Accesos'], ['config', 'Configurar']].map(x => '<button data-acc="' + x[0] + '" class="' + (accVista === x[0] ? 'on' : '') + '"' + (x[0] === 'accesos' && !A.activo ? ' disabled' : '') + '>' + x[1] + '</button>').join('');
+    const todosU = ADM.usuarios.filter(u => u.control && u.rol !== 'administrador' && u.estado !== 'pendiente');
+    const grupo = u => u.estado === 'deshabilitado' ? 'cancelado' : u.control.limitado ? 'limitado' : u.control.modo === 'completo' ? 'completo' : 'plazo';
+    const n = f => p2(todosU.filter(f).length);
+    let html = '<div class="seg seg-acc">' + segA + '</div>';
+    if (accVista === 'accesos') {
+      const orden = { plazo: 1, completo: 2, limitado: 3, cancelado: 4 };
+      const lista = todosU.filter(u => accFiltro === 'todos' || grupo(u) === accFiltro).sort((a, b) => b.control.decidir - a.control.decidir || orden[grupo(a)] - orden[grupo(b)] || nom(a).localeCompare(nom(b), 'es'));
+      const est = u => { const g = grupo(u), c = u.control; return g === 'plazo' ? (c.dia ? tag(c.decidir ? 'pend' : 'info', 'Día ' + c.dia + ' de ' + A.dias, c.decidir ? 'reloj' : '') : tag('off', 'Aún no ingresa')) : g === 'completo' ? tag('ok', 'Completo') : g === 'limitado' ? tag('off', 'Limitado') : tag('err', 'Cancelado'); };
+      const sub = u => { const g = grupo(u), c = u.control; return g === 'plazo' ? (c.dia ? 'Desde el ' + c.inicio + ' hasta el ' + c.fin : 'El día 1 será cuando abra la app') : g === 'completo' ? (c.revisar ? 'Revisar el ' + c.revisar : 'Sin fecha de revisión') : g === 'limitado' ? (c.modo ? 'Reportes a mano, sin grupo' : 'Automático: venció el ' + c.fin) : 'No puede ingresar' + (c.borrar ? '. Sus datos se borran el ' + c.borrar : ''); };
+      const porque = u => u.control.modo ? 'Elegiste revisar hoy su acceso. Seguirá completo hasta que lo cambies.' : (u.control.dia >= A.dias ? 'Hoy cumple ' : 'Mañana cumple ') + A.dias + ' días. Si no eliges, pasa solo al modo limitado.';
+      html += '<div class="tres" style="margin-bottom:16px;gap:10px"><div class="kpi5"><b class="c-pend">' + n(u => u.control.decidir) + '</b><small>Por decidir</small></div><div class="kpi5"><b class="c-ok">' + n(u => grupo(u) === 'completo') + '</b><small>Completos</small></div><div class="kpi5"><b>' + n(u => grupo(u) === 'limitado') + '</b><small>Limitados</small></div></div>' +
+        '<div class="filtros">' + [['todos', 'Todos'], ['plazo', 'En ' + A.dias + ' días'], ['completo', 'Completos'], ['limitado', 'Limitados'], ['cancelado', 'Cancelados']].map(x => '<button data-fil="' + x[0] + '" class="' + (accFiltro === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
+        (lista.length ? lista.map(u => '<div class="card' + (u.control.decidir ? ' franja' : '') + '"><div class="u-head"><div><b>' + esc(nom(u)) + '</b><div class="u-sub">' + esc(u.su) + ' · ' + esc(sub(u)) + '</div></div>' + est(u) + '</div>' + (u.control.decidir ? '<div class="aviso pend" style="margin-top:12px">' + ico('reloj', 20) + '<span>' + porque(u) + '</span></div>' : '') +
+          '<button class="btn chico' + (u.control.decidir ? '' : ' suave') + '" data-acceso="' + esc(u.su) + '">' + (u.control.decidir ? 'Elegir acceso' : 'Cambiar acceso') + '</button></div>').join('') : vacio('lupa', '', 'No hay usuarios en este grupo.'));
+    } else {
+      const nueva = f => '<div class="card franja"><div class="u-head"><h2>' + esc(f.t) + '</h2>' + tag('pend', 'Por asignar', 'reloj') + '</div><p>Mientras no elijas, solo la tiene el modo completo.</p><div class="dos" style="margin-top:12px"><button class="btn suave chico" data-asigna="' + f.k + '" data-modo="completo">Solo completo</button><button class="btn chico" data-asigna="' + f.k + '" data-modo="ambos">Ambos modos</button></div></div>';
+      const sw = (t, on, extra) => '<label class="interruptor fila-func"><span>' + esc(t) + '</span><input type="checkbox"' + (on ? ' checked' : '') + ' ' + extra + '><i></i></label>';
+      html += '<div class="card"><div class="u-head"><h2>Control de acceso</h2>' + (A.activo ? tag('ok', 'Encendido') : tag('off', 'Apagado')) + '</div><p>' + (A.activo ? 'Los días cuentan desde el primer ingreso de cada persona. Si lo apagas, todos vuelven a tener la app completa, pero los días siguen contando.' : 'Todos usan la app completa y no se cuenta ningún día. Completa los datos de abajo para encenderlo.') + '</p><button class="btn' + (A.activo ? ' rojo' : '') + '" id="cAct">' + (A.activo ? 'Apagar control' : 'Encender control') + '</button></div>' +
+        '<div class="card"><h2>Plazo y datos de los términos</h2>' + campo('cDias', 'Días de modo completo', '<input id="cDias" inputmode="numeric" maxlength="2" value="' + A.dias + '">', null, true) + '<p class="ayuda" id="cEj"></p>' +
+        campo('cResp', 'Responsable de los datos', '<input id="cResp" placeholder="Nombre completo" value="' + esc(A.responsable) + '">', null, true) + campo('cDom', 'Domicilio', '<input id="cDom" placeholder="Dirección" value="' + esc(A.domicilio) + '">', null, true) +
+        campo('cCon', 'Correo de contacto', '<input id="cCon" inputmode="email" placeholder="Para consultas sobre datos" value="' + esc(A.contacto) + '">', null, true) + campo('cPla', 'Borrar los datos de cuentas canceladas', '<select id="cPla"><option value="">Elige el plazo</option>' + [[3, '3 meses'], [6, '6 meses'], [12, ''], [24, '2 años']].map(x => '<option value="' + x[0] + '"' + (A.plazo === x[0] ? ' selected' : '') + '>' + (x[0] === 12 ? 'Al año' : 'A los ' + x[1]) + '</option>').join('') + '</select>', null, true) + '<p class="ayuda" style="margin-top:8px">Se borran su cuenta, foto y reportes. Te llega un correo 7 días antes, por si quieres evitarlo.</p>' +
+        '<p class="ayuda" style="margin-top:12px">Tus compañeros verán estos datos en los términos. Si los cambias, la app vuelve a pedirles que acepten.</p><button class="btn suave" id="cGuarda">Guardar</button></div>' +
+        A.funciones.filter(f => !f.modo).map(nueva).join('') +
+        '<div class="card"><h2>Funciones del modo limitado</h2><p style="margin-bottom:14px">Lo que enciendas lo podrá usar quien está en modo limitado.</p>' + sw('Inicio y término a mano, y reportes anteriores', true, 'disabled') + A.funciones.filter(f => f.modo).map(f => sw(f.t, f.modo === 'ambos', 'data-fmodo="' + f.k + '"')).join('') + sw('Grupo operativo e invitaciones', false, 'disabled') + '</div>';
+    }
+    m.innerHTML = html;
+    const $ = x => document.getElementById(x), repinta = () => { const y = scrollY; pintarAdmin(); scrollTo(0, y); };
+    const guardarCfg = async (d, msj) => { const r = await api('adminAccesoConfig', Object.assign({ token }, d)); ADM.acceso = r.acceso; ADM.usuarios = r.usuarios; toast(msj); repinta(); };
+    m.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { accVista = b.dataset.acc; pintarAdmin(); });
+    m.querySelectorAll('[data-fil]').forEach(b => b.onclick = () => { accFiltro = b.dataset.fil; repinta(); });
+    m.querySelectorAll('[data-acceso]').forEach(b => b.onclick = () => elegirAcceso(ADM.usuarios.find(u => u.su === b.dataset.acceso)));
+    m.querySelectorAll('[data-asigna]').forEach(b => b.onclick = () => conCarga(b, () => guardarCfg({ funcion: b.dataset.asigna, modo: b.dataset.modo }, 'Función asignada.')));
+    m.querySelectorAll('[data-fmodo]').forEach(i => i.onchange = async () => { i.disabled = true; try { await guardarCfg({ funcion: i.dataset.fmodo, modo: i.checked ? 'ambos' : 'completo' }, i.checked ? 'Encendida en el modo limitado.' : 'Apagada en el modo limitado.'); } catch (e) { i.checked = !i.checked; i.disabled = false; toast(e.message); } });
+    if (!$('cAct')) return;
+    const datos = () => ({ dias: Number(val('cDias')) || 0, responsable: val('cResp'), domicilio: val('cDom'), contacto: val('cCon'), plazo: val('cPla') || undefined });
+    const ej = () => { const d = Number(val('cDias')) || 0, h = new Date(), f = k => fecha(new Date(h.getFullYear(), h.getMonth(), h.getDate() + k)); $('cEj').textContent = d > 1 ? 'Quien ingrese hoy tendrá el modo completo hasta el ' + f(d - 1) + '. Te llega el correo el ' + f(d - 2) + ' y, si no eliges, el ' + f(d) + ' pasa a limitado.' : 'Escribe un número de 2 a 90.'; };
+    ej(); $('cDias').oninput = ej;
+    $('cGuarda').onclick = e => conCarga(e.currentTarget, () => guardarCfg(datos(), 'Datos guardados.'));
+    $('cAct').onclick = () => {
+      if (A.activo) return ventana(cabHoja('parar', '¿Apagar el control?', 'Todos volverán a tener la app completa, también quienes están en modo limitado. Las cuentas canceladas siguen canceladas.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Volver</button><button class="btn peligro" id="cSi">Apagar</button></div>', w => { w.querySelector('#cSi').onclick = e => conCarga(e.currentTarget, async () => { await guardarCfg({ activo: false }, 'Control apagado.'); w.remove(); }); });
+      const d = datos();
+      if (!d.responsable || !d.domicilio || !d.contacto || !d.plazo) { toast('Completa los datos de los términos.'); const v = ['cResp', 'cDom', 'cCon', 'cPla'].find(x => !val(x)); $(v).focus(); return; }
+      ventana(cabHoja('escudo', '¿Encender el control?', 'La próxima vez que cada persona abra la app verá los términos y empezará su día 1 de ' + d.dias + '.') + '<div class="btn-row"><button class="btn sec" data-cerrar>Volver</button><button class="btn" id="cSi">Encender</button></div>', w => { w.querySelector('#cSi').onclick = e => conCarga(e.currentTarget, async () => { await guardarCfg(Object.assign(d, { activo: true }), 'Control encendido.'); w.remove(); accVista = 'accesos'; pintarAdmin(); }); });
+    };
+  }
+  function elegirAcceso(u) {
+    const o = { a: u.estado === 'deshabilitado' ? 'cancelado' : u.control.limitado ? 'limitado' : 'completo', m: 1 };
+    const OP = [['completo', 'ok_circulo', 'Acceso completo', 'Todas las funciones y el grupo'], ['limitado', 'nota', 'Modo limitado', 'Inicio y término a mano, sin grupo'], ['cancelado', 'candado', 'Cancelar acceso', 'No puede ingresar. Sus datos se borran a los ' + ADM.acceso.plazo + ' meses']];
+    ventana(cabHoja('llave', 'Elegir acceso', esc(nombreCompleto(u)) + ' · ' + esc(u.su)) + OP.map(x => '<button type="button" class="menu fino acc" data-a="' + x[0] + '">' + cuadro(x[1], x[0] === 'cancelado' ? 'rojo' : x[0] === 'limitado' ? 'gris' : '') + '<span class="txt"><b>' + x[2] + '</b><span>' + x[3] + '</span></span></button>').join('') +
+      '<div id="aRev"><label>Recordarme revisar su acceso en</label><div class="seg x3">' + [[1, '1 mes'], [3, '3 meses'], [0, 'Nunca']].map(x => '<button type="button" data-m="' + x[0] + '">' + x[1] + '</button>').join('') + '</div></div><div class="btn-row"><button class="btn sec" data-cerrar>Volver</button><button class="btn" id="aOk">Guardar</button></div>', w => {
+      const ok = w.querySelector('#aOk'), pin = () => {
+        w.querySelectorAll('[data-a]').forEach(b => { const on = b.dataset.a === o.a; b.classList.toggle('activo-b', on); b.setAttribute('aria-pressed', on); });
+        w.querySelectorAll('[data-m]').forEach(b => { const on = Number(b.dataset.m) === o.m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+        w.querySelector('#aRev').classList.toggle('oculto', o.a !== 'completo'); ok.classList.toggle('peligro', o.a === 'cancelado'); ok.textContent = o.a === 'cancelado' ? 'Cancelar su acceso' : 'Guardar';
+      };
+      w.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { o.a = b.dataset.a; pin(); }); w.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { o.m = Number(b.dataset.m); pin(); }); pin();
+      ok.onclick = () => conCarga(ok, async () => { const r = await api('adminAcceso', { token, su: u.su, acceso: o.a, meses: o.m }); ADM.usuarios = ADM.usuarios.map(x => x.su === u.su ? r.usuario : x); w.remove(); toast('Acceso guardado.'); pintarAdmin(); });
+    });
+  }
   function pintarAdmin(resaltar, cargando) {
-    const pest = [['usuarios', 'Usuarios'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial']];
+    const pest = [['usuarios', 'Usuarios'], ['accesos', 'Accesos'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial']];
     const barras = app.querySelector('.adm-tabs'), corrido = barras ? barras.scrollLeft : 0;
     app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Volver</button>' + redPill() + '</div>' +
       '<div class="adm-tit">' + cuadro('escudo', '', 26) + '<div class="tt"><small>Región Tumbes · Control operativo</small><h1>Administrador</h1></div></div>' +
@@ -774,6 +879,7 @@
         '<div class="u-head sec-f"><h2 class="sec-h">Horarios programados</h2>' + mas('aNuevaF') + '</div>' +
         (c.filas.length ? c.filas.map(f => '<div class="card"><div class="u-head">' + zonaT(f.zona) + ed('data-edit-f', f.id) + '</div><div class="u-head"><b style="font-size:14px">' + esc(f.desde) + ' a ' + esc(f.hasta) + ' · ' + esc(f.razon) + '</b></div><div class="u-sub">' + esc(f.direccion) + '</div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios.'));
     }
+    if (admPest === 'accesos') return pintarAccesos(m);
     if (admPest === 'charlas') return pintarCharlas(m);
     if (admPest === 'rutas') {
       const grupo = (tipo, titulo) => { const l = ADM.catalogo.filter(c => c.tipo === tipo); return '<div class="card"><h2>' + titulo + '</h2>' + (l.length ? l.map(c => '<div class="cat"><b>' + esc(c.nombre) + '</b>' + ed('data-edit-c', c.id, ' blanco') + '</div>').join('') : '<p class="ayuda">Aún no hay ' + titulo.toLowerCase() + '.</p>') + '</div>'; };
@@ -1191,13 +1297,15 @@
   const esMiembro = () => { const g = miGrupo(); return !!(g && g.miEstado === 'en_grupo'); };
   const esResponsable = () => { const g = miGrupo(); return !!(g && g.soyResponsable); };
   const ESTADO_M = { invitado: ['pend', 'Invitado'], en_grupo: ['ok', 'En el grupo'], rechazo: ['err', 'Rechazó'], sin_app: ['off', 'Sin app'], salio: ['err', 'Salió del grupo'] };
+  // Compañeros en modo limitado: figuran en el reporte, pero no reciben invitación
+  const esLimitado = su => (leer('inspectores') || []).some(i => i.su === su && i.limitado);
   function avisosGrupo(a) { (a || []).forEach((m, i) => setTimeout(() => toast(m), i * 3600)); }
   let sincronizando = null;
   // Si llega un pedido mientras ya se sincroniza (por ejemplo, un borrado), se repite al terminar
   // para que ese cambio también suba y no quede esperando a la próxima vez que se abra la app.
   let otraVez = false;
   function syncGrupo() {
-    if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado') return Promise.resolve(miGrupo());
+    if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado' || limitado()) return Promise.resolve(miGrupo());
     if (sincronizando) { otraVez = true; return sincronizando.then(() => { if (otraVez) { otraVez = false; return syncGrupo(); } return miGrupo(); }); }
     sincronizando = (async () => {
       try {
@@ -1315,6 +1423,7 @@
     });
   }
   async function leerArchivoActa(file) {
+    if (!libre('foto')) throw new Error(NO_MODO);
     let texto;
     if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
       texto = await window.IALector.textoDePDF(new Uint8Array(await file.arrayBuffer()));
@@ -1444,6 +1553,7 @@
   V['ter-vehiculo'] = function (id) {
     if (id) { const d = cargarVehiculo(id); if (!d) return ir('ter-vehiculos'); setBorrador(d); return ir(d.modo === 'manual' ? 'ter-manual' : 'ter-revisar'); }
     bajarBases();
+    if (!libre('foto')) { setBorrador(borradorNuevo({})); return location.replace('#ter-manual'); }
     const t = turno(), n = vivos(t.vehiculos).length + 1;
     const aNom = borradorV && borradorV.nuevo && borradorV.aNombre ? borradorV.aNombre : null;
     const opcion = (idb, cls, icono, titulo, sub) => '<button type="button" id="' + idb + '" class="opcion ' + cls + '">' + cuadro(icono, cls === 'gris' ? 'gris' : '', cls === 'llena' ? 32 : 24) + '<span class="ot"><b>' + titulo + '</b><small>' + sub + '</small></span>' + ico('flecha', 24) + '</button>';
@@ -1624,8 +1734,8 @@
     const rutas = RUTAS.filter(r => emb ? /^Tumbes /.test(r) : d.tipo === 'DESEMBARQUE' ? / Tumbes$/.test(r) : true);
     const fISO = x => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
     const empAuto = empresaDe(d.ruc, d.razon);
-    app.innerHTML = top('Reporte por vehículo', 'Terminales · ' + (d.nuevo ? 'Vehículo #' + p2(vivos(turno().vehiculos).length + 1) : 'Corregir ' + d.placa), d.nuevo ? 'ter-vehiculo' : (d._remota ? 'ter-grupo' : 'ter-vehiculos')) + '<main class="con-pie">' +
-      '<div class="fila-modo">' + tag('info', 'Modo: Ingreso manual', 'nota') + (d.nuevo ? '<button class="btn-mini blanco" id="mCambiar">Cambiar método</button>' : '') + '</div>' +
+    app.innerHTML = top(libre('veh') ? 'Reporte por vehículo' : 'Vehículo a mano', 'Terminales · ' + (d.nuevo ? 'Vehículo #' + p2(vivos(turno().vehiculos).length + 1) : 'Corregir ' + d.placa), d.nuevo && libre('foto') ? 'ter-vehiculo' : (d._remota ? 'ter-grupo' : 'ter-vehiculos')) + '<main class="con-pie">' +
+      '<div class="fila-modo">' + tag('info', 'Modo: Ingreso manual', 'nota') + (d.nuevo && libre('foto') ? '<button class="btn-mini blanco" id="mCambiar">Cambiar método</button>' : '') + '</div>' +
       (d.aNombre ? aviso('info', 'credencial', 'A nombre de <b>' + esc(d.aNombre.nombre) + '</b> (registrado por ti).') : '') +
       '<section class="card"><h2>1. Tipo de movimiento</h2>' +
       '<div class="seg mov fijo alto' + (mostrarF && f.has('tipo') ? ' err' : '') + '" style="margin-top:12px"><button class="' + (emb ? 'on' : '') + '" data-mov="EMBARQUE" style="font-size:14px">' + ico('sube', 20) + 'EMBARQUE</button><button class="' + (d.tipo === 'DESEMBARQUE' ? 'on' : '') + '" data-mov="DESEMBARQUE" style="font-size:14px;gap:6px">' + ico('baja', 20) + 'DESEMBARQUE</button></div></section>' +
@@ -1644,9 +1754,9 @@
         '<label for="m_obs">Observaciones (opcional, una por línea)</label><div class="campo"><textarea id="m_obs" rows="2" placeholder="Escribe una observación por línea">' + esc(d.obs.join('\n')) + '</textarea></div></section>'
         : d.tipo === 'DESEMBARQUE' ? '<section class="card"><h2>Hora de llegada</h2>' + '<label for="m_hora">Hora de inicio del acta</label><div class="campo' + err('hora') + '">' + ov('m_hora', 'time', d.hora) + '</div></section>' : '') +
       (mostrarF && f.size ? aviso('err', 'error', '<b>Completa los campos marcados en rojo.</b>') : '') +
-      '<button class="link centro" id="m_guardar">Guardar sin enviar</button>' +
+      (libre('veh') ? '<button class="link centro" id="m_guardar">Guardar sin enviar</button>' : '') +
       (!d.nuevo ? '<button class="btn rojo" id="m_borrar">' + ico('basura', 20) + 'Borrar vehículo</button>' : '') +
-      '</main>' + pie('<button class="btn sec" id="bVista">Vista previa</button><button class="btn ok" id="bEnviarV">' + ico('enviar', 20) + 'Enviar</button>', true) + nav('inicio');
+      '</main>' + pie(libre('veh') ? '<button class="btn sec" id="bVista">Vista previa</button><button class="btn ok" id="bEnviarV">' + ico('enviar', 20) + 'Enviar</button>' : '<button class="btn" id="m_guardar">Guardar vehículo</button>', true) + nav('inicio');
     const $ = s => document.getElementById(s);
     const leerForm = () => {
       const g = s => $(s) ? $(s).value.trim() : null;
@@ -1675,15 +1785,17 @@
     if ($('m_aprobar')) $('m_aprobar').onclick = () => { leerForm(); if (!d.hora) return toast('Escribe primero la hora de término del acta.'); d.horaAprobada = true; setBorrador(d); V['ter-manual'](); };
     if ($('m_cambiar')) $('m_cambiar').onclick = () => { leerForm(); ventanaHora(d.hora, h => { d.hora = h; d.horaAprobada = true; d.horaManual = true; setBorrador(d); V['ter-manual'](); }); };
     const intento = () => { d._intento = true; setBorrador(d); };
-    $('bVista').onclick = () => { leerForm(); ir('ter-vista/vehiculo'); };
-    $('bEnviarV').onclick = e => conCarga(e.currentTarget, async () => {
+    if ($('bVista')) $('bVista').onclick = () => { leerForm(); ir('ter-vista/vehiculo'); };
+    if ($('bEnviarV')) $('bEnviarV').onclick = e => conCarga(e.currentTarget, async () => {
       leerForm(); if (faltantes(d).size) { intento(); V['ter-manual'](); throw new Error('Completa los campos marcados en rojo.'); }
       if (d.tipo === 'EMBARQUE' && !d.horaAprobada) d.horaAprobada = true;
       const g = await guardarVehiculo(d, true); enviarWhatsApp('Terminales', 'Reporte por vehículo · ' + g.placa, textoVehiculo(g)); setBorrador(null); ir(d._remota ? 'ter-grupo' : esMiembro() ? 'terminales' : 'ter-vehiculos');
     });
     $('m_guardar').onclick = e => conCarga(e.currentTarget, async () => {
       leerForm(); if (faltantes(d).size) { intento(); V['ter-manual'](); throw new Error('Completa los campos marcados en rojo.'); }
-      await guardarVehiculo(d, false); setBorrador(null); toast('Vehículo guardado como pendiente.'); ir(d._remota ? 'ter-grupo' : esMiembro() ? 'terminales' : 'ter-vehiculos');
+      if (!libre('veh') && d.tipo === 'EMBARQUE') d.horaAprobada = true;
+      // Sin el reporte por vehículo no queda nada por enviar: el vehículo solo cuenta para el término
+      await guardarVehiculo(d, !libre('veh')); setBorrador(null); toast(libre('veh') ? 'Vehículo guardado como pendiente.' : 'Vehículo guardado.'); ir(d._remota ? 'ter-grupo' : esMiembro() ? 'terminales' : 'ter-vehiculos');
     });
     if ($('m_borrar')) $('m_borrar').onclick = () => borrarVehiculo(d);
   };
@@ -1701,7 +1813,7 @@
   const PILL_WSP = '<span class="red verde">' + ico('chat', 16) + 'WhatsApp</span>';
   V['ter-vista'] = function (cual) {
     const t = turno(), miem = esMiembro();
-    cual = cual || 'vehiculo';
+    cual = cual || 'vehiculo'; if (cual === 'vehiculo' && !libre('veh')) { toast(NO_MODO); return ir('terminales'); }
     let texto = '', enviar = null, nota = '';
     if (cual === 'inicial') {
       if (t.inicio) { texto = textoInicio(t.inicio); enviar = () => { enviarInicio(); ir('terminales'); }; }
@@ -1723,7 +1835,7 @@
     const tab = (k, n) => '<button class="' + (cual.indexOf(k) === 0 ? 'on' : '') + '" data-tab="' + k + '">' + n + '</button>';
     const parteAct = cual.indexOf('termino') === 0 ? Number(cual.split('-')[1] || 1) : 0;
     app.innerHTML = top('Vista previa', 'Listo para enviar', 'BACK', { pill: PILL_WSP }) + '<main class="' + (enviar ? 'con-pie' : 'sin-nav') + '">' +
-      '<div class="tabs3">' + tab('inicial', 'Inicial') + tab('vehiculo', 'Vehículo') + tab('termino', 'Término') + '</div>' +
+      '<div class="tabs3">' + tab('inicial', 'Inicial') + (libre('veh') ? tab('vehiculo', 'Vehículo') : '') + tab('termino', 'Término') + '</div>' +
       (parteAct ? '<div class="filtros partes">' + [1, 2, 3].map(i => '<button data-parte="' + i + '" class="' + (parteAct === i ? 'on' : '') + (t.partes.indexOf(i) >= 0 ? ' ya' : '') + '">Parte ' + i + (t.partes.indexOf(i) >= 0 ? ' ✓' : '') + '</button>').join('') + '</div>' : '') +
       (texto ? '<div class="burbuja">' + wsp(texto) + '<span class="hora-b">' + horaTxt() + ico('doblecheck', 16) + '</span></div><button class="link centro liso" id="bCopiar">' + ico('copiar', 20) + 'Copiar texto</button>' : vacio('reporte', '', esc(nota))) +
       '</main>' + (enviar ? pie('<button class="btn ok" id="bWsp">' + ico('enviar', 20) + 'Enviar por WhatsApp</button>') : '');
@@ -1742,13 +1854,13 @@
     const orden = v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora)));
     app.innerHTML = top('Vehículos del turno', 'Terminales · ' + fechaLarga(t.dia), 'terminales', { pill: '<span class="red nota">' + (v.length ? p2(v.length) : 0) + ' registro' + (v.length === 1 ? '' : 's') + '</span>' }) + '<main class="con-pie">' +
       (!t.inicio ? aviso('pend', 'info', 'Aún no envías el reporte inicial de este turno.') : '') +
-      (v.length ? '<section class="card">' + anilloDoble(v) + '</section>' : '') +
+      (v.length && libre('veh') ? '<section class="card">' + anilloDoble(v) + '</section>' : '') +
       (g0 && g0.soyResponsable ? '<div class="card act-fila"><span class="ayuda">Lo de tu personal se actualiza solo cada 30 segundos.</span>' + botonActualizar('vAct') + '</div>' : '') +
-      (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt">' + placaHTML(x.placa) + tag(x.enviado ? 'ok' : 'pend', x.enviado ? 'Reportado' : 'Pendiente', true) + '</div>' +
+      (orden.length ? orden.map(x => '<a class="card veh' + (x.enviado ? '' : ' pendiente') + '" href="#ter-vehiculo/' + esc(x.id) + '"><div class="vt">' + placaHTML(x.placa) + tag(x.enviado ? 'ok' : 'pend', x.enviado ? (libre('veh') ? 'Reportado' : 'Registrado') : 'Pendiente', true) + '</div>' +
         '<div class="vemp">' + esc(x.razon) + '</div>' + datosVeh(x) + (x.aNombre ? '<div class="u-sub">A nombre de ' + esc(x.aNombre.nombre) + '</div>' : '') + '<span class="vf">' + ico('flecha', 22) + '</span></a>' + botonForm(x.id)).join('')
         : vacio('bus', '', 'Todavía no registras vehículos en este turno.')) +
       '</main>' + pie('<button class="btn" id="bNuevo">' + ico('mas_circulo', 22) + 'Registrar nuevo vehículo</button>', true) + nav('inicio');
-    document.getElementById('bNuevo').onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
+    document.getElementById('bNuevo').onclick = () => { setBorrador(null); if (libre('foto')) return ir('ter-vehiculo'); setBorrador(borradorNuevo({})); ir('ter-manual'); };
     enlazarActualizar('vAct', syncGrupo, () => V['ter-vehiculos']());
     animarEnviado(v);
   };
@@ -1760,7 +1872,7 @@
   const formDe = id => formsTurno().veh[id] || {};
   const guardarForm = (id, cambios) => { const f = formsTurno(); f.veh[id] = Object.assign({}, f.veh[id], cambios); guardar('ter_forms', f); };
   const FORM_TXT = { '': 'Llenar formulario', abierto: 'Formulario abierto: confirma si lo enviaste', enviado: 'Formulario' };
-  const botonForm = id => { const e = formDe(id).estado || ''; return CFG.FORM_URL ? '<button class="btn-form' + (e ? ' f-' + e : '') + '" data-ir="ter-form/' + esc(id) + '">' + ico(e === 'enviado' ? 'ok_circulo' : 'lista', 18) + '<span>' + FORM_TXT[e] + '</span>' + (e === 'enviado' ? '<i class="sello" aria-hidden="true">ENVIADO</i>' : '') + ico('flecha', 18) + '</button>' : ''; };
+  const botonForm = id => { const e = formDe(id).estado || ''; return formOn() ? '<button class="btn-form' + (e ? ' f-' + e : '') + '" data-ir="ter-form/' + esc(id) + '">' + ico(e === 'enviado' ? 'ok_circulo' : 'lista', 18) + '<span>' + FORM_TXT[e] + '</span>' + (e === 'enviado' ? '<i class="sello" aria-hidden="true">ENVIADO</i>' : '') + ico('flecha', 18) + '</button>' : ''; };
   // "APELLIDOS NOMBRES" como lo pide el formulario. Si no está en el directorio, se toman las dos últimas palabras como apellidos.
   function apellidosPrimero(su, nombre) {
     const u = su === usuario.su ? usuario : (leer('inspectores') || []).find(i => i.su === su || (!su && nombreCompleto(i) === nombre));
@@ -1879,7 +1991,7 @@
   }
   V['ter-form'] = function (id) {
     const volver = esMiembro() ? 'terminales' : 'ter-vehiculos', d = vivos(turno().vehiculos).find(x => x.id === id);
-    if (!d || !CFG.FORM_URL) return ir(volver);
+    if (!d || !formOn()) return ir(volver);
     const v = datosFormulario(d), est = formDe(id).estado || '';
     // Los datos del operativo valen para todo el turno; el resto, solo para este vehículo
     const cambiar = (k, x) => {
@@ -2014,12 +2126,12 @@
     const persona = (su, nombre, estado, esResp) => {
       const suyas = todas.filter(i => i.su === su), envs = suyas.filter(i => i.datos.enviado).length, m = g.miembros.find(x => x.su === su) || {};
       const pend = suyas.length - envs + (m.pendientes || 0), abierto = !!grupoAbierto[su];
-      const tg = esResp ? ['info', 'Responsable'] : (ESTADO_M[estado] || ['off', estado]);
+      const tg = esResp ? ['info', 'Responsable'] : estado === 'sin_app' && esLimitado(su) ? ['off', 'Solo nombre'] : (ESTADO_M[estado] || ['off', estado]);
       const bQuitar = '<button class="btn chico rojo" data-quitar="' + esc(su) + '">Quitar del grupo</button>';
       let cuerpo = '';
       if (abierto) {
         if (!esResp && (estado === 'en_grupo' || estado === 'invitado')) cuerpo += '<div class="dos" style="gap:8px"><button class="btn chico naranja" data-recordar="' + esc(su) + '">' + ico('campana', 18) + 'Recordar</button>' + bQuitar + '</div>';
-        if (estado === 'sin_app') cuerpo += '<button class="btn chico" data-anombre="' + esc(su) + '">Registrar a su nombre</button><div class="dos" style="gap:8px"><button class="btn chico suave" data-invitar="' + esc(su) + '">Invitar a la app</button>' + bQuitar + '</div>';
+        if (estado === 'sin_app') cuerpo += '<button class="btn chico" data-anombre="' + esc(su) + '">Registrar a su nombre</button>' + (esLimitado(su) ? bQuitar : '<div class="dos" style="gap:8px"><button class="btn chico suave" data-invitar="' + esc(su) + '">Invitar a la app</button>' + bQuitar + '</div>');
         if (estado === 'rechazo') cuerpo += '<p>Rechazó la invitación: trabaja solo, con sus propios reportes.</p>' + bQuitar;
         if (esResp) cuerpo += '<button class="btn chico sec azul-t" data-ir="ter-vehiculos">' + ico('bus', 18) + 'Ver mis vehículos</button>';
         else cuerpo += suyas.map(itemInterv).join('');
@@ -2123,12 +2235,12 @@
     app.innerHTML = top('Terminales', 'Reportes · ' + fechaLarga(t.dia), 'reportes', { cls: 'montado' }) + '<main>' +
       '<div class="giro3"><div class="cara fr"><section class="card resumen"><div class="u-head"><h2 style="font-size:15px">Resumen del turno</h2>' + (t.inicio ? '<small class="ayuda">' + esc(t.inicio.hIni) + ' horas – ' + esc(t.inicio.hFin) + ' horas</small>' : tag('off', 'Sin iniciar')) + '</div><div class="grid2' + (t.inicio || k.n ? '' : ' cero') + '">' +
       '<div class="kpi4"><b>' + p2(k.n) + '</b><small>Intervenciones</small></div><div class="kpi4"><b>' + k.pax + '</b><small>Pasajeros</small></div>' +
-      kpiGira('EMBARQUE', k.emb, 'Embarques') + kpiGira('DESEMBARQUE', k.des, 'Desembarques') + '</div></section></div><div class="cara at"></div></div>' +
+      kpiGira('EMBARQUE', k.emb, 'Embarques') + kpiGira('DESEMBARQUE', k.des, 'Desembarques') + '</div></section></div><div class="cara at"></div></div>' + avisoLimitado() +
       '<section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'ter-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), t.inicio ? 'Turno iniciado a las ' + esc(t.inicio.hIni) + ' horas' : 'Horas, personal a cargo y apoyo', t.inicioEnviado ? '01' : '00') +
-      hito(e2, 'ter-vehiculos', 'Reporte por vehículo', pend ? tag('pend', pend + ' por enviar', true) : v.length ? tag('ok', 'Todos enviados', true) : e2 ? tag('info', 'Activo') : tag('off', 'Pendiente', true), 'Vehículos registrados hoy', p2(v.length)) +
+      hito(e2, 'ter-vehiculos', libre('veh') ? 'Reporte por vehículo' : 'Vehículos', !libre('veh') && v.length ? tag('ok', 'Registrados', true) : pend ? tag('pend', pend + ' por enviar', true) : v.length ? tag('ok', 'Todos enviados', true) : e2 ? tag('info', 'Activo') : tag('off', 'Pendiente', true), 'Vehículos registrados hoy', p2(v.length)) +
       hito(e3, 'ter-termino', 'Reporte de término', nPartes === 3 ? tag('ok', 'Enviado', true) : nPartes ? tag('pend', nPartes + ' de 3 partes', true) : tag('off', 'Pendiente', true), 'Tres partes con los totales ya sumados', p2(nPartes)) + '</section>' +
-      tarjetaCrono() +
+      tarjetaCrono() + bloqueadas(['foto', 'veh', 'form', 'grupo']) +
       (resp ? '<a class="card menu" href="#ter-grupo">' + cuadro('usuarios', '', 26) + '<span class="txt"><b style="font-size:16px">Mi grupo</b>' + tag('info', 'Responsable') + '<span>Personal en tu grupo · ' + intervsGrupo().length + ' intervenciones recibidas</span></span><span class="gn azul">' + p2(g.miembros.length) + ico('flecha', 22) + '</span></a>' : '') +
       aviso('pend', 'info', 'Los datos del turno se borran al terminar el turno o a las 23:59. El historial se conserva.') + '</main>' + nav('inicio');
     enlazarGiro(todas, () => { if (espera && location.hash === '#terminales') V.terminales(); });
@@ -2227,11 +2339,12 @@
       (cronoHoy() ? '<label style="margin-top:16px">Terminales a fiscalizar según el cronograma</label>' + seg('tCrono', [['cercanos', 'Cercanos'], ['lejanos', 'Lejanos'], ['todos', 'Todos']], d.crono || '') +
         '<p id="tCronoAy" style="margin-top:10px">' + (d.crono ? esc(listaZona(d.crono)) : 'Lo que elijas vale para todo tu grupo.') + '</p>' : '') +
       aviso('info', 'credencial', 'Responsable: ' + esc(nombreCompleto(usuario)) + ' · Cell Inst: ' + esc(usuario.telefono));
-    if (p === 2) cuerpo = '<p>Eres el responsable de este operativo. Agrega a tu personal: recibirán una invitación a tu grupo y sus intervenciones llegarán a tu app.</p>' +
+    if (p === 2 && !libre('grupo')) cuerpo = cajaNombres(d);
+    else if (p === 2) cuerpo = '<p>Eres el responsable de este operativo. Agrega a tu personal: recibirán una invitación a tu grupo y sus intervenciones llegarán a tu app.</p>' +
       '<label for="tBus">Directorio de inspectores</label><div class="campo buscar">' + ico('lupa', 20) + '<input id="tBus" placeholder="Apellidos, nombres o código" autocomplete="off"></div><div id="tRes" class="resultados"></div>' +
       '<button class="btn borde" id="bSinApp">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button>' +
       '<div class="u-head" style="margin-top:20px"><h2 style="font-size:15px">Personal agregado</h2>' + tag('info', p2(d.personal.length) + ' inspector' + (d.personal.length === 1 ? '' : 'es')) + '</div>' +
-      (d.personal.length ? d.personal.map(x => { const e = x.sinApp ? 'sin_app' : (estadoDe(x.su) || 'nuevo'); const tg = e === 'nuevo' ? ['info', 'Por invitar'] : (ESTADO_M[e] || ['off', e]);
+      (d.personal.length ? d.personal.map(x => { const e = x.sinApp ? 'sin_app' : (estadoDe(x.su) || 'nuevo'); const tg = esLimitado(x.su) && !x.sinApp ? ['off', 'Solo nombre'] : e === 'nuevo' ? ['info', 'Por invitar'] : (ESTADO_M[e] || ['off', e]);
         return '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b>' + tag(tg[0], tg[1]) + '<small>' + esc(x.su) + '</small>' + (e === 'invitado' ? '<small class="nota">Tiene app, aún no acepta la invitación.</small>' : '') +
           (x.sinApp ? '<button class="btn-mini blanco" data-inv="' + esc(x.su) + '">' + ico('enviar', 14) + 'Invitar a la app</button>' : '') + '</div><button class="quitar" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 20) + '</button></div>'; }).join('')
         : '<p style="margin-top:10px">Si trabajas solo, deja la lista vacía y sigue.</p>');
@@ -2253,12 +2366,13 @@
     }
     const leerP = () => {
       if (p === 1) { d.hIni = val('tIni'); d.hFin = val('tFin'); }
+      if (p === 2) leerNombres(d);
       if (p === 3) d.pnp = d.hayPnp ? num('tPnp') : 0;
       if (p === 4) d.insts = d.hayInst ? [...document.querySelectorAll('.inst')].map(r => ({ n: r.querySelector('.in').value.trim(), c: Math.max(0, parseInt(r.querySelector('.ic').value, 10) || 0) })).filter(x => x.n) : [];
       guardarB();
     };
     app.querySelector('main').addEventListener('input', leerP);
-    if (p === 2) {
+    if (p === 2 && libre('grupo')) {
       const pintarRes = () => {
         const q = $('tBus').value.trim().toLowerCase(), ya = new Set(d.personal.map(x => x.su));
         const lista = (leer('inspectores') || []).filter(i => i.su !== usuario.su && !ya.has(i.su)).sort(porApellido)
@@ -2300,7 +2414,7 @@
   };
   function enviarInicio() {
     const tt = turno(), d = tt.inicio; if (!d) return;
-    const abrirGrupo = d.personal.length > 0 || esResponsable();
+    const abrirGrupo = libre('grupo') && (d.personal.length > 0 || esResponsable());
     if (abrirGrupo) tt.grupoPendiente = true;
     tt.inicioEnviado = true; guardarTurno(tt);
     enviarWhatsApp('Terminales', 'Reporte de inicio', textoInicio(d));
@@ -2312,6 +2426,7 @@
   const ZONA_TXT = { cercanos: 'Terminales cercanos', lejanos: 'Terminales lejanos', todos: 'Todos los terminales' };
   const isoDe = f => String(f || '').split('/').reverse().join('');
   function cronoHoy() {
+    if (!libre('crono')) return null;
     const c = leer('cronograma'); if (!c || !(c.filas || []).length) return null;
     const hoy = isoDe(hoyTxt());
     if (c.inicio && hoy < isoDe(c.inicio)) return null;
@@ -2465,7 +2580,7 @@
     $('kTodo').onclick = enviarTodo;
     $('kVerTodo').onclick = () => vistaWsp('Reporte de término completo · Terminales', terminoCompleto(), enviarTodo);
     $('bCerrar').onclick = () => {
-      const faltan = [1, 2, 3].filter(i => turno().partes.indexOf(i) < 0), sinForm = CFG.FORM_URL ? vivos(turno().vehiculos).filter(x => formDe(x.id).estado !== 'enviado').length : 0;
+      const faltan = [1, 2, 3].filter(i => turno().partes.indexOf(i) < 0), sinForm = formOn() ? vivos(turno().vehiculos).filter(x => formDe(x.id).estado !== 'enviado').length : 0;
       ventana(cabHoja('parar', '¿Terminar el turno?', (faltan.length ? '<b style="color:var(--tinta)">Aún no envías la parte ' + faltan.join(' y ') + '.</b> ' : '') + (sinForm ? '<b style="color:var(--tinta)">Falta confirmar el formulario de ' + sinForm + ' vehículo(s).</b> ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Terminar</button></div>', w => {
         w.querySelector('#bSi').onclick = () => {
           if (esResponsable() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token }).catch(() => {});
@@ -2541,6 +2656,7 @@
   let corteMovido = '';
   function avisoCorte() {
     document.querySelectorAll('.aviso-corte').forEach(x => x.remove());
+    if (!libre('hora')) return;
     const c = estadoCorte(); if (!c) return;
     const clave = c.desde + '-' + c.hasta;
     if (leer('ceb_avisado') !== clave) {
@@ -2576,7 +2692,7 @@
   const aportesDe = (g, desde, hasta) => ((g && g.aportes) || []).filter(a => a.desde === desde && a.hasta === hasta && a.su !== usuario.su);
   let cebSync = null, cebOtraVez = false;
   function syncCeb() {
-    if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado') return Promise.resolve(cebGrupo());
+    if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado' || limitado()) return Promise.resolve(cebGrupo());
     if (cebSync) { cebOtraVez = true; return cebSync.then(() => { if (cebOtraVez) { cebOtraVez = false; return syncCeb(); } return cebGrupo(); }); }
     cebSync = (async () => {
       try {
@@ -2724,16 +2840,16 @@
     }
     const t = cebTurno(), h = t.horas, tot = h.reduce((s, x) => s + totalCorte(x.q), 0);
     const e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = !t.inicioEnviado ? '' : t.partes.length ? 'ok' : 'activo', e3 = t.partes.length ? 'ok' : '';
-    app.innerHTML = top('CEBAF', 'Internacional', 'internacional', { cls: 'montado' }) + '<main>' + tarjetaProgreso('ceb') + '<section class="linea" aria-label="Reportes del turno">' +
+    app.innerHTML = top('CEBAF', 'Internacional', 'internacional', libre('hora') ? { cls: 'montado' } : null) + '<main>' + (libre('hora') ? tarjetaProgreso('ceb') : '') + avisoLimitado() + '<section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'ceb-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
-      hito(e2, 'ceb-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
-      hito(e3, 'ceb-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') +
-      hitoForm('ceb', t) + '</section>' + botonFin(t) +
+      (!libre('hora') ? '' : hito(e2, 'ceb-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot))) +
+      hito(e3 || (t.inicioEnviado && !libre('hora') ? 'activo' : ''), 'ceb-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), libre('hora') ? 'Totales sumados, infracciones y cierre' : 'Escribe los totales del turno') +
+      hitoForm('ceb', t) + '</section>' + botonFin(t) + bloqueadas(['hora', 'form', 'grupo']) +
       tarjetaMenu('', 'candado', 'Tenores', 'Disponible próximamente', tag('off', 'En construcción'), true, 'gris').replace(/<span class="flecha">.*?<\/span>/, '') +
       ((t.misCortes || []).length ? listaMisCortes(t.misCortes, 'mc', 'Mis cortes en el grupo') : '') +
       (cebGrupo() && cebGrupo().soyResponsable ? aviso('info', 'usuarios', 'Grupo operativo: ' + p2(cebGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.') : '') +
       '</main>' + nav('inicio');
-    enlazarProgreso('ceb');
+    if (libre('hora')) enlazarProgreso('ceb');
     app.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => detalleCorte(t.misCortes[+b.dataset.mc]));
     enlazarFin('ceb');
     const firma = JSON.stringify(cebGrupo());
@@ -2762,13 +2878,13 @@
     app.innerHTML = top('Reporte inicial', 'CEBAF · Inicio de turno', 'cebaf') + '<main class="con-pie">' +
       '<section class="card"><h2>1. Horario y lugar</h2><div class="lugar-fijo">' + ico('lugar', 22) + '<span><small>Lugar fijo</small>' + CEB_LUGAR + '</span></div>' +
       '<div class="dos">' + fh('Fecha y hora de inicio', 'cFI', 'cHI', d.fIni, d.hIni) + fh('Fecha y hora de término', 'cFF', 'cHF', d.fFin, d.hFin) + '</div>' +
-      '<label style="margin-top:16px">Frecuencia del reporte por hora</label>' + seg('cFrec', FRECS.map(f => [String(f[0]), f[1]]), String(d.frec || 60), 'x5') +
-      '<p class="ayuda" style="margin:10px 0 14px">La puedes cambiar durante el turno. Tu grupo ve la hora de cada corte.</p>' +
+      (!libre('hora') ? '' : '<label style="margin-top:16px">Frecuencia del reporte por hora</label>' + seg('cFrec', FRECS.map(f => [String(f[0]), f[1]]), String(d.frec || 60), 'x5') +
+      '<p class="ayuda" style="margin:10px 0 14px">La puedes cambiar durante el turno. Tu grupo ve la hora de cada corte.</p>') +
       '<div class="aviso info" style="margin:0"><span><b>Responsable: ' + esc(nombreCompleto(usuario)) + ' · Cell Inst: ' + esc(usuario.telefono) + '</b></span></div></section>' +
       '<section class="card"><div class="u-head"><h2>2. Inspectores acompañantes</h2>' + tag('info', p2(d.personal.length)) + '</div><p class="pg">¿Cuenta con personal a cargo?</p>' + seg('cPersSN', [['si', 'Sí'], ['no', 'No']], d.hayPers ? 'si' : 'no') +
-      '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '><div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
-      d.personal.map(x => '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
-      '<button class="btn chico suave" id="cSinApp" style="margin-top:12px">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button></div></section>' +
+      '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '>' + (!libre('grupo') ? cajaNombres(d) : '<div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
+      d.personal.map(x => '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + (esLimitado(x.su) ? ' · Solo nombre' : '') + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
+      '<button class="btn chico suave" id="cSinApp" style="margin-top:12px">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button>') + '</div></section>' +
       '<section class="card">' + preg('3. Apoyo policial', 'cPolSN', '', d.hayPol) +
       '<div id="cPolBox"' + (d.hayPol ? '' : ' class="oculto"') + '>' + cantidad('cCom', 'PNP Comisaría', d.pnpCom) + cantidad('cCar', 'PNP Carreteras', d.pnpCar) + '</div></section>' +
       '<section class="card">' + preg('4. Instituciones participantes', 'cInstSN', '¿Cuenta con la presencia de personal de otra institución?', d.hayInst) +
@@ -2783,6 +2899,7 @@
     const filaInst = (n, c) => { const r = document.createElement('div'); r.className = 'dos inst'; r.innerHTML = '<div class="campo"><input class="in" list="instLista" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">' + ico('cerrar', 20) + '</button>'; r.querySelector('.quitar').onclick = () => { r.remove(); leerC(); }; insts.appendChild(r); };
     d.insts.forEach(i => filaInst(i.n, i.c)); $('cInst').onclick = () => filaInst('', 1);
     const leerC = () => {
+      if (!libre('grupo')) { if (d.hayPers) leerNombres(d); else d.personal = []; }
       d.fIni = fDMY(val('cFI')) || d.fIni; d.hIni = val('cHI'); d.fFin = fDMY(val('cFF')) || d.fFin; d.hFin = val('cHF');
       d.pnpCom = d.hayPol ? num('cCom') : 0; d.pnpCar = d.hayPol ? num('cCar') : 0; d.mpz = d.hayInst ? num('cMpz') : 0; d.senasa = d.hayInst ? num('cSen') : 0;
       d.insts = d.hayInst ? [...document.querySelectorAll('.inst')].map(r => ({ n: r.querySelector('.in').value.trim(), c: Math.max(0, parseInt(r.querySelector('.ic').value, 10) || 0) })).filter(x => x.n) : [];
@@ -2801,11 +2918,11 @@
       $('cRes').innerHTML = lista.slice(0, q ? 20 : 6).map(i => '<button class="res" data-add="' + esc(i.su) + '">' + avatar(i.su, nombreCompleto(i), 'c') + '<span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('');
       $('cRes').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const i = (leer('inspectores') || []).find(x => x.su === b.dataset.add); leerC(); d.personal.push({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }); d.personal.sort(porApellido2); guardarB(); V['ceb-inicio'](); });
     };
-    $('cBus').oninput = pintarRes; pintarRes(); bajarBases().then(() => { if ($('cRes')) pintarRes(); });
+    if (libre('grupo')) $('cBus').oninput = pintarRes, pintarRes(); bajarBases().then(() => { if ($('cRes')) pintarRes(); });
     app.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => { leerC(); d.personal = d.personal.filter(x => x.su !== b.dataset.quita); guardarB(); V['ceb-inicio'](); });
     app.querySelectorAll('[data-qinc]').forEach(b => b.onclick = () => { leerC(); d.incExtra.splice(Number(b.dataset.qinc), 1); guardarB(); V['ceb-inicio'](); });
     $('cIncAdd').onclick = () => { const x = val('cInc').replace(/\s+/g, ' '); if (!x) return toast('Escribe la incidencia.'); leerC(); d.incExtra.push(x); guardarB(); V['ceb-inicio'](); };
-    $('cSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Sus cantidades las sumas tú en el reporte por hora.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
+    if ($('cSinApp')) $('cSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Sus cantidades las sumas tú en el reporte por hora.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
       '<label for="sSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="sOk">Agregar</button></div>', v => {
       v.querySelector('#sOk').onclick = () => {
         const n = nombrePropio(v.querySelector('#sNom').value), su = v.querySelector('#sSU').value.replace(/\D/g, '');
@@ -2826,7 +2943,7 @@
   };
   function enviarCebInicio() {
     const tt = cebTurno(); tt.inicioBorrador = null; tt.inicioEnviado = true;
-    if (tt.inicio.personal.length || cebGrupo()) tt.grupoPendiente = true;
+    if (libre('grupo') && (tt.inicio.personal.length || cebGrupo())) tt.grupoPendiente = true;
     guardarCeb(tt); syncCeb();
     enviarWhatsApp('CEBAF', 'Reporte de inicio', textoCebInicio(tt.inicio)); ir('cebaf');
   }
@@ -2964,6 +3081,17 @@
     }
   };
 
+  // Sin reportes por hora, los totales del término se escriben a mano. Se guardan como un solo corte de todo el turno,
+  // así el texto y los totales salen igual que siempre. Si ya había cortes enviados, se empieza con su suma.
+  function horasTermino(t, tipos, hFin) {
+    const h = t.horas; if (libre('hora') || (h.length === 1 && h[0].manual)) return h;
+    const q = {}; tipos.forEach(x => { q[x[0]] = h.reduce((s, y) => s + (Number(y.q[x[0]]) || 0), 0); });
+    return [{ id: nid(), manual: true, desde: t.inicio.hIni, hasta: hFin, q, obs: [...new Set(h.map(x => x.obs).filter(o => o && o !== 'Ninguna'))].join(', ') || 'Ninguna' }];
+  }
+  const totalesAMano = (h, si, no, tituloSi, tituloNo) => '<section class="card"><h2>' + tituloSi + '</h2><p class="pg">Escribe la cantidad de todo el turno.</p>' + si.map(x => stepper(x[0], x[1], h[0].q[x[0]])).join('') + '</section><section class="card"><h2>' + tituloNo + '</h2>' + no.map(x => stepper(x[0], x[1], h[0].q[x[0]])).join('') + '</section>' +
+    '<section class="card"><h2>Observación</h2><div class="campo" style="margin-top:12px"><input id="tObs" placeholder="Opcional" aria-label="Observación" value="' + esc(h[0].obs === 'Ninguna' ? '' : h[0].obs) + '"></div></section>';
+  const leerTotales = (h, tipos, hFin) => { tipos.forEach(x => { h[0].q[x[0]] = Math.max(0, parseInt(val('q_' + x[0]), 10) || 0); }); h[0].obs = val('tObs').replace(/\s+/g, ' ') || 'Ninguna'; h[0].hasta = hFin; };
+
   // ---------- CEBAF: reporte de término ----------
   // Totales del turno: los usan el reporte de término y el formulario de Google, para que siempre coincidan
   function totalesCeb(h, c) {
@@ -2986,13 +3114,15 @@
   }
   V['ceb-termino'] = function () {
     if (cebMiembro()) return ir('cebaf');
-    const t = cebTurno(), ini = t.inicio, h = t.horas;
+    const t = cebTurno(), ini = t.inicio;
     if (!ini || !t.inicioEnviado) { app.innerHTML = top('Reporte de término', 'CEBAF · Cierre de turno', 'cebaf') + '<main>' + vacio('tarea', 'Primero envía el reporte inicial', 'El término usa las horas, el personal y las instituciones del inicio.', 'ambar', '<button class="btn" data-ir="ceb-inicio">Ir al reporte inicial' + ico('seguir', 20) + '</button>') + '</main>' + nav('inicio'); return; }
     const c = t.cierre || { hFin: ini.hFin, reg: 0, hayCod: false, cods: [{ c: '', n: 1 }], todoReg: true, r1: 0, r2: 0, r3: 0 };
+    const h = horasTermino(t, CEB_ALL, c.hFin), aMano = !libre('hora');
     const tot = h.reduce((s, x) => s + totalCorte(x.q), 0) + (Number(c.reg) || 0);
     const ttmC = sumaCeb(h, 'ttmC'), ttpMat = sumaCeb(h, 'ttp') + sumaCeb(h, 'mat'), ac = sumaCeb(h, 'acTtp') + sumaCeb(h, 'acTtm');
     app.innerHTML = top('Reporte de término', 'CEBAF · Cierre de turno', 'cebaf') + '<main class="con-pie">' +
-      '<section class="card"><div class="total-c"><div><small class="t">Total intervenciones</small><small>Suma de ' + h.length + ' corte(s) enviados.</small></div><b id="tTot">' + p2(tot) + '</b></div><div class="tres" style="gap:8px"><div class="kpi4 ch"><b>' + p2(ttmC) + '</b><small>IC TTM Carga</small></div><div class="kpi4 ch"><b>' + p2(ttpMat) + '</b><small>IC TTP / Matpel</small></div><div class="kpi4 ch"><b>' + p2(ac) + '</b><small>AC TTP / TTM</small></div></div></section>' +
+      '<section class="card"><div class="total-c"><div><small class="t">Total intervenciones</small><small>' + (aMano ? 'Suma de lo que escribes abajo.' : 'Suma de ' + h.length + ' corte(s) enviados.') + '</small></div><b id="tTot">' + p2(tot) + '</b></div><div class="tres" style="gap:8px"><div class="kpi4 ch"><b id="tK1">' + p2(ttmC) + '</b><small>IC TTM Carga</small></div><div class="kpi4 ch"><b id="tK2">' + p2(ttpMat) + '</b><small>IC TTP / Matpel</small></div><div class="kpi4 ch"><b id="tK3">' + p2(ac) + '</b><small>AC TTP / TTM</small></div></div></section>' +
+      (aMano ? totalesAMano(h, CEB_IC, CEB_AC, 'Intervenciones conformes', 'Actas de control') : '') +
       '<section class="card"><h2 style="margin-bottom:12px">Datos de cierre CEBAF</h2>' + tileCambiar('tHF', 'Hora de término', c.hFin) + campo('tReg', 'IC TTP Regular (manual)', '<input id="tReg" type="number" min="0" inputmode="numeric" style="font-weight:700;font-size:18px" value="' + (c.reg || 0) + '">', null, true) + '</section>' +
       '<section class="card">' + preg('Códigos de infracción', 'tCodSN', '¿Se registraron infracciones?', c.hayCod) +
       '<div id="tCodBox"' + (c.hayCod ? '' : ' class="oculto"') + '><div id="tCods"></div><button class="btn chico suave" id="tCodMas" style="margin-top:12px">+ Agregar</button></div></section>' +
@@ -3006,8 +3136,9 @@
       c.hFin = val('tHF') || ini.hFin; c.reg = num('tReg'); c.r1 = num('tr1'); c.r2 = num('tr2'); c.r3 = num('tr3');
       c.cods = [...cods.querySelectorAll('.cod')].map(r => ({ c: r.querySelector('.cc').value.trim(), n: Math.max(1, parseInt(r.querySelector('.cn').value, 10) || 1) }));
       if (!c.cods.length) c.cods = [{ c: '', n: 1 }];
+      if (aMano) { leerTotales(h, CEB_ALL, c.hFin); $('tK1').textContent = p2(sumaCeb(h, 'ttmC')); $('tK2').textContent = p2(sumaCeb(h, 'ttp') + sumaCeb(h, 'mat')); $('tK3').textContent = p2(sumaCeb(h, 'acTtp') + sumaCeb(h, 'acTtm')); }
       $('tTot').textContent = p2(h.reduce((s, x) => s + totalCorte(x.q), 0) + c.reg);
-      const tt = cebTurno(); tt.cierre = c; guardarCeb(tt);
+      const tt = cebTurno(); tt.cierre = c; if (aMano) tt.horas = h; guardarCeb(tt);
     };
     app.querySelector('main').addEventListener('input', leerT);
     enlazarSeg(app, (n, x) => { const si = x === 'si';
@@ -3043,12 +3174,12 @@
       } }
   };
   const estadoForm = t => (t.form || {}).estado || '';
-  const hitoForm = (op, t) => { const e = estadoForm(t); return !CFG.FORM_URL ? '' : hito(!t.partes.length ? '' : e === 'enviado' ? 'ok' : 'activo', op + '-form', 'Formulario de Google', !t.partes.length ? tag('off', 'Después del término', true) : e === 'enviado' ? tag('ok', 'Enviado', true) : tag('pend', e ? 'Confirma si lo enviaste' : 'Por llenar', true), 'Uno por turno, con todas las intervenciones sumadas'); };
+  const hitoForm = (op, t) => { const e = estadoForm(t); return !formOn() ? '' : hito(!t.partes.length ? '' : e === 'enviado' ? 'ok' : 'activo', op + '-form', 'Formulario de Google', !t.partes.length ? tag('off', 'Después del término', true) : e === 'enviado' ? tag('ok', 'Enviado', true) : tag('pend', e ? 'Confirma si lo enviaste' : 'Por llenar', true), 'Uno por turno, con todas las intervenciones sumadas'); };
   const botonFin = t => t.partes.length ? '<button class="btn rojo" id="bFinOp" style="margin-bottom:14px">' + ico('parar', 22) + 'Terminar turno</button>' : '';
   const enlazarFin = op => { const b = document.getElementById('bFinOp'); if (b) b.onclick = () => terminarOp(op); };
   // Al enviar el término se ofrece el formulario; si ya está enviado, se ofrece cerrar el turno
   function trasTermino(op) {
-    if (!CFG.FORM_URL || estadoForm(OPF[op].turno()) === 'enviado') return terminarOp(op, 'Término enviado');
+    if (!formOn() || estadoForm(OPF[op].turno()) === 'enviado') return terminarOp(op, 'Término enviado');
     ventana('<div class="invit"><span class="ii verde">' + ico('ok_circulo', 38) + '</span><h3>Término enviado</h3><p>Falta el formulario de Google del turno. Las intervenciones ya están sumadas: solo revisa y envía.</p></div><div class="btn-row"><button class="btn sec" id="tLuego">Más tarde</button><button class="btn" id="tForm">Llenar formulario</button></div>', w => {
       w.querySelector('#tLuego').onclick = () => { w.remove(); ir(OPF[op].menu); };
       w.querySelector('#tForm').onclick = () => { w.remove(); ir(op + '-form'); };
@@ -3056,7 +3187,7 @@
   }
   // Cierra el turno. Si el formulario de Google sigue sin confirmarse, lo recuerda antes de borrar los datos.
   function terminarOp(op, titulo) {
-    const O = OPF[op], falta = CFG.FORM_URL && estadoForm(O.turno()) !== 'enviado';
+    const O = OPF[op], falta = formOn() && estadoForm(O.turno()) !== 'enviado';
     ventana('<div class="invit"><span class="ii' + (falta ? '' : ' verde') + '">' + ico(falta ? 'lista' : 'ok_circulo', 38) + '</span><h3>' + (titulo || '¿Terminar el turno?') + '</h3><p>' + (falta ? '<b>Falta confirmar el formulario de Google.</b> ' : '') + (titulo ? '¿Terminar el turno? ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.</p></div><div class="btn-row"><button class="btn sec" data-cerrar>Todavía no</button><button class="btn rojo" id="tFin">Terminar turno</button></div>', w => {
       w.querySelector('#tFin').onclick = () => { if (O.grupo() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token, apartado: O.menu }).catch(() => {}); guardar(op + '_grupo', null); guardar(op + '_turno', null); w.remove(); toast('Turno terminado. El historial se conserva.'); if (location.hash === '#' + O.menu) O.pintar(); else ir(O.menu); };
     });
@@ -3064,7 +3195,7 @@
 
   function formTurno(op) {
     const O = OPF[op], t = O.turno(), ini = t.inicio;
-    if (O.miembro() || !CFG.FORM_URL) return ir(O.menu);
+    if (O.miembro() || !formOn()) return ir(O.menu);
     if (!ini || !t.partes.length || !t.cierre) { app.innerHTML = top('Formulario', O.nombre + ' · Cierre de turno', O.menu) + '<main>' + vacio('tarea', 'Primero envía el reporte de término', 'El formulario usa los totales y la hora de cierre del término.', 'ambar', '<button class="btn" data-ir="' + op + '-termino">Ir al reporte de término' + ico('seguir', 20) + '</button>') + '</main>' + nav('inicio'); return; }
     const D = O.datos(ini, t.horas, t.cierre), fm = t.form || {}, guardarF = x => { const tt = O.turno(); tt.form = Object.assign({}, tt.form, x); O.guardar(tt); };
     const personal = [ini.resp].concat(D.personal).map((m, i) => apellidosPrimero(i ? m.su : usuario.su, m.nombre));
@@ -3190,6 +3321,7 @@
   let corteMovidoCan = '';
   function avisoCorteCan() {
     document.querySelectorAll('.aviso-corte.can').forEach(x => x.remove());
+    if (!libre('hora')) return;
     const c = estadoCorteCan(); if (!c) return;
     const clave = c.desde + '-' + c.hasta;
     if (leer('can_avisado') !== clave) {
@@ -3220,7 +3352,7 @@
   const canMiembro = () => { const g = canGrupo(); return g && !g.soyResponsable && (g.miEstado === 'en_grupo' || g.miEstado === 'invitado') ? g : null; };
   let canSync = null, canOtraVez = false;
   function syncCan() {
-    if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado') return Promise.resolve(canGrupo());
+    if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado' || limitado()) return Promise.resolve(canGrupo());
     if (canSync) { canOtraVez = true; return canSync.then(() => { if (canOtraVez) { canOtraVez = false; return syncCan(); } return canGrupo(); }); }
     canSync = (async () => {
       try {
@@ -3358,15 +3490,15 @@
     }
     const t = canTurno(), h = t.horas, tot = h.reduce((s, x) => s + totalCorteCan(x.q), 0);
     const e1 = t.inicioEnviado ? 'ok' : 'activo', e2 = !t.inicioEnviado ? '' : t.partes.length ? 'ok' : 'activo', e3 = t.partes.length ? 'ok' : '';
-    app.innerHTML = top('Cancas', 'Reportes', 'reportes', { cls: 'montado' }) + '<main>' + tarjetaProgreso('can') + '<section class="linea" aria-label="Reportes del turno">' +
+    app.innerHTML = top('Cancas', 'Reportes', 'reportes', libre('hora') ? { cls: 'montado' } : null) + '<main>' + (libre('hora') ? tarjetaProgreso('can') : '') + avisoLimitado() + '<section class="linea" aria-label="Reportes del turno">' +
       hito(e1, 'can-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado · ' + esc(t.inicio.hIni) + ' horas', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), 'Inicio de turno, personal e instituciones') +
-      hito(e2, 'can-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot)) +
-      hito(e3, 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), 'Totales sumados, infracciones y cierre') +
-      hitoForm('can', t) + '</section>' + botonFin(t) +
+      (!libre('hora') ? '' : hito(e2, 'can-hora', 'Reporte por hora', t.inicioEnviado ? tag('info', 'Activo') : tag('off', 'Después del inicio', true), 'intervenciones · ' + p2(h.length) + ' cortes hoy', p2(tot))) +
+      hito(e3 || (t.inicioEnviado && !libre('hora') ? 'activo' : ''), 'can-termino', 'Reporte de término', t.partes.length ? tag('ok', 'Enviado', true) : tag('off', 'Pendiente', true), libre('hora') ? 'Totales sumados, infracciones y cierre' : 'Escribe los totales del turno') +
+      hitoForm('can', t) + '</section>' + botonFin(t) + bloqueadas(['hora', 'form', 'grupo']) +
       ((t.misCortes || []).length ? listaMisCortesCan(t.misCortes, 'mc', 'Mis cortes en el grupo') : '') +
       (canGrupo() && canGrupo().soyResponsable ? aviso('info', 'usuarios', 'Grupo operativo: ' + p2(canGrupo().miembros.length) + ' inspector(es). Sus cantidades llegan al reporte por hora.') : '') +
       '</main>' + nav('inicio');
-    enlazarProgreso('can');
+    if (libre('hora')) enlazarProgreso('can');
     app.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => detalleCorteCan(t.misCortes[+b.dataset.mc]));
     enlazarFin('can');
     const firma = JSON.stringify(canGrupo());
@@ -3400,13 +3532,13 @@
     app.innerHTML = top('Reporte inicial', 'Cancas · Inicio de turno', 'cancas') + '<main class="con-pie">' +
       '<section class="card"><h2>1. Horario y lugar</h2><div class="lugar-fijo">' + ico('lugar', 22) + '<span><small>Lugar fijo</small>' + CAN_LUGAR + '</span></div>' +
       '<div class="dos">' + fh('Fecha y hora de inicio', 'cFI', 'cHI', d.fIni, d.hIni) + fh('Fecha y hora de término', 'cFF', 'cHF', d.fFin, d.hFin) + '</div>' +
-      '<label style="margin-top:16px">Frecuencia del reporte por hora</label>' + seg('cFrec', FRECS.map(f => [String(f[0]), f[1]]), String(d.frec || 60), 'x5') +
-      '<p class="ayuda" style="margin:10px 0 14px">La puedes cambiar durante el turno. Tu grupo ve la hora de cada corte.</p>' +
+      (!libre('hora') ? '' : '<label style="margin-top:16px">Frecuencia del reporte por hora</label>' + seg('cFrec', FRECS.map(f => [String(f[0]), f[1]]), String(d.frec || 60), 'x5') +
+      '<p class="ayuda" style="margin:10px 0 14px">La puedes cambiar durante el turno. Tu grupo ve la hora de cada corte.</p>') +
       '<div class="aviso info" style="margin:0"><span><b>Responsable: ' + esc(nombreCompleto(usuario)) + ' · Cell Inst: ' + esc(usuario.telefono) + '</b></span></div></section>' +
       '<section class="card"><div class="u-head"><h2>2. Inspectores acompañantes</h2>' + tag('info', p2(d.personal.length)) + '</div><p class="pg">¿Cuenta con personal a cargo?</p>' + seg('cPersSN', [['si', 'Sí'], ['no', 'No']], d.hayPers ? 'si' : 'no') +
-      '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '><div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
-      d.personal.map(x => '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
-      '<button class="btn chico suave" id="cSinApp" style="margin-top:12px">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button></div></section>' +
+      '<div id="cPersBox"' + (d.hayPers ? '' : ' class="oculto"') + '>' + (!libre('grupo') ? cajaNombres(d) : '<div class="campo buscar" style="margin-top:12px">' + ico('lupa', 20) + '<input id="cBus" placeholder="Directorio de inspectores" autocomplete="off"></div><div id="cRes" class="resultados"></div>' +
+      d.personal.map(x => '<div class="persona-a">' + avatar(x.su, x.nombre, 'c') + '<div><b>' + esc(x.nombre) + '</b><small>Código ' + esc(x.su) + (esLimitado(x.su) ? ' · Solo nombre' : '') + '</small></div><button class="quitar b" data-quita="' + esc(x.su) + '" aria-label="Quitar a ' + esc(x.nombre) + '">' + ico('cerrar', 18) + '</button></div>').join('') +
+      '<button class="btn chico suave" id="cSinApp" style="margin-top:12px">' + ico('persona_mas', 20) + 'Agregar inspector sin app</button>') + '</div></section>' +
       '<section class="card">' + preg('3. Apoyo policial', 'cPolSN', '¿Se cuenta con PNP de acuerdo al convenio?', d.hayPol) +
       '<div id="cPolBox"' + (d.hayPol ? '' : ' class="oculto"') + '>' + cantidad('cCom', 'PNP (Convenio)', d.pnpCom) + '</div></section>' +
       '<section class="card">' + preg('4. Instituciones participantes', 'cInstSN', '¿Cuenta con la presencia de personal de otra institución?', d.hayInst) +
@@ -3421,6 +3553,7 @@
     const filaInst = (n, c) => { const r = document.createElement('div'); r.className = 'dos inst'; r.innerHTML = '<div class="campo"><input class="in" list="instLista" placeholder="Institución" value="' + esc(n || '') + '"></div><div class="campo"><input class="ic" type="number" min="0" inputmode="numeric" placeholder="Personal" value="' + (c == null ? 1 : c) + '"></div><button class="quitar" aria-label="Quitar">' + ico('cerrar', 20) + '</button>'; r.querySelector('.quitar').onclick = () => { r.remove(); leerC(); }; insts.appendChild(r); };
     d.insts.forEach(i => filaInst(i.n, i.c)); $('cInst').onclick = () => filaInst('', 1);
     const leerC = () => {
+      if (!libre('grupo')) { if (d.hayPers) leerNombres(d); else d.personal = []; }
       d.fIni = fDMY(val('cFI')) || d.fIni; d.hIni = val('cHI'); d.fFin = fDMY(val('cFF')) || d.fFin; d.hFin = val('cHF');
       d.pnpCom = d.hayPol ? num('cCom') : 0; d.pnpCar = 0; d.mpz = 0; d.senasa = 0;
       d.insts = d.hayInst ? [...document.querySelectorAll('.inst')].map(r => ({ n: r.querySelector('.in').value.trim(), c: Math.max(0, parseInt(r.querySelector('.ic').value, 10) || 0) })).filter(x => x.n) : [];
@@ -3439,11 +3572,11 @@
       $('cRes').innerHTML = lista.slice(0, q ? 20 : 6).map(i => '<button class="res" data-add="' + esc(i.su) + '">' + avatar(i.su, nombreCompleto(i), 'c') + '<span><b>' + esc(i.apellidos + ', ' + i.nombres) + '</b><small>' + esc(i.su) + '</small></span>' + cuadro('persona_mas', '', 22) + '</button>').join('');
       $('cRes').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const i = (leer('inspectores') || []).find(x => x.su === b.dataset.add); leerC(); d.personal.push({ su: i.su, nombre: i.nombres + ' ' + i.apellidos }); d.personal.sort(porApellido2); guardarB(); V['can-inicio'](); });
     };
-    $('cBus').oninput = pintarRes; pintarRes(); bajarBases().then(() => { if ($('cRes')) pintarRes(); });
+    if (libre('grupo')) $('cBus').oninput = pintarRes, pintarRes(); bajarBases().then(() => { if ($('cRes')) pintarRes(); });
     app.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => { leerC(); d.personal = d.personal.filter(x => x.su !== b.dataset.quita); guardarB(); V['can-inicio'](); });
     app.querySelectorAll('[data-qinc]').forEach(b => b.onclick = () => { leerC(); d.incExtra.splice(Number(b.dataset.qinc), 1); guardarB(); V['can-inicio'](); });
     $('cIncAdd').onclick = () => { const x = val('cInc').replace(/\s+/g, ' '); if (!x) return toast('Escribe la incidencia.'); leerC(); d.incExtra.push(x); guardarB(); V['can-inicio'](); };
-    $('cSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Sus cantidades las sumas tú en el reporte por hora.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
+    if ($('cSinApp')) $('cSinApp').onclick = () => ventana(cabHoja('persona_mas', 'Agregar inspector sin app', 'Sus cantidades las sumas tú en el reporte por hora.') + campo('sNom', 'Nombre completo', '<input id="sNom" placeholder="Ej. Mario Salas">', null, true) +
       '<label for="sSU">Código SU</label><div class="campo"><span class="pre">SU</span><input id="sSU" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div><div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="sOk">Agregar</button></div>', v => {
       v.querySelector('#sOk').onclick = () => {
         const n = nombrePropio(v.querySelector('#sNom').value), su = v.querySelector('#sSU').value.replace(/\D/g, '');
@@ -3466,7 +3599,7 @@
   };
   function enviarCanInicio() {
     const tt = canTurno(); tt.inicioBorrador = null; tt.inicioEnviado = true;
-    if (tt.inicio.personal.length || canGrupo()) tt.grupoPendiente = true;
+    if (libre('grupo') && (tt.inicio.personal.length || canGrupo())) tt.grupoPendiente = true;
     guardarCan(tt); syncCan();
     enviarWhatsApp('Cancas', 'Reporte de inicio', textoCanInicio(tt.inicio)); ir('cancas');
   }
@@ -3628,13 +3761,15 @@
   }
   V['can-termino'] = function () {
     if (canMiembro()) return ir('cancas');
-    const t = canTurno(), ini = t.inicio, h = t.horas;
+    const t = canTurno(), ini = t.inicio;
     if (!ini || !t.inicioEnviado) { app.innerHTML = top('Reporte de término', 'Cancas · Cierre de turno', 'cancas') + '<main>' + vacio('tarea', 'Primero envía el reporte inicial', 'El término usa las horas, el personal y las instituciones del inicio.', 'ambar', '<button class="btn" data-ir="can-inicio">Ir al reporte inicial' + ico('seguir', 20) + '</button>') + '</main>' + nav('inicio'); return; }
     const c = Object.assign({ hFin: ini.hFin, rutas: [], retPla: 0, retLic: 0, hayCod: false, cods: [{ c: '', n: 1 }] }, t.cierre || {});
+    const h = horasTermino(t, CAN_ALL, c.hFin), aMano = !libre('hora');
     const s = k => sumaCan(h, k), AC = CAN_IC.reduce((x, y) => x + s(y[0]), 0), ANC = CAN_AC.reduce((x, y) => x + s(y[0]), 0);
     const lista = rutasCan().concat(c.rutas.filter(r => rutasCan().indexOf(r) < 0));
     app.innerHTML = top('Reporte de término', 'Cancas · Cierre de turno', 'cancas') + '<main class="con-pie">' +
-      '<section class="card"><div class="total-c"><div><small class="t">Total de intervenciones (AC+ANC)</small><small>Suma de ' + h.length + ' corte(s) enviados.</small></div><b>' + p2(AC + ANC) + '</b></div><div class="dos" style="gap:8px"><div class="kpi4 ch"><b>' + p2(AC) + '</b><small>Actas conformes (AC)</small></div><div class="kpi4 ch"><b>' + p2(ANC) + '</b><small>Actas no conformes (ANC)</small></div></div></section>' +
+      '<section class="card"><div class="total-c"><div><small class="t">Total de intervenciones (AC+ANC)</small><small>' + (aMano ? 'Suma de lo que escribes abajo.' : 'Suma de ' + h.length + ' corte(s) enviados.') + '</small></div><b id="tK1">' + p2(AC + ANC) + '</b></div><div class="dos" style="gap:8px"><div class="kpi4 ch"><b id="tK2">' + p2(AC) + '</b><small>Actas conformes (AC)</small></div><div class="kpi4 ch"><b id="tK3">' + p2(ANC) + '</b><small>Actas no conformes (ANC)</small></div></div></section>' +
+      (aMano ? totalesAMano(h, CAN_IC, CAN_AC, 'Actas conformes (AC)', 'Actas no conformes (ANC)') : '') +
       '<section class="card"><h2 style="margin-bottom:12px">Hora de término</h2>' + tileCambiar('tHF', 'Hora de término', c.hFin) + '<p class="ayuda">Sale del reporte inicial. Cámbiala si el operativo terminó a otra hora.</p></section>' +
       '<section class="card"><div class="u-head"><h2>Rutas fiscalizadas</h2>' + tag('info', p2(c.rutas.length)) + '</div><p class="pg">Marca las rutas que fiscalizaste en el turno.</p><div class="obs-ops" id="tRutas">' + lista.map(r => '<button type="button" data-ruta="' + esc(r) + '" class="' + (c.rutas.indexOf(r) >= 0 ? 'on' : '') + '">' + esc(r) + '</button>').join('') + '</div></section>' +
       '<section class="card"><h2>Medidas preventivas</h2>' + cantidad('tPla', 'Retención de placas', c.retPla) + cantidad('tLic', 'Retención de licencias de conducir', c.retLic) + '</section>' +
@@ -3649,7 +3784,8 @@
       c.cods = [...cods.querySelectorAll('.cod')].map(r => ({ c: r.querySelector('.cc').value.trim(), n: Math.max(1, parseInt(r.querySelector('.cn').value, 10) || 1) }));
       if (!c.cods.length) c.cods = [{ c: '', n: 1 }];
       c.rutas = [...app.querySelectorAll('[data-ruta].on')].map(b => b.dataset.ruta);
-      const tt = canTurno(); tt.cierre = c; guardarCan(tt);
+      if (aMano) { leerTotales(h, CAN_ALL, c.hFin); const T = totalesCan(h, c); $('tK1').textContent = p2(T.AC + T.ANC); $('tK2').textContent = p2(T.AC); $('tK3').textContent = p2(T.ANC); }
+      const tt = canTurno(); tt.cierre = c; if (aMano) tt.horas = h; guardarCan(tt);
     };
     app.querySelector('main').addEventListener('input', leerT);
     app.querySelectorAll('[data-ruta]').forEach(b => b.onclick = () => { b.classList.toggle('on'); leerT(); const tg = app.querySelector('#tRutas').parentNode.querySelector('.tag'); if (tg) tg.textContent = p2(c.rutas.length); });
@@ -3738,8 +3874,13 @@
     } else if (PUBLICAS.indexOf(ruta) >= 0 || ruta === 'pendiente' || !V[ruta]) {
       const d = pendienteAdmin || 'inicio'; pendienteAdmin = null; return ir(d);
     }
+    // Primer ingreso: antes de usar la app se aceptan los términos. Sin señal no se detiene el trabajo: se pide al volver la conexión.
+    const porAceptar = !!(token && usuario && usuario.estado === 'habilitado' && acc() && acc().faltaTerminos && navigator.onLine);
+    if (porAceptar && ruta !== 'condiciones') return ir('condiciones');
+    if (!porAceptar && ruta === 'condiciones') return ir('inicio');
     if (ruta === 'admin') pendienteAdmin = null;
     if (token && usuario && RUTA_FUNC(ruta) && !puede(RUTA_FUNC(ruta))) { toast('Ese apartado no está habilitado para ti.'); return ir('inicio'); }
+    if (FUNC_RUTA[ruta] && !libre(FUNC_RUTA[ruta])) { toast(NO_MODO); const ap = apartadoDe(ruta); return ir(ap ? rutaOp(ap) : 'inicio'); }
     if (token && usuario && usuario.estado === 'habilitado') {
       const op = operativoActivo(), ap = apartadoDe(ruta);
       if (op && ap && ap !== op) { toast('Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.'); return ir(rutaOp(op)); }
@@ -3765,17 +3906,18 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir); } });
   const red = () => document.querySelectorAll('[data-red]').forEach(p => { p.innerHTML = redHTML(); p.classList.toggle('off', !navigator.onLine); });
   addEventListener('online', () => { red(); refrescar(); subirHistorial(); });
-  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion); }); addEventListener('offline', red);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (Date.now() - ultimoYo > 600000) refrescar(); else syncGrupo().then(revisarInvitacion); } }); addEventListener('offline', red);
   addEventListener('hashchange', render);
 
   // Al abrir: la sesión sigue abierta; se actualizan los datos si hay señal.
+  let ultimoYo = 0;
   async function refrescar() {
     if (!token || !navigator.onLine || !CFG.API_URL) return;
     try {
       const r = await api('yo', { token });
-      const antes = usuario && usuario.estado;
+      const antes = usuario && usuario.estado, accAntes = JSON.stringify(acc()); ultimoYo = Date.now();
       setSesion(token, r.usuario); ponerCharlas(r.charlas);
-      if (antes !== r.usuario.estado) render();
+      if (antes !== r.usuario.estado || accAntes !== JSON.stringify(acc())) render();
       if (r.usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion);
     } catch (e) { if (!token) render(); }
   }

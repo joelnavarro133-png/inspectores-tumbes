@@ -443,3 +443,9 @@ body:has(.pie.sobre-nav) .toast, body:has(.pie.sobre-nav) .enviado { bottom: cal
 .tipo-p > i { display: block; height: 8px; margin-top: 3px; border-radius: 0 4px 4px 0; background: var(--linea); overflow: hidden; } .tipo-p u { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--verde); transform-origin: left; } .tipo-p.x u { background: var(--rojo); }
 .mas-p { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.45,0,.2,1); } .mas-p > div { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility .3s; } .mas-p.ab { grid-template-rows: 1fr; } .mas-p.ab > div { visibility: visible; }
 .top.montado + main > .aviso-corte { position: relative; margin: -24px 0 14px; } .aviso-corte + .resumen, .aviso-corte + .giro3 { margin-top: 0; }
+/* Control de acceso */
+button.card.menu { width: 100%; border: 0; text-align: left; } .menu.acc { width: 100%; border: 0; border-radius: 18px; background: var(--fondo); text-align: left; }
+.fecha-g { font-size: 28px; line-height: 34px; font-weight: 800; color: var(--noche); letter-spacing: -.5px; margin: 2px 0 4px; }
+.acepta { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0 0; font-size: 14px; line-height: 20px; cursor: pointer; } .acepta input { width: 24px; height: 24px; margin: 0; accent-color: var(--accion); flex: none; }
+.terminos { padding-left: 22px; } .terminos li { font-size: 14px; line-height: 21px; margin: 0 0 10px; }
+.seg-acc { margin-bottom: 16px; } .seg-acc button:not(.on) { background: #fff; } .seg-acc button:disabled, .interruptor input:disabled + i { opacity: .5; }
