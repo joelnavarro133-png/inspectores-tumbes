@@ -2,7 +2,7 @@
 // Los días, las fechas, las funciones de cada modo y los datos del responsable salen de lo que configura el administrador.
 // Si cambias estos textos, sube TERMINOS_VERSION en el servidor para que la app vuelva a pedir la aceptación.
 window.IA_ACCESO = (function () {
-  const NOMBRES = { foto: 'la lectura de actas en foto o PDF', veh: 'el reporte por vehículo', form: 'el formulario de Google ya lleno', hora: 'los reportes por hora', charla: 'la charla diaria', crono: 'el cronograma de terminales' };
+  const NOMBRES = { foto: 'la lectura de actas en foto o PDF', veh: 'el reporte por vehículo', form: 'el formulario de Google ya lleno', hora: 'los reportes por hora', charla: 'la charla diaria', crono: 'el cronograma de terminales', pasajes: 'el cálculo de pasajes de Terminales' };
   const unir = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l.join('');
   return {
     terminos(a, esc) {
@@ -23,14 +23,14 @@ window.IA_ACCESO = (function () {
     privacidad(a, esc) {
       return [
         ['Responsable', esc(a.responsable) + ', con domicilio en ' + esc(a.domicilio) + '. Contacto: ' + esc(a.contacto) + '.'],
-        ['Datos del usuario', 'Nombres, apellidos, código SU, teléfono, cargo, sede, foto de perfil opcional, reportes enviados y datos para las notificaciones. La ubicación solo se lee cuando el usuario toca el botón para usarla.'],
+        ['Datos del usuario', 'Nombres, apellidos, código SU, teléfono, cargo, sede, foto de perfil opcional, reportes enviados, total de pasajes de cada turno y datos para las notificaciones. La ubicación solo se lee cuando el usuario toca el botón para usarla.'],
         ['Datos de las intervenciones', 'Empresa, RUC, placa, ruta y pasajeros, además de los nombres y licencias de los conductores que figuran en las actas.'],
         ['Para qué se usan', 'Solo para crear cuentas, preparar reportes, coordinar grupos, enviar avisos y dar soporte. El paso automático al modo limitado depende solo de la fecha de ingreso y el administrador puede cambiarlo.'],
         ['No se venden ni se ceden', 'Los datos no se venden, no se usan para publicidad ni se entregan a terceros para sus propios fines, salvo obligación legal.'],
         ['Quién puede verlos', 'El administrador ve las cuentas y los reportes. Los usuarios habilitados ven el nombre, código SU, teléfono y foto de sus compañeros. El responsable de un grupo ve las intervenciones de su equipo.'],
         ['Servicios que intervienen', 'Los datos se guardan en Google Sheets. Las fotos de actas se leen con Google Drive y la copia temporal se elimina al terminar. Las notificaciones usan Firebase, de Google. Estos servidores pueden estar fuera del Perú.'],
         ['Envíos que hace el usuario', 'Cuando el usuario envía un reporte por WhatsApp o abre y envía el formulario de Google, los datos llegan a esos servicios y a quienes él elija o administren el formulario.'],
-        ['Conservación', 'Los datos se guardan mientras la cuenta esté activa. Si se cancela, la app borra la cuenta, la foto y los reportes a los ' + a.plazo + ' meses. No se borran los reportes de compañeros que mencionan al usuario, lo que ya se envió por WhatsApp o por el formulario, ni lo guardado en su propio celular.'],
+        ['Conservación', 'Los datos se guardan mientras la cuenta esté activa. Si se cancela, la app borra la cuenta, la foto, los reportes y los pasajes a los ' + a.plazo + ' meses. No se borran los reportes de compañeros que mencionan al usuario, lo que ya se envió por WhatsApp o por el formulario, ni lo guardado en su propio celular.'],
         ['Si no se entregan los datos', 'Los datos de la cuenta son necesarios para usar la app. La foto y la ubicación son opcionales.'],
         ['Derechos', 'El usuario y los conductores pueden pedir información, acceso, corrección, eliminación u oposición escribiendo a ' + esc(a.contacto) + '. Los plazos de respuesta son 8 días hábiles para información, 20 para acceso y 10 para corrección, eliminación u oposición. También pueden acudir a la Autoridad Nacional de Protección de Datos Personales.']
       ];
