@@ -869,6 +869,9 @@
   const H_LUGAR = { 'PP CANCAS': ['PP Cancas', 'can'], 'PP. CEBAF': ['PP. CEBAF', 'ceb'], 'TERMINALES CERCANOS': ['Terminales cercanos', 'ter'], 'TERMINALES LEJANOS': ['Terminales lejanos', 'ter'], TERMINALES: ['Terminales', 'ter'], OFICINA: ['Oficina', 'ofi'] };
   const hLugar = l => (H_LUGAR[l] || [l])[0], hColor = l => (H_LUGAR[l] || ['', 'otr'])[1];
   const H_MOT = [['feriado', 'Compensación por feriado'], ['extras', 'Compensación de horas extras'], ['informe', 'Compensación por informe'], ['vacaciones', 'Vacaciones'], ['medico', 'Descanso médico'], ['licencia', 'Licencia'], ['permiso', 'Permiso'], ['descanso', 'Era un descanso más']], hMot = t => (H_MOT.find(m => m[0] === t) || ['', ''])[1];
+  const H_REG = { general: ['Régimen general', 'Dos descansos por semana y horas con traslado.'], '8x6': ['Régimen 8x6', '8 días de trabajo por 6 de descanso. El turno en Cancas cuenta 11 h fijas.'], sin_traslado: ['Sin traslado', 'Las horas de recojo y retorno no se cuentan.'] };
+  // Va en toda ventana donde el inspector registra algo
+  const H_RESP = '<p class="mh-resp">' + ico('info', 18) + '<span>Se registra de inmediato, sin revisión. Tú respondes por que el dato sea correcto: tus totales se calculan con lo que ingresas aquí.</span></p>';
   const H_SEM = { informe: ['nota', 'Compensación por informe', 'Número de informe y horas'], capacitacion: ['tarea', 'Compensación por capacitación', 'Qué capacitación y cuántas horas'], programada: ['calendario', 'No tengo compensación pendiente; cumplí el horario asignado', ''] };
   let hv = 'dia', hDia = '', hMes = '', hSemana = '', hModelo = null, hCarga = false, hError = '';
 
@@ -886,22 +889,29 @@
       else if (m.tipo === 'extras') c('HORAS_EXTRAS'); else if (m.tipo === 'informe') c('INFORME'); else if (m.tipo === 'medico') c('DESCANSO_MEDICO');
       else if (m.tipo === 'licencia') c('LICENCIA'); else if (m.tipo === 'permiso') c('LICENCIA', { detalle: '[PS] Permiso' });
     });
-    const motor = window.IAMotor({ hoyISO: hHoy(), trabajador: { codigo: usuario.su, nombre: nombreCompleto(usuario) }, reglas: [], feriados: FER, diasPublicados: Object.keys(pub), vacaciones: vac, compensaciones: comp,
+    // Cada régimen rige desde su fecha hasta el día anterior al siguiente. Valores del sistema administrativo.
+    const regs = (d.regimenes || []).map((r, i, l) => Object.assign({ hasta: l[i + 1] ? hMas(l[i + 1].desde, -1) : '2099-12-31' }, r)), reg = f => { const r = regs.find(x => f >= x.desde && f <= x.hasta); return r ? r.regimen : 'general'; };
+    // El motor aplica las alertas de 8x6 desde la primera fecha en adelante. Por eso se audita también sin ese nombre y a cada fecha se le toman las alertas de su régimen.
+    const reglas = con8x6 => regs.filter(r => r.regimen !== 'general').map(r => r.regimen === '8x6' ? { regimen: con8x6 ? 'REGIMEN_8X6' : 'HORAS_8X6', punto: 'PP CANCAS', horasFijas: 11, sinTraslado: true, descuentaRefrigerio: true, desde: r.desde, hasta: r.hasta } : { regimen: 'SIN_TRASLADO', punto: 'TODOS', sinTraslado: true, descuentaRefrigerio: true, desde: r.desde, hasta: r.hasta });
+    const crear = con8x6 => window.IAMotor({ hoyISO: hHoy(), trabajador: { codigo: usuario.su, nombre: nombreCompleto(usuario) }, reglas: reglas(con8x6), feriados: FER, diasPublicados: Object.keys(pub), vacaciones: vac, compensaciones: comp,
       // En Cancas el motor descuenta 1 h de refrigerio
       turnos: con.map((t, i) => ({ fila: i, fecha: t.fecha, punto: t.lugar, detalle: t.lugar, turno: t.inicio, recojo: t.recojo || t.inicio, inicio: t.inicio, fin: t.fin, retorno: t.retorno || t.fin, descRef: t.lugar === 'PP CANCAS' ? 1 : 0, obs: t.nota })) });
-    const meses = {}, semanas = {}, M = hModelo = { de: d.leido, hoy: hHoy(), motor, d, mot, pub };
+    const motor = crear(true), hay8 = regs.some(r => r.regimen === '8x6'), general = hay8 ? crear(false) : motor;
+    const meses = {}, semanas = {}, M = hModelo = { de: d.leido, hoy: hHoy(), motor, d, mot, pub, reg };
+    M.alertas = ym => hay8 ? general.auditar({ mes: ym }).alertas.filter(a => reg(a.hasta) !== '8x6').concat(motor.auditar({ mes: ym }).alertas.filter(a => reg(a.hasta) === '8x6')) : motor.auditar({ mes: ym }).alertas;
     M.mes = ym => meses[ym] || (meses[ym] = motor.mes(ym));
     // Un día: turno, motivo, feriado (antes que descanso), descanso, pide (tercer descanso), sinmi (publicado sin tu nombre) o sinpub
     M.semana = lun => {
       if (semanas[lun]) return semanas[lun];
+      // En 8x6 los descansos van seguidos y hay semanas cortas por diseño: no se pide motivo
       let libres = 0; const dias = [0, 1, 2, 3, 4, 5, 6].map(k => {
         const f = hMas(lun, k), x = M.mes(f.slice(0, 7)).dias[+f.slice(8) - 1], m = mot[f];
-        const e = x.turnos.length ? 'turno' : m && m.tipo !== 'descanso' ? 'motivo' : FER[f] && pub[f] ? 'feriado' : pub[f] ? (++libres > 2 && !m ? 'pide' : 'descanso') : sinMi[f] ? 'sinmi' : 'sinpub';
+        const e = x.turnos.length ? 'turno' : m && m.tipo !== 'descanso' ? 'motivo' : FER[f] && pub[f] ? 'feriado' : pub[f] ? (++libres > 2 && !m && reg(f) !== '8x6' ? 'pide' : 'descanso') : sinMi[f] ? 'sinmi' : 'sinpub';
         return { fecha: f, estado: e, turnos: x.turnos, horas: x.horas, motivo: m, feriado: FER[f] || '' };
       });
       const s = M.mes(dias[0].fecha.slice(0, 7)).semanas.concat(M.mes(dias[6].fecha.slice(0, 7)).semanas).find(q => q.lunes === lun) || { horas: 0, tope: 48, exceso: 0, horasCompensacion: 0 };
       const extra = d.semanas[lun] || [], mas = extra.reduce((n, q) => n + q.horas, 0), falta = Math.max(0, Math.round((s.tope - s.horas - mas) * 100) / 100);
-      const entera = dias.every(q => pub[q.fecha]) && !dias.some(q => q.estado === 'pide' || q.estado === 'feriado' || (q.motivo && /^(vacaciones|medico|licencia|permiso)$/.test(q.motivo.tipo)));
+      const entera = dias.every(q => pub[q.fecha] && reg(q.fecha) !== '8x6') && !dias.some(q => q.estado === 'pide' || q.estado === 'feriado' || (q.motivo && /^(vacaciones|medico|licencia|permiso)$/.test(q.motivo.tipo)));
       return semanas[lun] = { lunes: lun, dias, horas: s.horas, tope: s.tope, exceso: s.exceso, comp: s.horasCompensacion, extra, mas, falta, programada: extra.some(q => q.tipo === 'programada'), pregunta: entera && s.horas > 0 && falta > 0 && !extra.some(q => q.tipo === 'programada') };
     };
     M.dia = f => M.semana(hLunes(f)).dias[hSem(f)];
@@ -909,7 +919,7 @@
   }
   async function traerHorario() {
     if (hCarga) return; hCarga = true;
-    try { const r = await api('miHorario', { token }); guardar('horario', { turnos: r.turnos, sinMi: r.sinMi, motivos: r.motivos, semanas: r.semanas, leido: Date.now() }); hModelo = null; hError = ''; }
+    try { const r = await api('miHorario', { token }); guardar('horario', { turnos: r.turnos, sinMi: r.sinMi, motivos: r.motivos, semanas: r.semanas, regimenes: r.regimenes || [], leido: Date.now() }); hModelo = null; hError = ''; }
     catch (e) { hError = /desconocida/i.test(e.message) ? 'El administrador todavía no activa esta función.' : e.message; }
     finally { hCarga = false; }
   }
@@ -948,10 +958,10 @@
     if (x.estado === 'pide') return con ? hSimple(et, f, 'Tercer descanso de la semana', 'Indica si fue una compensación, una licencia u otro motivo.', '<button class="btn chico" style="margin-top:12px" data-hmot="' + f + '">Indicar motivo</button>') : hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.');
     if (x.estado === 'motivo') return hSimple(et, f, hMot(x.motivo.tipo), (x.motivo.feriado ? 'Compensa el feriado del ' + hCorta(x.motivo.feriado) + ' con ' + hN(x.motivo.horas) + ' h. ' : '') + 'Registrado por ti.', motB('Cambiar motivo'));
     return x.turnos.map(t => {
-      const g = M.motor.desglosarTurno(Object.assign({}, t, { descRef: t.refrigerio })), min = v => +v.slice(0, 2) * 60 + +v.slice(3), dif = (a, b) => ((min(b) - min(a)) % 1440 + 1440) % 1440 / 60, ida = dif(t.recojo, t.inicio), vuelta = dif(t.fin, t.retorno), tot = g.turno + g.traslado, w = v => v / tot * 100 + '%', cuadra = g.total === t.horas;
+      const g = M.motor.desglosarTurno(Object.assign({}, t, { descRef: t.refrigerio })), min = v => +v.slice(0, 2) * 60 + +v.slice(3), dif = (a, b) => ((min(b) - min(a)) % 1440 + 1440) % 1440 / 60, ida = dif(t.recojo, t.inicio), vuelta = dif(t.fin, t.retorno), tot = g.turno + g.traslado, st = t.sinTraslado && !t.horasFijas, w = v => v / tot * 100 + '%', cuadra = st || (!t.horasFijas && g.total === t.horas);
       return '<section class="card">' + et + '<p>' + hTit(hLarga(f)) + '</p><h2 class="mh-gr">' + esc(hLugar(t.detalle)) + '</h2><div class="mh-hora">' + t.inicio + ' a ' + t.fin + '</div>' + (t.fin <= t.inicio ? '<p>Termina el día siguiente</p>' : '') + (t.obs ? '<p>' + esc(hTit(t.obs.toLowerCase())) + '</p>' : '') +
         '<div class="mh-linea"><i class="tr" style="width:' + w(ida) + '"></i><i class="tu" style="width:' + w(g.turno) + '"></i><i class="tr" style="width:' + w(vuelta) + '"></i></div><div class="mh-ley">' + (g.traslado ? '<span><b class="tr"></b>' + (ida ? 'Recojo ' + t.recojo : '') + (ida && vuelta ? ', ' : '') + (vuelta ? 'retorno ' + t.retorno : '') + '</span>' : '') + '<span><b class="tu"></b>Turno</span></div>' +
-        (con ? '<div class="mh-cuenta">' + (cuadra ? '<div><span>Turno</span><span>' + hN(g.turno) + ' h</span></div>' + (g.traslado ? '<div><span>Traslado de ida y vuelta</span><span>+ ' + hN(g.traslado) + ' h</span></div>' : '') + (g.refrigerio ? '<div><span>Refrigerio</span><span>− ' + hN(g.refrigerio) + ' h</span></div>' : '') : '<div><span>' + esc(t.explicacion) + '</span></div>') + '<div class="tot"><span>Horas programadas</span><span>' + hN(t.horas) + ' h</span></div></div>' : '') + '</section>';
+        (con ? '<div class="mh-cuenta">' + (cuadra ? '<div><span>Turno</span><span>' + hN(g.turno) + ' h</span></div>' + (g.traslado ? '<div><span>Traslado de ida y vuelta</span><span>' + (st ? 'No se cuenta' : '+ ' + hN(g.traslado) + ' h') + '</span></div>' : '') + (g.refrigerio ? '<div><span>Refrigerio</span><span>− ' + hN(g.refrigerio) + ' h</span></div>' : '') : '<div><span>' + esc(t.explicacion) + '</span></div>') + '<div class="tot"><span>Horas programadas</span><span>' + hN(t.horas) + ' h</span></div></div>' : '') + '</section>';
     }).join('');
   }
   function hVerDia(M) {
@@ -986,13 +996,13 @@
   }
   function hVerHoras(M) {
     const r = M.mes(hMes), h = hHoy(), fin = r.dias[r.dias.length - 1].fecha, sem = []; for (let l = hLunes(hMes + '-01'); l <= fin; l = hMas(l, 7)) sem.push(M.semana(l));
-    const al = M.motor.auditar({ mes: hMes }).alertas.filter(a => !/^FERIADO/.test(a.codigo)), pide = sem.flatMap(s => s.dias).filter(x => x.estado === 'pide' && x.fecha.slice(0, 7) === hMes), menos = sem.filter(s => s.pregunta);
+    const al = M.alertas(hMes).filter(a => !/^FERIADO/.test(a.codigo)), pide = sem.flatMap(s => s.dias).filter(x => x.estado === 'pide' && x.fecha.slice(0, 7) === hMes), menos = sem.filter(s => s.pregunta);
     const fer = M.motor.feriados().filter(f => f.porCompensar > 0 && (f.fecha.slice(0, 7) === hMes || f.diasRestantes >= 0));
     const it = (c, a, b, bt) => '<div class="mh-al ' + c + '"><i></i><div><b>' + a + '</b><p>' + b + '</p></div>' + (bt || '') + '</div>';
     const l = menos.map(s => it('a', 'Semana con menos de ' + hN(s.tope) + ' h', 'Del ' + hCorta(s.lunes) + ' al ' + hCorta(hMas(s.lunes, 6)) + ': faltan ' + hN(s.falta) + ' h.', '<button class="btn-mini" data-hsem="' + s.lunes + '">Indicar</button>')).concat(
       pide.map(x => it('a', 'Más de 2 descansos en la semana', 'Falta el motivo del ' + hLarga(x.fecha) + '.', '<button class="btn-mini" data-hmot="' + x.fecha + '">Indicar</button>')),
       al.map(a => it(a.nivel === 'ALTA' ? 'r' : 'a', esc(a.titulo), esc(a.explicacion) + (a.codigo === 'EXCESO_SEMANAL' || a.codigo === 'DATO_POR_REVISAR' ? '' : ' Corresponde ' + esc(a.esperado) + ' y figura ' + esc(a.real) + '.'))));
-    return hNavMes() + '<section class="card"><h2>Tus horas programadas</h2>' + hTotales(r.totales) + '</section><section class="card"><h2>Lo que conviene revisar</h2>' + (l.length ? l.join('') : it('', 'Todo en orden', 'No hay nada por revisar con los días publicados.')) + '</section>' +
+    return hNavMes() + '<section class="card"><h2>Tus horas programadas</h2>' + hTotales(r.totales) + (() => { const f = r.dias[r.dias.length - 1].fecha, ult = (M.d.regimenes || []).filter(x => x.desde <= f).pop(); return ult && (ult.regimen !== 'general' || ult.desde.slice(0, 7) === hMes) ? '<p style="margin-top:12px"><b>' + H_REG[ult.regimen][0] + '</b> desde el ' + hDmy(ult.desde) + '. ' + H_REG[ult.regimen][1] + '</p>' : ''; })() + '</section><section class="card"><h2>Lo que conviene revisar</h2>' + (l.length ? l.join('') : it('', 'Todo en orden', 'No hay nada por revisar con los días publicados.')) + '</section>' +
       (fer.length ? '<section class="card"><h2>Feriados con turno por compensar</h2>' + fer.map(f => { const v = f.diasRestantes < 0; return it(v ? 'r' : f.estado === 'POR_VENCER' ? 'a' : '', esc(f.nombre) + ', ' + hCorta(f.fecha), hN(f.horas) + ' h programadas' + (f.compensadas ? ', ' + hN(f.compensadas) + ' h ya compensadas' : '') + '. ' + (f.aunNoOcurre ? 'Podrás compensarlas hasta el ' + hCorta(f.fechaLimite) + '.' : v ? 'El plazo venció el ' + hCorta(f.fechaLimite) + ' con ' + hN(f.porCompensar) + ' h sin compensar.' : 'Quedan ' + hN(f.porCompensar) + ' h hasta el ' + hCorta(f.fechaLimite) + ' (' + (f.diasRestantes === 1 ? '1 día' : f.diasRestantes + ' días') + ').')); }).join('') + '</section>' : '') +
       '<p class="ayuda c">Son horas programadas según el horario publicado. La app no registra tu hora real de ingreso ni de salida.</p>';
   }
@@ -1025,7 +1035,7 @@
     const M = horarioModelo(), act = M.d.motivos[f] || {}; let el = act.tipo || '', fer = act.feriado || '';
     // Lo que ya estaba usado en este mismo día vuelve a quedar disponible
     const lista = M.motor.feriados().map(x => ({ fecha: x.fecha, limite: x.fechaLimite, saldo: Math.round((x.porCompensar + (act.feriado === x.fecha ? act.horas : 0)) * 100) / 100 })).filter(x => x.saldo > 0 && x.fecha < f);
-    const w = ventana('<h3>¿Qué pasó el ' + H_DIAS[hSem(f)] + ' ' + +f.slice(8) + '?</h3><p class="ayuda">Elige el motivo de este día sin turno.</p><div id="hmL"></div><button class="btn" id="hmOk">Guardar</button>');
+    const w = ventana('<h3>¿Qué pasó el ' + H_DIAS[hSem(f)] + ' ' + +f.slice(8) + '?</h3><p class="ayuda">Elige el motivo de este día sin turno.</p><div id="hmL"></div>' + H_RESP + '<button class="btn" id="hmOk">Guardar</button>');
     const pinta = nuevo => {
       w.querySelector('#hmL').innerHTML = H_MOT.map(m => hOp(m[0], el === m[0], m[1]) + (m[0] === 'feriado' && el === 'feriado' ? '<div class="mh-sub">' + (lista.length ? lista.map(x => '<button type="button" class="mh-op' + (fer === x.fecha ? ' on' : '') + '" data-fer="' + x.fecha + '"><span>' + hCorta(x.fecha) + '<small>Vence el ' + hCorta(x.limite) + (f > x.limite ? ', ya estaba vencido' : '') + '. Se usan ' + hN(Math.min(8, x.saldo)) + ' h de ' + hN(x.saldo) + '</small></span></button>').join('') : '<p class="ayuda">No tienes un feriado anterior con turno y horas por compensar en la app.</p>') + '</div>' : '')).join('');
       w.querySelector('#hmOk').disabled = !el || (el === 'feriado' && !fer);
@@ -1051,7 +1061,7 @@
       w.querySelector('#hsC').innerHTML = (listo() ? '<h3>Motivos de la semana</h3><p class="ayuda">Quita uno si quieres cambiarlo.</p>' : '<h3>¿A qué corresponden las ' + hN(falta()) + ' h?</h3><p class="ayuda">Si un motivo no completa las horas, después puedes agregar otro.</p>') +
         l.map((q, i) => '<div class="mh-reg"><i class="' + (q.tipo === 'programada' ? 'prog' : q.tipo) + '"></i><span>' + (q.tipo === 'programada' ? H_SEM.programada[1] : esc(q.detalle) + '<small>' + H_SEM[q.tipo][1] + ', ' + hN(q.horas) + '&nbsp;h</small>') + '</span><button type="button" class="btn-mini rojo" data-hq="' + i + '">Quitar</button></div>').join('') +
         (listo() ? '' : Object.keys(H_SEM).map(k => hOp(k, el === k, H_SEM[k][1], H_SEM[k][2], H_SEM[k][0]) + (el === k && k !== 'programada' ? form() : '')).join('')) +
-        (listo() ? '<button class="btn" data-cerrar>Listo</button>' : '<button class="btn" id="hsOk"' + (el === 'programada' || (el && det.trim() && h > 0) ? '' : ' disabled') + '>Guardar</button>');
+        (listo() ? '<button class="btn" data-cerrar>Listo</button>' : H_RESP + '<button class="btn" id="hsOk"' + (el === 'programada' || (el && det.trim() && h > 0) ? '' : ' disabled') + '>Guardar</button>');
       const ok = w.querySelector('#hsOk'), i = w.querySelector('#hsD');
       if (i) i.oninput = () => { det = i.value; ok.disabled = !det.trim(); };
       w.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { if (el === b.dataset.op) return; el = b.dataset.op; det = ''; h = falta(); pinta(); const f = w.querySelector('.mh-f'); if (f) mover(f, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], 240); });
@@ -1065,11 +1075,11 @@
 
   // ---------- Panel: horarios. Subir la imagen, revisar lo leído y publicar ----------
   // hz.grupos: [{ lugar, recojo, inicio, fin, retorno, ok, gente: [{ leido, nombre, nota, u, nivel }] }]
-  let hz = { paso: '' }, hzDias = null, hzError = '';
+  let hz = { paso: '' }, hzDias = null, hzReg = null, hzError = '';
   const hzCuentas = () => ADM.usuarios.filter(u => u.estado === 'habilitado'), hzCap = s => String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
   const hzVeces = su => hz.grupos.reduce((n, g) => n + g.gente.filter(p => p.u && p.u.su === su).length, 0);
   const hzDudaP = p => p.nivel === 'vacio' ? 'vacio' : p.nivel === 'duda' ? 'duda' : p.u && !p.doble && hzVeces(p.u.su) > 1 ? 'doble' : '', hzDudaG = g => g.lugar && (!g.inicio || !g.fin) ? 'Falta completar las horas.' : g.ok ? '' : window.IAHorario.dudaGrupo(g);
-  async function hzTraer(m) { try { hzDias = (await api('adminHorario', { token })).dias; hzError = ''; } catch (e) { hzError = /desconocida/i.test(e.message) ? 'Para publicar horarios falta actualizar el Apps Script de tu Google Sheets.' : e.message; } if (m.isConnected && admPest === 'horarios' && !hz.paso) pintarHorarios(m); }
+  async function hzTraer(m) { try { const r = await api('adminHorario', { token }); hzDias = r.dias; hzReg = r.regimenes || []; hzError = ''; } catch (e) { hzError = /desconocida/i.test(e.message) ? 'Para publicar horarios falta actualizar el Apps Script de tu Google Sheets.' : e.message; } if (m.isConnected && admPest === 'horarios' && !hz.paso) pintarHorarios(m); }
   async function hzLeer(m, file) {
     if (!navigator.onLine) return toast('Para leer la imagen necesitas señal.');
     if (hz.img) URL.revokeObjectURL(hz.img);
@@ -1099,10 +1109,35 @@
     if (hz.paso === 'revisar') return hzRevisar(m, nuevo);
     const h = hHoy();
     m.innerHTML = (hzError ? aviso('pend', 'info', esc(hzError)) : '') + '<section class="card"><h2>Publicar un horario</h2><p>Sube la captura que te envían, con un solo día y sus tres columnas: lugar, personal y horario. La app la lee, tú confirmas y recién entonces la ven los inspectores.</p><button class="btn" id="hzSube"' + (hzDias ? '' : ' disabled') + '>' + ico('camara', 22) + 'Subir imagen</button><input id="hzF" type="file" accept="image/*" hidden></section>' +
-      '<h2 class="sec-h sec-f">Horarios publicados</h2>' + (hzDias ? (hzDias.length ? hzDias.map(d => '<div class="card"><div class="u-head"><b>' + hTit(hLarga(d.fecha)) + '</b>' + (d.fecha === h ? tag('ok', 'Hoy') : d.fecha > h ? tag('info', 'Próximo') : '') + '</div><div class="pie-e"><span class="u-sub">' + d.personas + (d.personas === 1 ? ' persona, ' : ' personas, ') + d.conTurno + ' con turno' + (d.sinCuenta ? ', ' + d.sinCuenta + ' sin cuenta' : '') + '</span><button class="btn-mini rojo" data-hzq="' + d.fecha + '">Quitar</button></div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios publicados.')) : hzError ? '' : '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>');
+      (hzReg ? hzTarjetaReg() : '') + '<h2 class="sec-h sec-f">Horarios publicados</h2>' + (hzDias ? (hzDias.length ? hzDias.map(d => '<div class="card"><div class="u-head"><b>' + hTit(hLarga(d.fecha)) + '</b>' + (d.fecha === h ? tag('ok', 'Hoy') : d.fecha > h ? tag('info', 'Próximo') : '') + '</div><div class="pie-e"><span class="u-sub">' + d.personas + (d.personas === 1 ? ' persona, ' : ' personas, ') + d.conTurno + ' con turno' + (d.sinCuenta ? ', ' + d.sinCuenta + ' sin cuenta' : '') + '</span><button class="btn-mini rojo" data-hzq="' + d.fecha + '">Quitar</button></div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios publicados.')) : hzError ? '' : '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>');
     $('hzSube').onclick = () => { $('hzF').value = ''; $('hzF').click(); }; $('hzF').onchange = () => { if ($('hzF').files[0]) hzLeer(m, $('hzF').files[0]); };
     m.querySelectorAll('[data-hzq]').forEach(b => b.onclick = () => ventana(cabHoja('basura', '¿Quitar el horario del ' + hCorta(b.dataset.hzq) + '?', 'Los inspectores dejarán de ver ese día. Puedes volver a subir la imagen.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Volver</button><button class="btn peligro" id="hzSi">Quitar</button></div>', w => { w.querySelector('#hzSi').onclick = e => conCarga(e.currentTarget, async () => { hzDias = (await api('adminHorarioQuitar', { token, fecha: b.dataset.hzq })).dias; w.remove(); toast('Horario quitado.'); pintarHorarios(m); }); }));
+    m.querySelectorAll('[data-hzr]').forEach(b => b.onclick = () => hzRegimen(m, b.dataset.hzr));
     if (!hzDias && !hzError) hzTraer(m);
+  }
+  // ---------- Régimen de cada inspector, con la fecha desde la que rige ----------
+  const hzDeReg = su => hzReg.filter(r => r.su === su), hzHoyReg = su => hzDeReg(su).filter(r => r.desde <= hHoy()).pop() || { regimen: 'general' };
+  function hzTarjetaReg() {
+    const l = ADM.usuarios.filter(u => u.estado !== 'deshabilitado' && hzDeReg(u.su).some((r, i, a) => r.regimen !== 'general' && (!a[i + 1] || a[i + 1].desde > hHoy()))).sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es'));
+    return '<section class="card"><h2>Regímenes especiales</h2><p>Quien no figura aquí está en el régimen general.</p>' + l.map(u => { const r = hzHoyReg(u.su), prox = hzDeReg(u.su).find(x => x.desde > hHoy()); return '<div class="mh-reg"><span>' + esc(nombreCompleto(u)) + '<small>' + H_REG[r.regimen][0] + (r.desde ? ' desde el ' + hDmy(r.desde) : '') + (prox ? '. Pasa a ' + H_REG[prox.regimen][0].toLowerCase() + ' el ' + hDmy(prox.desde) : '') + '</small></span><button class="btn-mini" data-hzr="' + esc(u.su) + '">Cambiar</button></div>'; }).join('') + '<button class="btn suave" data-hzr="">Agregar inspector</button></section>';
+  }
+  function hzRegimen(m, su) {
+    const us = ADM.usuarios.filter(u => u.estado !== 'deshabilitado').sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')); let el = su ? hzHoyReg(su).regimen : '';
+    const w = ventana('<h3>Régimen de trabajo</h3>' + campo('hrU', 'Inspector', '<select id="hrU"' + (su ? ' disabled' : '') + '><option value="">Elige</option>' + us.map(u => '<option value="' + esc(u.su) + '"' + (u.su === su ? ' selected' : '') + '>' + esc(u.apellidos + ', ' + u.nombres) + '</option>').join('') + '</select>', null, true) + '<div id="hrH"></div><div id="hrL"></div>' + campo('hrD', 'Rige desde', ov('hrD', 'date', hHoy() < '2027-01-01' ? '2027-01-01' : hHoy()), null, true) + '<p class="ayuda">Los días anteriores a esta fecha se siguen calculando con el régimen que tenían.</p><button class="btn" id="hrOk">Guardar</button>');
+    const guarda = async (d, msj) => { hzReg = (await api('adminRegimen', Object.assign({ token }, d))).regimenes; const y = leer('horario'); if (y) guardar('horario', Object.assign(y, { leido: 0 })); hModelo = null; vibrar(12); toast(msj); pintarHorarios(m); };
+    const pinta = nuevo => {
+      const s = val('hrU'), hist = s ? hzDeReg(s) : [];
+      w.querySelector('#hrH').innerHTML = hist.slice().reverse().map(r => '<div class="mh-reg"><span>' + H_REG[r.regimen][0] + '<small>Desde el ' + hDmy(r.desde) + '</small></span><button type="button" class="btn-mini rojo" data-hrq="' + r.desde + '">Quitar</button></div>').join('');
+      w.querySelector('#hrL').innerHTML = Object.keys(H_REG).map(k => hOp(k, el === k, H_REG[k][0], H_REG[k][1])).join('');
+      w.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { el = b.dataset.op; pinta(); });
+      w.querySelectorAll('[data-hrq]').forEach(b => b.onclick = () => conCarga(b, async () => { await guarda({ su: s, desde: b.dataset.hrq, regimen: '' }, 'Registro quitado.'); el = hzHoyReg(s).regimen; pinta(); }));
+      if (nuevo) hEntra(w.querySelectorAll('.mh-op, .mh-reg'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 240, 100, 50);
+    };
+    pinta(true); w.querySelector('#hrU').onchange = () => { el = val('hrU') ? hzHoyReg(val('hrU')).regimen : ''; pinta(true); };
+    w.querySelector('#hrOk').onclick = e => {
+      if (!val('hrU')) return campoErr('hrU', 'Elige al inspector.'); if (!el) return toast('Elige el régimen.'); if (!val('hrD')) return campoErr('hrD', 'Elige desde qué fecha.');
+      conCarga(e.currentTarget, async () => { await guarda({ su: val('hrU'), desde: val('hrD'), regimen: el }, 'Régimen guardado.'); w.remove(); });
+    };
   }
   function hzRevisar(m, nuevo) {
     const $ = id => document.getElementById(id), gente = hz.grupos.flatMap(g => g.gente), dudas = gente.filter(hzDudaP).length + hz.grupos.filter(hzDudaG).length + (hz.fecha ? 0 : 1), sin = gente.filter(p => p.nivel === 'sin').length, ya = hzPublicado(hz.fecha);
