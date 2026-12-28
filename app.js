@@ -101,7 +101,37 @@
   let token = leer('token');
   let registro = JSON.parse(sessionStorage.getItem('ia_registro') || 'null');
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
-  const setSesion = (t, u) => { if (!t) guardar('fotos', null); u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); };
+  // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
+  // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
+  const PERSONALES = ['historial', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto'];
+  function cambiarDueno(su) {
+    const antes = leer('dueno'); if (antes === su) return false;
+    const pendientes = (leer('historial') || []).filter(r => !r.subido);
+    if (antes) {
+      const bolsa = {};
+      PERSONALES.forEach(k => { const v = leer(k); if (v != null && k !== 'inspectores') bolsa[k] = v; guardar(k, null); });
+      delete bolsa.historial; if (pendientes.length) bolsa.historial = pendientes;
+      const b = sessionStorage.getItem('ia_borradorV'); if (b) bolsa.borradorV = b;
+      sessionStorage.removeItem('ia_borradorV');
+      guardar('aparte_' + antes, Object.keys(bolsa).length ? bolsa : null);
+    } else guardar('historial', pendientes.length ? pendientes : null);
+    guardar('dueno', su);
+    const mia = su ? leer('aparte_' + su) : null;
+    if (mia) {
+      if (mia.borradorV) sessionStorage.setItem('ia_borradorV', mia.borradorV);
+      PERSONALES.forEach(k => { if (mia[k] != null) guardar(k, mia[k]); });
+      guardar('aparte_' + su, null);
+    }
+    return !!antes || !!mia;
+  }
+  if (token && usuario && !leer('dueno')) guardar('dueno', usuario.su);
+  // Entrada con contraseña o registro: si el celular tenía datos de otra persona, la app se vuelve a cargar con los del nuevo usuario
+  function entrarComo(t, u) {
+    const recargar = cambiarDueno(u.su); setSesion(t, u);
+    if (!recargar) return ir(destino());
+    location.hash = destino(); location.reload();
+  }
+  const setSesion = (t, u) => { if (!t) guardar('fotos', null); else if (t === token) guardar('dueno', u.su); u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); };
 
   // ---------- Servidor ----------
   async function api(accion, datos) {
@@ -264,7 +294,7 @@
       if (su.length !== 6) throw new Error('Escribe los 6 dígitos de tu código SU.');
       if (!clave) throw new Error('Escribe tu contraseña.');
       const r = await api('ingresoSU', { su: 'SU' + su, clave });
-      setSesion(r.token, r.usuario); ir(destino());
+      entrarComo(r.token, r.usuario);
     });
   };
 
@@ -284,7 +314,7 @@
       fila('rCargo', 'Cargo', '<select id="rCargo">' + ['Inspector', 'Jefe de grupo'].map(c => '<option' + (d.cargo === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>') +
       fila('rSede', 'Sede o región', '<select id="rSede">' + ['Tumbes', 'Piura', 'Lima', 'Tacna'].map(c => '<option' + ((d.sede || 'Tumbes') === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>') +
       (g ? fila('rCorreo', 'Correo', '<input id="rCorreo" readonly value="' + esc(registro.correo) + '">', null, true) : '') +
-      (!g ? fila('rClave', 'Contraseña', inputClave('rClave', 'new-password', 'Mínimo 6 caracteres')) +
+      (!g ? fila('rClave', 'Contraseña', inputClave('rClave', 'new-password', 'Mínimo 8 caracteres')) +
         fila('rClave2', 'Repite la contraseña', inputClave('rClave2', 'new-password', 'Vuelve a escribir tu contraseña')) : '') +
       '</div><button class="btn" id="bSeguir">Continuar' + ico('seguir', 22) + '</button><button class="link centro gris" id="bCancelar">Cancelar</button></main>';
     const cancelar = () => { setRegistro(null); ir('ingreso'); };
@@ -301,7 +331,7 @@
       chk('rTel', !/^9\d{8}$/.test(n.telefono), 'Debe tener 9 dígitos y empezar con 9.');
       if (!g) {
         const c1 = v('rClave'), c2 = v('rClave2');
-        chk('rClave', c1.length < 6, 'Mínimo 6 caracteres.');
+        chk('rClave', c1.length < 8, 'Mínimo 8 caracteres.');
         chk('rClave2', c1 !== c2 || !c2, 'Las contraseñas no coinciden.');
         registro.clave = c1;
       }
@@ -331,7 +361,7 @@
     c.onchange = () => { b.disabled = !c.checked; };
     b.onclick = () => conCarga(b, async () => {
       const r = await api('registrar', { metodo: registro.metodo, idToken: registro.idToken, clave: registro.clave, datos: d });
-      setRegistro(null); setSesion(r.token, r.usuario); ir(destino());
+      setRegistro(null); entrarComo(r.token, r.usuario);
     });
   };
 
@@ -495,14 +525,14 @@
   }
   function ventanaClave() {
     const tiene = usuario.tieneClave;
-    ventana(cabHoja('llave', tiene ? 'Cambiar contraseña' : 'Crear contraseña', 'Mínimo 6 caracteres.') +
+    ventana(cabHoja('llave', tiene ? 'Cambiar contraseña' : 'Crear contraseña', 'Mínimo 8 caracteres.') +
       (tiene ? fila('cAct', 'Contraseña actual', inputClave('cAct', 'current-password', 'Ingresa tu contraseña actual'), null, true) : '') +
-      fila('cNueva', 'Nueva contraseña', inputClave('cNueva', 'new-password', 'Mínimo 6 caracteres'), null, true) +
+      fila('cNueva', 'Nueva contraseña', inputClave('cNueva', 'new-password', 'Mínimo 8 caracteres'), null, true) +
       fila('cNueva2', 'Repite la nueva contraseña', inputClave('cNueva2', 'new-password', 'Vuelve a escribir la nueva contraseña'), null, true) +
       '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="cGuardar">Guardar</button></div>', v => {
       v.querySelector('#cGuardar').onclick = e => conCarga(e.currentTarget, async () => {
         const a = tiene ? v.querySelector('#cAct').value : '', n1 = v.querySelector('#cNueva').value, n2 = v.querySelector('#cNueva2').value;
-        if (n1.length < 6) throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
+        if (n1.length < 8) throw new Error('La nueva contraseña debe tener al menos 8 caracteres.');
         if (n1 !== n2) throw new Error('Las contraseñas no coinciden.');
         await api('cambiarClave', { token, actual: a, nueva: n1 });
         usuario.tieneClave = true; setSesion(token, usuario); v.remove(); toast('Contraseña guardada.'); render();
@@ -992,7 +1022,7 @@
         const nuevoSU = 'SU' + v.querySelector('#eSU').value.replace(/\D/g, '');
         if (!/^SU\d{6}$/.test(nuevoSU)) throw new Error('El código SU debe tener 6 dígitos.');
         const clave = v.querySelector('#eClave').value.trim();
-        if (clave && clave.length < 6) throw new Error('La contraseña temporal debe tener al menos 6 caracteres.');
+        if (clave && clave.length < 8) throw new Error('La contraseña temporal debe tener al menos 8 caracteres.');
         const datos = { token, su: u.su, nombres: v.querySelector('#eNom').value, apellidos: v.querySelector('#eApe').value, telefono: v.querySelector('#eTel').value, cargo: v.querySelector('#eCargo').value, sede: v.querySelector('#eSede').value };
         if (!datos.nombres.trim() || !datos.apellidos.trim() || !/^9\d{8}$/.test(datos.telefono.replace(/\D/g, ''))) throw new Error('Completa todos los campos obligatorios. El celular tiene 9 dígitos.');
         if (nuevoSU !== u.su) datos.nuevoSU = nuevoSU;
@@ -3722,9 +3752,13 @@
     if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); syncGrupo().then(revisarInvitacion); }
   }
   async function salir() {
-    const t = token; setSesion(null, null);
-    if (t && navigator.onLine && CFG.API_URL) api('salir', { token: t }).catch(() => {});
-    ir('ingreso');
+    const t = token, espera = ms => new Promise(x => setTimeout(x, ms));
+    if (t && navigator.onLine && CFG.API_URL) {
+      await Promise.race([subirHistorial(), espera(5000)]);
+      await Promise.race([api('salir', { token: t }).catch(() => {}), espera(3000)]);
+    }
+    setSesion(null, null); cambiarDueno(null);
+    location.hash = 'ingreso'; location.reload();
   }
 
   document.addEventListener('input', e => { const c = e.target.closest('.campo'); if (c && c.classList.contains('err') && e.target.id) campoErr(e.target.id, ''); });
