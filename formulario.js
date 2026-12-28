@@ -56,10 +56,10 @@
     return l.length ? l.join(' - ') : 'ninguno';
   }
 
-  // "EMPRESA DE TRANSPORTES EL DORADO S.A.C." → "E.T. EL DORADO S.A.C.": E.T. reemplaza a esas palabras y nunca se repite
+  // "EMPRESA DE TRANSPORTES EL DORADO S.A.C." → "E.T. EMPRESA DE TRANSPORTES EL DORADO S.A.C.": va la razón social completa
   function conET(razon) {
-    const r = String(razon || '').replace(/\s+/g, ' ').trim(), n = r.replace(/^(E\.\s?T\.?|ET|(EMPRESA|EMP\.?)( DE)? (TRANSPORTES?|TRANSP\.?)( TERRESTRES?)?)\s+(?=\S)/i, '');
-    return r && 'E.T. ' + n;
+    const r = String(razon || '').replace(/\s+/g, ' ').trim().replace(/^E\.\s?T\.?\s+(?=\S)/i, '');
+    return r && 'E.T. ' + r;
   }
 
   /* d: vehículo · o: { resp, personal: ['APELLIDOS NOMBRES'], pnp, insts: [{ n, c }], coord } */
