@@ -868,10 +868,10 @@
   const hN = x => String(Math.round(x * 100) / 100).replace('.', ','), hDmy = f => f.split('-').reverse().join('/');
   const H_LUGAR = { 'PP CANCAS': ['PP Cancas', 'can'], 'PP. CEBAF': ['PP. CEBAF', 'ceb'], 'TERMINALES CERCANOS': ['Terminales cercanos', 'ter'], 'TERMINALES LEJANOS': ['Terminales lejanos', 'ter'], TERMINALES: ['Terminales', 'ter'], OFICINA: ['Oficina', 'ofi'] };
   const hLugar = l => (H_LUGAR[l] || [l])[0], hColor = l => (H_LUGAR[l] || ['', 'otr'])[1];
-  const H_MOT = [['feriado', 'Compensación por feriado'], ['extras', 'Compensación de horas extras'], ['informe', 'Compensación por informe'], ['vacaciones', 'Vacaciones'], ['medico', 'Descanso médico'], ['licencia', 'Licencia'], ['permiso', 'Permiso'], ['descanso', 'Era un descanso más']], hMot = t => (H_MOT.find(m => m[0] === t) || ['', ''])[1];
+  const H_MOT = [['feriado', 'Compensación por feriado'], ['extras', 'Compensación de horas extras'], ['informe', 'Compensación por informe'], ['vacaciones', 'Vacaciones'], ['licencia', 'Licencia o descanso justificado'], ['permiso', 'Permiso'], ['descanso', 'Era un descanso más']], hMot = t => (H_MOT.find(m => m[0] === t) || ['', ''])[1];
   const H_REG = { general: ['Régimen general', 'Dos descansos por semana y horas con traslado.'], '8x6': ['Régimen 8x6', '8 días de trabajo por 6 de descanso. El turno en Cancas cuenta 11 h fijas.'], sin_traslado: ['Sin traslado', 'Las horas de recojo y retorno no se cuentan.'] };
   // Va en toda ventana donde el inspector registra algo
-  const H_RESP = '<p class="mh-resp">' + ico('info', 18) + '<span>Se registra de inmediato, sin revisión. Tú respondes por que el dato sea correcto: tus totales se calculan con lo que ingresas aquí.</span></p>';
+  const H_RESP = '<p class="mh-resp">' + ico('info', 18) + '<span>Ingresa información correcta. Se guarda sin revisión previa y tú respondes por lo que registras.</span></p>';
   const H_SEM = { informe: ['nota', 'Compensación por informe', 'Número de informe y horas'], capacitacion: ['tarea', 'Compensación por capacitación', 'Qué capacitación y cuántas horas'], programada: ['calendario', 'No tengo compensación pendiente; cumplí el horario asignado', ''] };
   let hv = 'dia', hDia = '', hMes = '', hSemana = '', hModelo = null, hCarga = false, hError = '';
 
@@ -886,7 +886,7 @@
       const m = mot[f], c = (tipo, o) => comp.push(Object.assign({ id: f, tipo, fechaInicio: f, fechaFin: f, cantidad: 1, unidad: 'dias', detalle: '', estado: 'APROBADO' }, o));
       if (m.tipo === 'vacaciones') vac.push({ id: f, fechaInicio: f, fechaFin: f, dias: 1, estado: 'APROBADO' });
       else if (m.tipo === 'feriado') c('FERIADO', { cantidad: m.horas, unidad: 'horas', modalidad: 'DIA_COMPLETO', fechaFeriado: m.feriado });
-      else if (m.tipo === 'extras') c('HORAS_EXTRAS'); else if (m.tipo === 'informe') c('INFORME'); else if (m.tipo === 'medico') c('DESCANSO_MEDICO');
+      else if (m.tipo === 'extras') c('HORAS_EXTRAS'); else if (m.tipo === 'informe') c('INFORME');
       else if (m.tipo === 'licencia') c('LICENCIA'); else if (m.tipo === 'permiso') c('LICENCIA', { detalle: '[PS] Permiso' });
     });
     // Cada régimen rige desde su fecha hasta el día anterior al siguiente. Valores del sistema administrativo.
@@ -911,7 +911,7 @@
       });
       const s = M.mes(dias[0].fecha.slice(0, 7)).semanas.concat(M.mes(dias[6].fecha.slice(0, 7)).semanas).find(q => q.lunes === lun) || { horas: 0, tope: 48, exceso: 0, horasCompensacion: 0 };
       const extra = d.semanas[lun] || [], mas = extra.reduce((n, q) => n + q.horas, 0), falta = Math.max(0, Math.round((s.tope - s.horas - mas) * 100) / 100);
-      const entera = dias.every(q => pub[q.fecha] && reg(q.fecha) !== '8x6') && !dias.some(q => q.estado === 'pide' || q.estado === 'feriado' || (q.motivo && /^(vacaciones|medico|licencia|permiso)$/.test(q.motivo.tipo)));
+      const entera = dias.every(q => pub[q.fecha] && reg(q.fecha) !== '8x6') && !dias.some(q => q.estado === 'pide' || q.estado === 'feriado' || (q.motivo && /^(vacaciones|licencia|permiso)$/.test(q.motivo.tipo)));
       return semanas[lun] = { lunes: lun, dias, horas: s.horas, tope: s.tope, exceso: s.exceso, comp: s.horasCompensacion, extra, mas, falta, programada: extra.some(q => q.tipo === 'programada'), pregunta: entera && s.horas > 0 && falta > 0 && !extra.some(q => q.tipo === 'programada') };
     };
     M.dia = f => M.semana(hLunes(f)).dias[hSem(f)];
@@ -952,7 +952,7 @@
   function hTarjetaDia(M, f) {
     const x = M.dia(f), h = hHoy(), con = libre('horas'), et = (f === h ? tag('ok', 'Hoy') + ' ' : f === hMas(h, 1) ? tag('info', 'Mañana') + ' ' : '') + (x.feriado ? tag('pend', 'Feriado: ' + esc(x.feriado)) : ''), motB = t => con ? '<button class="btn chico suave" style="margin-top:12px" data-hmot="' + f + '">' + t + '</button>' : '';
     if (x.estado === 'sinpub') return hSimple(et, f, 'Aún sin publicar', f < h ? 'No se publicó el horario de este día en la app.' : 'Aparecerá aquí cuando el administrador lo publique, normalmente un día antes.');
-    if (x.estado === 'sinmi') return hSimple(et, f, 'No figuras en este horario', 'El horario de este día se publicó sin tu nombre. Si crees que es un error, consulta con el administrador.');
+    if (x.estado === 'sinmi') return hSimple(et, f, 'No figuras en este horario', 'El horario de este día se publicó sin tu nombre, o todavía no habías aceptado los términos. Si crees que es un error, consulta con el administrador.');
     if (x.estado === 'feriado') return hSimple(et, f, 'Feriado, sin turno', 'Cuenta como feriado y no como uno de tus dos descansos.');
     if (x.estado === 'descanso') return hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.', motB(x.motivo ? 'Cambiar motivo' : 'Fue otra cosa'));
     if (x.estado === 'pide') return con ? hSimple(et, f, 'Tercer descanso de la semana', 'Indica si fue una compensación, una licencia u otro motivo.', '<button class="btn chico" style="margin-top:12px" data-hmot="' + f + '">Indicar motivo</button>') : hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.');
@@ -1075,11 +1075,13 @@
 
   // ---------- Panel: horarios. Subir la imagen, revisar lo leído y publicar ----------
   // hz.grupos: [{ lugar, recojo, inicio, fin, retorno, ok, gente: [{ leido, nombre, nota, u, nivel }] }]
-  let hz = { paso: '' }, hzDias = null, hzReg = null, hzError = '';
+  let hz = { paso: '' }, hzDias = null, hzReg = null, hzSi = [], hzControl = true, hzError = '';
   const hzCuentas = () => ADM.usuarios.filter(u => u.estado === 'habilitado'), hzCap = s => String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+  // Solo se guarda a quien tiene cuenta y aceptó los términos vigentes
+  const hzGuarda = p => !!p.u && hzSi.indexOf(p.u.su) >= 0;
   const hzVeces = su => hz.grupos.reduce((n, g) => n + g.gente.filter(p => p.u && p.u.su === su).length, 0);
   const hzDudaP = p => p.nivel === 'vacio' ? 'vacio' : p.nivel === 'duda' ? 'duda' : p.u && !p.doble && hzVeces(p.u.su) > 1 ? 'doble' : '', hzDudaG = g => g.lugar && (!g.inicio || !g.fin) ? 'Falta completar las horas.' : g.ok ? '' : window.IAHorario.dudaGrupo(g);
-  async function hzTraer(m) { try { const r = await api('adminHorario', { token }); hzDias = r.dias; hzReg = r.regimenes || []; hzError = ''; } catch (e) { hzError = /desconocida/i.test(e.message) ? 'Para publicar horarios falta actualizar el Apps Script de tu Google Sheets.' : e.message; } if (m.isConnected && admPest === 'horarios' && !hz.paso) pintarHorarios(m); }
+  async function hzTraer(m) { try { const r = await api('adminHorario', { token }); hzDias = r.dias; hzReg = r.regimenes || []; hzSi = r.aceptaron || []; hzControl = r.control !== false; hzError = ''; } catch (e) { hzError = /desconocida/i.test(e.message) ? 'Para publicar horarios falta actualizar el Apps Script de tu Google Sheets.' : e.message; } if (m.isConnected && admPest === 'horarios' && !hz.paso) pintarHorarios(m); }
   async function hzLeer(m, file) {
     if (!navigator.onLine) return toast('Para leer la imagen necesitas señal.');
     if (hz.img) URL.revokeObjectURL(hz.img);
@@ -1108,8 +1110,8 @@
     }
     if (hz.paso === 'revisar') return hzRevisar(m, nuevo);
     const h = hHoy();
-    m.innerHTML = (hzError ? aviso('pend', 'info', esc(hzError)) : '') + '<section class="card"><h2>Publicar un horario</h2><p>Sube la captura que te envían, con un solo día y sus tres columnas: lugar, personal y horario. La app la lee, tú confirmas y recién entonces la ven los inspectores.</p><button class="btn" id="hzSube"' + (hzDias ? '' : ' disabled') + '>' + ico('camara', 22) + 'Subir imagen</button><input id="hzF" type="file" accept="image/*" hidden></section>' +
-      (hzReg ? hzTarjetaReg() : '') + '<h2 class="sec-h sec-f">Horarios publicados</h2>' + (hzDias ? (hzDias.length ? hzDias.map(d => '<div class="card"><div class="u-head"><b>' + hTit(hLarga(d.fecha)) + '</b>' + (d.fecha === h ? tag('ok', 'Hoy') : d.fecha > h ? tag('info', 'Próximo') : '') + '</div><div class="pie-e"><span class="u-sub">' + d.personas + (d.personas === 1 ? ' persona, ' : ' personas, ') + d.conTurno + ' con turno' + (d.sinCuenta ? ', ' + d.sinCuenta + ' sin cuenta' : '') + '</span><button class="btn-mini rojo" data-hzq="' + d.fecha + '">Quitar</button></div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios publicados.')) : hzError ? '' : '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>');
+    m.innerHTML = (hzError ? aviso('pend', 'info', esc(hzError)) : !hzControl ? aviso('pend', 'info', 'El control de acceso está apagado y nadie puede aceptar los términos. Mientras siga así, solo se guardará tu propio horario. Se enciende en Accesos, Configurar.') : '') + '<section class="card"><h2>Publicar un horario</h2><p>Sube la captura que te envían, con un solo día y sus tres columnas: lugar, personal y horario. La app la lee, tú confirmas y recién entonces la ven los inspectores.</p><button class="btn" id="hzSube"' + (hzDias ? '' : ' disabled') + '>' + ico('camara', 22) + 'Subir imagen</button><input id="hzF" type="file" accept="image/*" hidden></section>' +
+      (hzReg ? hzTarjetaReg() : '') + '<h2 class="sec-h sec-f">Horarios publicados</h2>' + (hzDias ? (hzDias.length ? hzDias.map(d => '<div class="card"><div class="u-head"><b>' + hTit(hLarga(d.fecha)) + '</b>' + (d.fecha === h ? tag('ok', 'Hoy') : d.fecha > h ? tag('info', 'Próximo') : '') + '</div><div class="pie-e"><span class="u-sub">' + d.personas + (d.personas === 1 ? ' persona, ' : ' personas, ') + d.conTurno + ' con turno' + '</span><button class="btn-mini rojo" data-hzq="' + d.fecha + '">Quitar</button></div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios publicados.')) : hzError ? '' : '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>');
     $('hzSube').onclick = () => { $('hzF').value = ''; $('hzF').click(); }; $('hzF').onchange = () => { if ($('hzF').files[0]) hzLeer(m, $('hzF').files[0]); };
     m.querySelectorAll('[data-hzq]').forEach(b => b.onclick = () => ventana(cabHoja('basura', '¿Quitar el horario del ' + hCorta(b.dataset.hzq) + '?', 'Los inspectores dejarán de ver ese día. Puedes volver a subir la imagen.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Volver</button><button class="btn peligro" id="hzSi">Quitar</button></div>', w => { w.querySelector('#hzSi').onclick = e => conCarga(e.currentTarget, async () => { hzDias = (await api('adminHorarioQuitar', { token, fecha: b.dataset.hzq })).dias; w.remove(); toast('Horario quitado.'); pintarHorarios(m); }); }));
     m.querySelectorAll('[data-hzr]').forEach(b => b.onclick = () => hzRegimen(m, b.dataset.hzr));
@@ -1119,10 +1121,10 @@
   const hzDeReg = su => hzReg.filter(r => r.su === su), hzHoyReg = su => hzDeReg(su).filter(r => r.desde <= hHoy()).pop() || { regimen: 'general' };
   function hzTarjetaReg() {
     const l = ADM.usuarios.filter(u => u.estado !== 'deshabilitado' && hzDeReg(u.su).some((r, i, a) => r.regimen !== 'general' && (!a[i + 1] || a[i + 1].desde > hHoy()))).sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es'));
-    return '<section class="card"><h2>Regímenes especiales</h2><p>Quien no figura aquí está en el régimen general.</p>' + l.map(u => { const r = hzHoyReg(u.su), prox = hzDeReg(u.su).find(x => x.desde > hHoy()); return '<div class="mh-reg"><span>' + esc(nombreCompleto(u)) + '<small>' + H_REG[r.regimen][0] + (r.desde ? ' desde el ' + hDmy(r.desde) : '') + (prox ? '. Pasa a ' + H_REG[prox.regimen][0].toLowerCase() + ' el ' + hDmy(prox.desde) : '') + '</small></span><button class="btn-mini" data-hzr="' + esc(u.su) + '">Cambiar</button></div>'; }).join('') + '<button class="btn suave" data-hzr="">Agregar inspector</button></section>';
+    return '<section class="card"><h2>Regímenes especiales</h2><p>Quien no figura aquí está en el régimen general. Puedes agregar a quien ya aceptó los términos.</p>' + l.map(u => { const r = hzHoyReg(u.su), prox = hzDeReg(u.su).find(x => x.desde > hHoy()); return '<div class="mh-reg"><span>' + esc(nombreCompleto(u)) + '<small>' + H_REG[r.regimen][0] + (r.desde ? ' desde el ' + hDmy(r.desde) : '') + (prox ? '. Pasa a ' + H_REG[prox.regimen][0].toLowerCase() + ' el ' + hDmy(prox.desde) : '') + '</small></span><button class="btn-mini" data-hzr="' + esc(u.su) + '">Cambiar</button></div>'; }).join('') + '<button class="btn suave" data-hzr="">Agregar inspector</button></section>';
   }
   function hzRegimen(m, su) {
-    const us = ADM.usuarios.filter(u => u.estado !== 'deshabilitado').sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')); let el = su ? hzHoyReg(su).regimen : '';
+    const us = ADM.usuarios.filter(u => u.su === su || hzSi.indexOf(u.su) >= 0).sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')); let el = su ? hzHoyReg(su).regimen : '';
     const w = ventana('<h3>Régimen de trabajo</h3>' + campo('hrU', 'Inspector', '<select id="hrU"' + (su ? ' disabled' : '') + '><option value="">Elige</option>' + us.map(u => '<option value="' + esc(u.su) + '"' + (u.su === su ? ' selected' : '') + '>' + esc(u.apellidos + ', ' + u.nombres) + '</option>').join('') + '</select>', null, true) + '<div id="hrH"></div><div id="hrL"></div>' + campo('hrD', 'Rige desde', ov('hrD', 'date', hHoy() < '2027-01-01' ? '2027-01-01' : hHoy()), null, true) + '<p class="ayuda">Los días anteriores a esta fecha se siguen calculando con el régimen que tenían.</p><button class="btn" id="hrOk">Guardar</button>');
     const guarda = async (d, msj) => { hzReg = (await api('adminRegimen', Object.assign({ token }, d))).regimenes; const y = leer('horario'); if (y) guardar('horario', Object.assign(y, { leido: 0 })); hModelo = null; vibrar(12); toast(msj); pintarHorarios(m); };
     const pinta = nuevo => {
@@ -1140,16 +1142,16 @@
     };
   }
   function hzRevisar(m, nuevo) {
-    const $ = id => document.getElementById(id), gente = hz.grupos.flatMap(g => g.gente), dudas = gente.filter(hzDudaP).length + hz.grupos.filter(hzDudaG).length + (hz.fecha ? 0 : 1), sin = gente.filter(p => p.nivel === 'sin').length, ya = hzPublicado(hz.fecha);
+    const $ = id => document.getElementById(id), gente = hz.grupos.flatMap(g => g.gente), dudas = gente.filter(hzDudaP).length + hz.grupos.filter(hzDudaG).length + (hz.fecha ? 0 : 1), van = gente.filter(p => !hzDudaP(p) && hzGuarda(p)).length, fuera = gente.filter(p => !hzDudaP(p) && !hzGuarda(p)).length, ya = hzPublicado(hz.fecha);
     const no = hzCuentas().filter(u => !hzVeces(u.su)).map(nombreCompleto);
     m.innerHTML = '<section class="card"><h2>Revisa el horario</h2><p>' + gente.length + (gente.length === 1 ? ' persona leída. ' : ' personas leídas. ') + (dudas ? (dudas === 1 ? 'Falta confirmar 1 dato.' : 'Falta confirmar ' + dudas + ' datos.') : 'Todo está confirmado.') + '</p>' + fila('hzFe', 'Fecha del horario', ov('hzFe', 'date', hz.fecha)) + '<button class="btn chico suave" id="hzVer">Ver la imagen</button></section>' +
       (ya ? aviso('pend', 'info', 'Ya hay un horario publicado de esa fecha. Al publicar, este lo reemplaza.') : '') +
       hz.grupos.map((g, i) => { const d = hzDudaG(g); return '<section class="card mh-g' + (d ? ' franja' : '') + '" data-hzg><div class="u-head"><h2>' + (g.lugar ? esc(hLugar(g.lugar)) : 'Sin lugar ni hora') + '</h2><button class="btn-mini" data-hzge="' + i + '">Cambiar</button></div><div class="hh">' + (g.lugar ? (g.recojo ? 'Recojo ' + g.recojo + ', ' : '') + (g.inicio || '--:--') + ' a ' + (g.fin || '--:--') + (g.retorno ? ', retorno ' + g.retorno : '') : 'Se guardan como día sin turno') + '</div>' +
         (d ? '<div class="mh-p duda"><i>?</i><span>' + d + '</span>' + (g.inicio && g.fin ? '<button class="btn-mini lleno" data-hzgs="' + i + '">Está bien</button>' : '') + '</div>' : '') +
-        g.gente.map((p, j) => { const q = hzDudaP(p), k = i + '-' + j; return '<div class="mh-p' + (q ? ' duda' : p.nivel === 'sin' ? ' sin' : '') + '" data-hzp="' + k + '"><i>' + (q ? '?' : p.nivel === 'sin' ? '–' : '✓') + '</i><button type="button" class="n" data-hzpe="' + k + '">' + (p.u ? esc(nombreCompleto(p.u)) : esc(hzCap(p.nombre)) || 'No se pudo leer') + '<small>' + (q === 'duda' ? 'En la imagen: ' + esc(p.nombre) : q === 'doble' ? 'Aparece dos veces en este horario' : q === 'vacio' ? 'Toca para elegir a la persona' : p.nivel === 'sin' ? 'Sin cuenta en InspectApp' : '') + (p.nota ? (q || p.nivel === 'sin' ? '. ' : '') + esc(hTit(p.nota.toLowerCase())) : '') + '</small></button>' + (q === 'duda' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Sí, es</button>' : q === 'doble' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Está bien</button>' : '') + '</div>'; }).join('') + '<button class="btn-mini" style="margin-top:6px" data-hzmas="' + i + '">' + ico('mas', 16) + 'Agregar persona</button></section>'; }).join('') +
-      (sin ? aviso('info', 'info', (sin === 1 ? 'Hay 1 persona' : 'Hay ' + sin + ' personas') + ' sin cuenta en InspectApp. Se guardan con su nombre, pero no verán su horario en la app.') : '') +
+        g.gente.map((p, j) => { const q = hzDudaP(p), k = i + '-' + j; return '<div class="mh-p' + (q ? ' duda' : hzGuarda(p) ? '' : ' sin') + '" data-hzp="' + k + '"><i>' + (q ? '?' : hzGuarda(p) ? '✓' : '–') + '</i><button type="button" class="n" data-hzpe="' + k + '">' + (p.u ? esc(nombreCompleto(p.u)) : esc(hzCap(p.nombre)) || 'No se pudo leer') + '<small>' + (q === 'duda' ? 'En la imagen: ' + esc(p.nombre) : q === 'doble' ? 'Aparece dos veces en este horario' : q === 'vacio' ? 'Toca para elegir a la persona' : !p.u ? 'Sin cuenta: no se guardará' : !hzGuarda(p) ? 'Aún no acepta los términos: no se guardará' : '') + (p.nota ? (q || !hzGuarda(p) ? '. ' : '') + esc(hTit(p.nota.toLowerCase())) : '') + '</small></button>' + (q === 'duda' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Sí, es</button>' : q === 'doble' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Está bien</button>' : '') + '</div>'; }).join('') + '<button class="btn-mini" style="margin-top:6px" data-hzmas="' + i + '">' + ico('mas', 16) + 'Agregar persona</button></section>'; }).join('') +
+      (fuera ? aviso('info', 'info', (fuera === 1 ? '1 persona no se guardará' : fuera + ' personas no se guardarán') + ' porque no tiene' + (fuera === 1 ? '' : 'n') + ' cuenta o aún no acepta' + (fuera === 1 ? '' : 'n') + ' los términos. Cuando los acepten, vuelve a subir esta imagen para incluirlas.'.replace('incluirlas', fuera === 1 ? 'incluirla' : 'incluirlas').replace('los acepten', fuera === 1 ? 'los acepte' : 'los acepten')) : '') +
       (no.length ? aviso('info', 'info', 'Tienen cuenta y no figuran en este horario: ' + esc(no.join(', ')) + '.') : '') +
-      '<button class="btn suave" id="hzCancela">Cancelar</button>' + pie('<button class="btn ok" id="hzPub"' + (dudas ? ' disabled' : '') + '>' + (dudas ? 'Falta confirmar ' + dudas : 'Publicar horario') + '</button>');
+      '<button class="btn suave" id="hzCancela">Cancelar</button>' + pie('<button class="btn ok" id="hzPub"' + (dudas || !van ? ' disabled' : '') + '>' + (dudas ? 'Falta confirmar ' + dudas : van ? 'Publicar horario de ' + van + (van === 1 ? ' persona' : ' personas') : 'Nadie por guardar') + '</button>');
     const de = k => { const [i, j] = k.split('-').map(Number); return { g: hz.grupos[i], p: hz.grupos[i].gente[j], j }; }, repinta = () => { const y = scrollY; hzRevisar(m); scrollTo(0, y); };
     const alias = p => { if (!p.nombre || !p.u) return; const a = leer('hor_alias') || {}; a[p.nombre] = p.u.su; guardar('hor_alias', a); };
     $('hzFe').onchange = e => { hz.fecha = e.target.value; repinta(); };
@@ -1161,7 +1163,7 @@
     m.querySelectorAll('[data-hzmas]').forEach(b => b.onclick = () => hzPersona(hz.grupos[b.dataset.hzmas], null, -1, repinta));
     $('hzCancela').onclick = () => { hz = { paso: '' }; pintarHorarios(m); scrollTo(0, 0); };
     $('hzPub').onclick = e => conCarga(e.currentTarget, async () => {
-      const filas = hz.grupos.flatMap(g => g.gente.map(p => ({ su: p.u ? p.u.su : '', nombre: p.nombre, lugar: g.lugar, recojo: g.recojo, inicio: g.inicio, fin: g.fin, retorno: g.retorno, nota: p.nota })));
+      const filas = hz.grupos.flatMap(g => g.gente.filter(hzGuarda).map(p => ({ su: p.u.su, lugar: g.lugar, recojo: g.recojo, inicio: g.inicio, fin: g.fin, retorno: g.retorno, nota: p.nota })));
       hzDias = (await api('adminHorarioGuardar', { token, fecha: hz.fecha, filas })).dias; URL.revokeObjectURL(hz.img); hz = { paso: 'listo', fecha: hz.fecha }; guardar('horario', Object.assign(leer('horario') || { turnos: [], sinMi: [], motivos: {}, semanas: {} }, { leido: 0 })); vibrar(20); pintarHorarios(m); scrollTo(0, 0);
     });
     if (nuevo) hEntra(m.querySelectorAll('.card'), [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], 300, 0, 45);
@@ -1180,13 +1182,12 @@
   }
   function hzPersona(g, p, j, fin) {
     const us = hzCuentas().slice().sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')), nombre = p ? hzCap(p.nombre) : '';
-    ventana('<h3>' + (p ? 'Persona' : 'Agregar persona') + '</h3>' + (nombre ? '<p class="ayuda">En la imagen: ' + esc(p.nombre) + '</p>' : '') + campo('hpU', 'Cuenta en InspectApp', '<select id="hpU"><option value="">No tiene cuenta</option>' + us.map(u => '<option value="' + esc(u.su) + '"' + (p && p.u && p.u.su === u.su ? ' selected' : '') + '>' + esc(u.apellidos + ', ' + u.nombres) + '</option>').join('') + '</select>', null, true) + '<div id="hpS">' + campo('hpN', 'Apellidos y nombres', '<input id="hpN" maxlength="90" value="' + esc(nombre) + '">', null, true) + '</div>' +
+    ventana('<h3>' + (p ? 'Persona' : 'Agregar persona') + '</h3>' + (nombre ? '<p class="ayuda">En la imagen: ' + esc(p.nombre) + '</p>' : '') + campo('hpU', 'Cuenta en InspectApp', '<select id="hpU"><option value="">' + (p ? 'No tiene cuenta: no se guarda' : 'Elige') + '</option>' + us.map(u => '<option value="' + esc(u.su) + '"' + (p && p.u && p.u.su === u.su ? ' selected' : '') + '>' + esc(u.apellidos + ', ' + u.nombres) + '</option>').join('') + '</select>', null, true) +
       campo('hpG', 'Turno', '<select id="hpG">' + hz.grupos.map((x, i) => '<option value="' + i + '"' + (x === g ? ' selected' : '') + '>' + esc(x.lugar ? hLugar(x.lugar) + ', ' + (x.inicio || '--:--') : 'Sin lugar ni hora') + '</option>').join('') + '</select>', null, true) + '<div class="btn-row">' + (p ? '<button class="btn rojo" id="hpQ">Quitar</button>' : '<button class="btn sec" data-cerrar>Volver</button>') + '<button class="btn" id="hpOk">Guardar</button></div>', w => {
-      const ver = () => w.querySelector('#hpS').classList.toggle('oculto', !!val('hpU')); ver(); w.querySelector('#hpU').onchange = ver;
       if (p) w.querySelector('#hpQ').onclick = () => { g.gente.splice(j, 1); w.remove(); fin(); };
       w.querySelector('#hpOk').onclick = () => {
-        const u = us.find(x => x.su === val('hpU')) || null, n = val('hpN').toUpperCase(); if (!u && !n) return campoErr('hpN', 'Escribe el nombre.');
-        const x = p || { leido: '', nombre: '', nota: '' }, a = hz.grupos[val('hpG')]; x.u = u; if (!u) x.nombre = n; x.nivel = u ? 'ok' : 'sin'; x.doble = false;
+        const u = us.find(x => x.su === val('hpU')) || null, elegido = !!u; if (!elegido && !(p && p.nombre)) return campoErr('hpU', p ? 'Elige a la persona o quítala.' : 'Elige a la persona.');
+        const x = p || { leido: '', nombre: '', nota: '' }, a = hz.grupos[val('hpG')]; x.u = u; x.nivel = u ? 'ok' : 'sin'; x.doble = false;
         if (a !== g || !p) { if (p) g.gente.splice(j, 1); a.gente.push(x); } w.remove(); fin();
       };
     });
