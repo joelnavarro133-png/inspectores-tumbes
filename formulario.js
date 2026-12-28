@@ -56,6 +56,12 @@
     return l.length ? l.join(' - ') : 'ninguno';
   }
 
+  // "EMPRESA DE TRANSPORTES EL DORADO S.A.C." → "E.T. EL DORADO S.A.C.": E.T. reemplaza a esas palabras y nunca se repite
+  function conET(razon) {
+    const r = String(razon || '').replace(/\s+/g, ' ').trim(), n = r.replace(/^(E\.\s?T\.?|ET|(EMPRESA|EMP\.?)( DE)? (TRANSPORTES?|TRANSP\.?)( TERRESTRES?)?)\s+(?=\S)/i, '');
+    return r && 'E.T. ' + n;
+  }
+
   /* d: vehículo · o: { resp, personal: ['APELLIDOS NOMBRES'], pnp, insts: [{ n, c }], coord } */
   function valores(d, o) {
     const emb = d.tipo === 'EMBARQUE', control = d.acta === 'control', dist = distritoDe(d.lugarActa || d.dir);
@@ -63,8 +69,8 @@
     const finActa = (emb && d.hActa) || d.horaFinActa || '', iniActa = d.horaIniActa || (emb ? '' : d.hora) || '';
     // Si la salida aprobada es posterior al fin del acta, el inicio quedaría después del fin: se usa el inicio del acta
     const hIni = emb && d.hora && !(finActa && d.hora > finActa) ? d.hora : iniActa, hFin = finActa;
-    // Lugar: el nombre del terminal, que es la razón social del acta (no la dirección)
-    const v = { unidad: 'TUMBES', tipo: TIPOS[1], lugar: String(d.razon || d.dir || '').trim(), region: 'TUMBES', provincia: provinciaDe(dist), distrito: dist, coord: coordenadas(d.coord) || o.coord || '',
+    // Lugar: el nombre del terminal, que es la razón social del acta con "E.T." delante (no la dirección)
+    const v = { unidad: 'TUMBES', tipo: TIPOS[1], lugar: conET(d.razon) || String(d.dir || '').trim(), region: 'TUMBES', provincia: provinciaDe(dist), distrito: dist, coord: coordenadas(d.coord) || o.coord || '',
       fecha: aISO(d.fecha), hIni, hFin, jefe: 'NO',
       total: 1, conforme: control ? 0 : 1, noConforme: control ? 1 : 0, constatacion: 0, informe: 0,
       resp: o.resp || '', sutran: o.personal.length, nombres: o.personal.join(' - '), pnp: Number(o.pnp) || 0, otros: '', mega: 'No' };
