@@ -1,5 +1,5 @@
-const CACHE = 'inspectapp-v46';
-const ARCHIVOS = ['./', './index.html', './app.css', './app.js', './acta.js', './cronogramas.js', './charlas.js', './terminales.js', './formulario.js', './acceso.js', './config.js', './inter.woff2', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'inspectapp-v47';
+const ARCHIVOS = ['./', './index.html', './app.css', './app.js', './acta.js', './cronogramas.js', './charlas.js', './terminales.js', './formulario.js', './acceso.js', './motor.js', './horario.js', './config.js', './inter.woff2', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('inspectapp-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

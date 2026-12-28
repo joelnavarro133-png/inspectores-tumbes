@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto'];
+  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario', 'hor_alias'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -299,7 +299,7 @@
   const puede = f => !((usuario && usuario.sinAcceso) || []).includes(f);
   const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-|cancas|can-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
   // Funciones del modo completo que el usuario limitado ve con candado
-  const BLOQ = { foto: ['escaner', 'Leer acta', 'Foto o PDF, sin escribir'], veh: ['enviar', 'Reporte por vehículo', 'Envío por WhatsApp'], hora: ['reloj', 'Reporte por hora', 'Suma los totales del turno'], form: ['lista', 'Formulario de Google', 'Se abre ya lleno'], grupo: ['usuarios', 'Grupo operativo', 'Responsable e invitaciones'] };
+  const BLOQ = { foto: ['escaner', 'Leer acta', 'Foto o PDF, sin escribir'], veh: ['enviar', 'Reporte por vehículo', 'Envío por WhatsApp'], hora: ['reloj', 'Reporte por hora', 'Suma los totales del turno'], form: ['lista', 'Formulario de Google', 'Se abre ya lleno'], grupo: ['usuarios', 'Grupo operativo', 'Responsable e invitaciones'], horas: ['reloj', 'Mis horas', 'Totales, topes y feriados'] };
   const bloqueadas = l => { const x = l.filter(k => !libre(k)); return x.length ? '<div class="sec-title">Solo en el modo completo</div>' + x.map(k => '<button type="button" class="card menu bloq" data-bloq="' + BLOQ[k][1] + '">' + cuadro(BLOQ[k][0]) + '<span class="txt"><b>' + BLOQ[k][1] + '</b>' + tag('off', 'No disponible') + '<span>' + BLOQ[k][2] + '</span></span><span class="flecha">' + ico('candado', 22) + '</span></button>').join('') : ''; };
   const avisoLimitado = () => limitado() ? aviso('info', 'info', 'Modo limitado: los datos se ingresan a mano.') : '';
   document.addEventListener('click', e => { const b = e.target.closest('[data-bloq]'); if (b) ventana('<div class="invit"><span class="ii">' + ico('candado', 34) + '</span><h3>' + b.dataset.bloq + '</h3><p>Esta función no está disponible en tu modo de acceso. Consulta con el administrador.</p></div><button class="btn" data-cerrar>Entendido</button>'); });
@@ -436,15 +436,16 @@
     const ningun = !['transporte', 'internacional', 'complementarias', 'pesos'].some(puede), op = operativoActivo();
     const fuera = op ? 'Estás en el operativo de ' + NOMBRE_OP[op] : '', espera = op ? '' : tag('pend', 'En espera', true);
     const pg = proximoPago(); diaInicio = hoyTxt();
-    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + (limitado() ? aviso('info', 'info', 'Tienes acceso limitado. Para cambiarlo, conversa con el administrador.') : '') + cajaClima('inicio') + (libre('charla') ? tarjetaCharla() : '') +
+    app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', pg ? { cls: 'con-pago', pill: etiquetaPago(pg), bajo: redPill() } : null) + '<main>' + (limitado() ? aviso('info', 'info', 'Tienes acceso limitado. Para cambiarlo, conversa con el administrador.') : '') + cajaClima('inicio') + (libre('charla') ? tarjetaCharla() : '') + '<div id="tHor">' + tarjetaHorario() + '</div>' +
       (op ? aviso('pend', 'info', 'Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.') : '') +
       (puede('transporte') ? (op === 'ceb' ? tarjetaMenu('', 'bus', 'Transporte', fuera, '', true) : tarjetaMenu('transporte', 'bus', 'Transporte', 'Tenores y Reportes', '', false, op ? 'aqui' : '')) : '') +
       (puede('internacional') ? (op === 'ter' || op === 'can' ? tarjetaMenu('', 'mundo', 'Internacional', fuera, '', true) : tarjetaMenu('internacional', 'mundo', 'Internacional', 'CEBAF', '', false, op ? 'aqui' : '')) : '') +
       (puede('complementarias') ? tarjetaMenu('', 'lista_ok', 'Complementarias', fuera, espera, true) : '') +
       (puede('pesos') ? tarjetaMenu('', 'balanza', 'Pesos y Medidas', fuera, espera, true) : '') +
       (ningun ? vacio('candado', '', 'No tienes apartados habilitados. Consulta con el administrador.') : '') +
-      (adm ? '<div class="sec-title may">Administración</div>' + tarjetaMenu('admin', 'adm', 'Administrador', 'Usuarios, empresas, charlas, rutas e historial') : '') +
+      (adm ? '<div class="sec-title may">Administración</div>' + tarjetaMenu('admin', 'adm', 'Administrador', 'Usuarios, horarios, empresas, charlas e historial') : '') +
       '</main>' + nav('inicio');
+    if (navigator.onLine && horarioViejo(1800000)) traerHorario().then(() => { const c = document.getElementById('tHor'); if (c) c.innerHTML = tarjetaHorario(); });
     const ep = document.getElementById('bPago'); if (ep) ep.onclick = () => ventanaPagos(ep);
     if (pg && !pg.faltan && leer('pago_visto') !== pg.iso) { guardar('pago_visto', pg.iso); setTimeout(lluviaBilletes, 450); }
   };
@@ -858,12 +859,310 @@
   }
 
   // ---------- Administrador (según el diseño de Stitch) ----------
+  // ---------- Mi horario ----------
+  // Cada quien recibe solo sus turnos. Las horas las calcula motor.js (IAMotor), igual que el sistema administrativo.
+  // Día, Semana y Mes son de todos; las horas, los motivos y las alertas, de quien tiene la función "horas".
+  const H_DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'], H_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const hMas = (f, n) => new Date(Date.parse(f + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), hSem = f => (Date.parse(f + 'T00:00:00Z') / 864e5 + 3) % 7, hLunes = f => hMas(f, -hSem(f));
+  const hHoy = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }, hCorta = f => +f.slice(8) + ' de ' + H_MESES[+f.slice(5, 7) - 1], hLarga = f => H_DIAS[hSem(f)] + ' ' + hCorta(f), hTit = s => s[0].toUpperCase() + s.slice(1);
+  const hN = x => String(Math.round(x * 100) / 100).replace('.', ','), hDmy = f => f.split('-').reverse().join('/');
+  const H_LUGAR = { 'PP CANCAS': ['PP Cancas', 'can'], 'PP. CEBAF': ['PP. CEBAF', 'ceb'], 'TERMINALES CERCANOS': ['Terminales cercanos', 'ter'], 'TERMINALES LEJANOS': ['Terminales lejanos', 'ter'], TERMINALES: ['Terminales', 'ter'], OFICINA: ['Oficina', 'ofi'] };
+  const hLugar = l => (H_LUGAR[l] || [l])[0], hColor = l => (H_LUGAR[l] || ['', 'otr'])[1];
+  const H_MOT = [['feriado', 'Compensación por feriado'], ['extras', 'Compensación de horas extras'], ['informe', 'Compensación por informe'], ['vacaciones', 'Vacaciones'], ['medico', 'Descanso médico'], ['licencia', 'Licencia'], ['permiso', 'Permiso'], ['descanso', 'Era un descanso más']], hMot = t => (H_MOT.find(m => m[0] === t) || ['', ''])[1];
+  const H_SEM = { informe: ['nota', 'Compensación por informe', 'Número de informe y horas'], capacitacion: ['tarea', 'Compensación por capacitación', 'Qué capacitación y cuántas horas'], programada: ['calendario', 'No tengo compensación pendiente; cumplí el horario asignado', ''] };
+  let hv = 'dia', hDia = '', hMes = '', hSemana = '', hModelo = null, hCarga = false, hError = '';
+
+  // Arma el paquete del motor con lo que llegó del servidor. Los motivos solo cuentan en días sin turno.
+  function horarioModelo() {
+    const d = leer('horario'); if (!d) return null;
+    if (hModelo && hModelo.de === d.leido && hModelo.hoy === hHoy()) return hModelo;
+    const FER = window.IA_CRONO.feriados || {}, con = d.turnos.filter(t => t.lugar), conTurno = {}, pub = {}, sinMi = {};
+    con.forEach(t => { conTurno[t.fecha] = 1; }); d.turnos.forEach(t => { pub[t.fecha] = 1; }); d.sinMi.forEach(f => { sinMi[f] = 1; });
+    const mot = {}; Object.keys(d.motivos).forEach(f => { if (!conTurno[f] && pub[f]) mot[f] = d.motivos[f]; });
+    const vac = [], comp = []; Object.keys(mot).sort().forEach(f => {
+      const m = mot[f], c = (tipo, o) => comp.push(Object.assign({ id: f, tipo, fechaInicio: f, fechaFin: f, cantidad: 1, unidad: 'dias', detalle: '', estado: 'APROBADO' }, o));
+      if (m.tipo === 'vacaciones') vac.push({ id: f, fechaInicio: f, fechaFin: f, dias: 1, estado: 'APROBADO' });
+      else if (m.tipo === 'feriado') c('FERIADO', { cantidad: m.horas, unidad: 'horas', modalidad: 'DIA_COMPLETO', fechaFeriado: m.feriado });
+      else if (m.tipo === 'extras') c('HORAS_EXTRAS'); else if (m.tipo === 'informe') c('INFORME'); else if (m.tipo === 'medico') c('DESCANSO_MEDICO');
+      else if (m.tipo === 'licencia') c('LICENCIA'); else if (m.tipo === 'permiso') c('LICENCIA', { detalle: '[PS] Permiso' });
+    });
+    const motor = window.IAMotor({ hoyISO: hHoy(), trabajador: { codigo: usuario.su, nombre: nombreCompleto(usuario) }, reglas: [], feriados: FER, diasPublicados: Object.keys(pub), vacaciones: vac, compensaciones: comp,
+      // En Cancas el motor descuenta 1 h de refrigerio
+      turnos: con.map((t, i) => ({ fila: i, fecha: t.fecha, punto: t.lugar, detalle: t.lugar, turno: t.inicio, recojo: t.recojo || t.inicio, inicio: t.inicio, fin: t.fin, retorno: t.retorno || t.fin, descRef: t.lugar === 'PP CANCAS' ? 1 : 0, obs: t.nota })) });
+    const meses = {}, semanas = {}, M = hModelo = { de: d.leido, hoy: hHoy(), motor, d, mot, pub };
+    M.mes = ym => meses[ym] || (meses[ym] = motor.mes(ym));
+    // Un día: turno, motivo, feriado (antes que descanso), descanso, pide (tercer descanso), sinmi (publicado sin tu nombre) o sinpub
+    M.semana = lun => {
+      if (semanas[lun]) return semanas[lun];
+      let libres = 0; const dias = [0, 1, 2, 3, 4, 5, 6].map(k => {
+        const f = hMas(lun, k), x = M.mes(f.slice(0, 7)).dias[+f.slice(8) - 1], m = mot[f];
+        const e = x.turnos.length ? 'turno' : m && m.tipo !== 'descanso' ? 'motivo' : FER[f] && pub[f] ? 'feriado' : pub[f] ? (++libres > 2 && !m ? 'pide' : 'descanso') : sinMi[f] ? 'sinmi' : 'sinpub';
+        return { fecha: f, estado: e, turnos: x.turnos, horas: x.horas, motivo: m, feriado: FER[f] || '' };
+      });
+      const s = M.mes(dias[0].fecha.slice(0, 7)).semanas.concat(M.mes(dias[6].fecha.slice(0, 7)).semanas).find(q => q.lunes === lun) || { horas: 0, tope: 48, exceso: 0, horasCompensacion: 0 };
+      const extra = d.semanas[lun] || [], mas = extra.reduce((n, q) => n + q.horas, 0), falta = Math.max(0, Math.round((s.tope - s.horas - mas) * 100) / 100);
+      const entera = dias.every(q => pub[q.fecha]) && !dias.some(q => q.estado === 'pide' || q.estado === 'feriado' || (q.motivo && /^(vacaciones|medico|licencia|permiso)$/.test(q.motivo.tipo)));
+      return semanas[lun] = { lunes: lun, dias, horas: s.horas, tope: s.tope, exceso: s.exceso, comp: s.horasCompensacion, extra, mas, falta, programada: extra.some(q => q.tipo === 'programada'), pregunta: entera && s.horas > 0 && falta > 0 && !extra.some(q => q.tipo === 'programada') };
+    };
+    M.dia = f => M.semana(hLunes(f)).dias[hSem(f)];
+    return M;
+  }
+  async function traerHorario() {
+    if (hCarga) return; hCarga = true;
+    try { const r = await api('miHorario', { token }); guardar('horario', { turnos: r.turnos, sinMi: r.sinMi, motivos: r.motivos, semanas: r.semanas, leido: Date.now() }); hModelo = null; hError = ''; }
+    catch (e) { hError = /desconocida/i.test(e.message) ? 'El administrador todavía no activa esta función.' : e.message; }
+    finally { hCarga = false; }
+  }
+  const horarioViejo = ms => { const d = leer('horario'); return !d || Date.now() - d.leido > ms; };
+  // Tarjeta de Inicio: el próximo turno de hoy o de mañana
+  function tarjetaHorario() {
+    const d = leer('horario'), h = hHoy(), m = hMas(h, 1), ya = new Date().toTimeString().slice(0, 5);
+    const t = d && d.turnos.filter(x => x.lugar && (x.fecha === m || (x.fecha === h && (x.fin < x.inicio || x.fin > ya)))).sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio))[0];
+    return tarjetaMenu('horario', 'calendario', 'Mi horario', t ? (t.fecha === h ? 'Hoy' : 'Mañana') + ': ' + hLugar(t.lugar) + ', ' + t.inicio + ' a ' + t.fin : 'Tu turno del día, la semana y el mes');
+  }
+
+  V.horario = function (param) {
+    const h = hHoy(); if (/^\d{4}-\d\d-\d\d$/.test(param || '')) { hDia = param; hv = 'dia'; } else { hv = 'dia'; hDia = ''; }
+    hMes = (hDia || h).slice(0, 7); hSemana = hLunes(hDia || h);
+    pintarHorario(true);
+    if (horarioViejo(60000)) traerHorario().then(() => { if (location.hash.startsWith('#horario') && !document.querySelector('.velo')) pintarHorario(true); });
+  };
+  function pintarHorario(todo) {
+    const M = horarioModelo(), pest = [['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].concat(libre('horas') ? [['horas', 'Mis horas']] : []);
+    if (!pest.some(p => p[0] === hv)) hv = 'dia';
+    const i = pest.findIndex(p => p[0] === hv), d = leer('horario');
+    const cuerpo = !M ? (hError ? vacio('calendario', 'No se pudo cargar', esc(hError), 'ambar', '<button class="btn" id="hOtra">Reintentar</button>') : '<div role="status" aria-label="Cargando">' + '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>'.repeat(3) + '</div>') :
+      (hError ? aviso('pend', 'sin_senal', 'Horario guardado del ' + fecha(new Date(d.leido)) + '. ' + esc(hError)) : '') + (hv === 'dia' ? hVerDia(M) : hv === 'semana' ? hVerSemana(M) : hv === 'mes' ? hVerMes(M) : hVerHoras(M));
+    const cu = document.getElementById('hCu');
+    if (cu && !todo) { const g = app.querySelector('.mh-seg i'); g.style.transform = 'translateX(' + i * 100 + '%)'; app.querySelectorAll('[data-hv]').forEach(b => { const on = b.dataset.hv === hv; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); cu.innerHTML = cuerpo; }
+    else app.innerHTML = top('Mi horario', 'Solo tú ves este horario', 'inicio') + '<main class="mh"><div class="mh-seg"><i style="width:calc((100% - 8px)/' + pest.length + ');transform:translateX(' + i * 100 + '%)"></i>' + pest.map(p => '<button data-hv="' + p[0] + '" aria-pressed="' + (p[0] === hv) + '" class="' + (p[0] === hv ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div><div id="hCu">' + cuerpo + '</div></main>' + nav('inicio');
+    hEventos(); hAnimar();
+  }
+  const hSimple = (et, f, a, b, extra) => '<section class="card">' + et + '<p>' + hTit(hLarga(f)) + '</p><h2 class="mh-gr">' + a + '</h2><p>' + b + '</p>' + (extra || '') + '</section>';
+  function hTarjetaDia(M, f) {
+    const x = M.dia(f), h = hHoy(), con = libre('horas'), et = (f === h ? tag('ok', 'Hoy') + ' ' : f === hMas(h, 1) ? tag('info', 'Mañana') + ' ' : '') + (x.feriado ? tag('pend', 'Feriado: ' + esc(x.feriado)) : ''), motB = t => con ? '<button class="btn chico suave" style="margin-top:12px" data-hmot="' + f + '">' + t + '</button>' : '';
+    if (x.estado === 'sinpub') return hSimple(et, f, 'Aún sin publicar', f < h ? 'No se publicó el horario de este día en la app.' : 'Aparecerá aquí cuando el administrador lo publique, normalmente un día antes.');
+    if (x.estado === 'sinmi') return hSimple(et, f, 'No figuras en este horario', 'El horario de este día se publicó sin tu nombre. Si crees que es un error, consulta con el administrador.');
+    if (x.estado === 'feriado') return hSimple(et, f, 'Feriado, sin turno', 'Cuenta como feriado y no como uno de tus dos descansos.');
+    if (x.estado === 'descanso') return hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.', motB(x.motivo ? 'Cambiar motivo' : 'Fue otra cosa'));
+    if (x.estado === 'pide') return con ? hSimple(et, f, 'Tercer descanso de la semana', 'Indica si fue una compensación, una licencia u otro motivo.', '<button class="btn chico" style="margin-top:12px" data-hmot="' + f + '">Indicar motivo</button>') : hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.');
+    if (x.estado === 'motivo') return hSimple(et, f, hMot(x.motivo.tipo), (x.motivo.feriado ? 'Compensa el feriado del ' + hCorta(x.motivo.feriado) + ' con ' + hN(x.motivo.horas) + ' h. ' : '') + 'Registrado por ti.', motB('Cambiar motivo'));
+    return x.turnos.map(t => {
+      const g = M.motor.desglosarTurno(Object.assign({}, t, { descRef: t.refrigerio })), min = v => +v.slice(0, 2) * 60 + +v.slice(3), dif = (a, b) => ((min(b) - min(a)) % 1440 + 1440) % 1440 / 60, ida = dif(t.recojo, t.inicio), vuelta = dif(t.fin, t.retorno), tot = g.turno + g.traslado, w = v => v / tot * 100 + '%', cuadra = g.total === t.horas;
+      return '<section class="card">' + et + '<p>' + hTit(hLarga(f)) + '</p><h2 class="mh-gr">' + esc(hLugar(t.detalle)) + '</h2><div class="mh-hora">' + t.inicio + ' a ' + t.fin + '</div>' + (t.fin <= t.inicio ? '<p>Termina el día siguiente</p>' : '') + (t.obs ? '<p>' + esc(hTit(t.obs.toLowerCase())) + '</p>' : '') +
+        '<div class="mh-linea"><i class="tr" style="width:' + w(ida) + '"></i><i class="tu" style="width:' + w(g.turno) + '"></i><i class="tr" style="width:' + w(vuelta) + '"></i></div><div class="mh-ley">' + (g.traslado ? '<span><b class="tr"></b>' + (ida ? 'Recojo ' + t.recojo : '') + (ida && vuelta ? ', ' : '') + (vuelta ? 'retorno ' + t.retorno : '') + '</span>' : '') + '<span><b class="tu"></b>Turno</span></div>' +
+        (con ? '<div class="mh-cuenta">' + (cuadra ? '<div><span>Turno</span><span>' + hN(g.turno) + ' h</span></div>' + (g.traslado ? '<div><span>Traslado de ida y vuelta</span><span>+ ' + hN(g.traslado) + ' h</span></div>' : '') + (g.refrigerio ? '<div><span>Refrigerio</span><span>− ' + hN(g.refrigerio) + ' h</span></div>' : '') : '<div><span>' + esc(t.explicacion) + '</span></div>') + '<div class="tot"><span>Horas programadas</span><span>' + hN(t.horas) + ' h</span></div></div>' : '') + '</section>';
+    }).join('');
+  }
+  function hVerDia(M) {
+    const h = hHoy(), m = hMas(h, 1);
+    if (hDia) return '<div class="mh-ir"><button data-hmueve="-1" aria-label="Día anterior">' + ico('atras', 22) + '</button><b>' + hTit(hLarga(hDia)) + '</b><button data-hmueve="1" aria-label="Día siguiente">' + ico('flecha', 22) + '</button></div>' + hTarjetaDia(M, hDia) + (hDia !== h ? '<button class="btn suave" data-hd="">Volver a hoy</button>' : '');
+    return (M.pub[m] ? hTarjetaDia(M, m) + hTarjetaDia(M, h) : hTarjetaDia(M, h) + hTarjetaDia(M, m)) + bloqueadas(['horas']);
+  }
+  const H_ETI = { descanso: 'Descanso', feriado: 'Feriado', sinpub: 'Aún sin publicar', sinmi: 'No figuras', pide: 'Falta indicar el motivo' };
+  // Barra de la semana: turnos, lo que se compensó y lo que falta indicar
+  function hBarra(s) {
+    const total = Math.max(s.tope, s.horas + s.mas), w = v => v / total * 100 + '%', resto = s.pregunta || s.programada ? s.falta : 0;
+    return '<div class="mh-num">' + hN(s.horas + s.mas) + ' h <small>de ' + hN(s.tope) + ' h</small></div><div class="mh-bar" role="img" aria-label="' + hN(s.horas + s.mas) + ' de ' + hN(s.tope) + ' horas"><i class="' + (s.exceso ? 'mal' : 't') + '" style="width:' + w(s.horas) + '"></i>' + s.extra.filter(q => q.horas).map(q => '<i class="' + q.tipo + '" style="width:' + w(q.horas) + '"></i>').join('') + (resto ? '<i class="' + (s.programada ? 'prog' : 'falta') + '" style="width:' + w(resto) + '"></i>' : '') + '</div>' +
+      (s.exceso ? '<p style="color:var(--rojo)">' + hN(s.exceso) + ' h por encima del tope.</p>' : '') +
+      s.extra.map(q => '<div class="mh-reg"><i class="' + (q.tipo === 'programada' ? 'prog' : q.tipo) + '"></i><span>' + (q.tipo === 'programada' ? H_SEM.programada[1] : (q.tipo === 'informe' ? 'Informe N.° ' : '') + esc(q.detalle) + '<small>' + H_SEM[q.tipo][1] + ', ' + hN(q.horas) + '&nbsp;h</small>') + '</span></div>').join('') +
+      (s.extra.length ? '<button class="btn-mini" style="margin:4px 0 8px" data-hsem="' + s.lunes + '">Cambiar motivos</button>' : '') +
+      (s.pregunta ? '<div class="mh-aviso"><div><b>Faltan ' + hN(s.falta) + ' h para llegar a ' + hN(s.tope) + '</b>Indica el motivo de esta semana.</div><button class="btn-mini lleno" data-hsem="' + s.lunes + '">Indicar</button></div>' : '');
+  }
+  function hVerSemana(M) {
+    const con = libre('horas'), s = M.semana(hSemana), dom = hMas(hSemana, 6), h = hHoy();
+    return '<div class="mh-ir"><button data-hsmueve="-7" aria-label="Semana anterior">' + ico('atras', 22) + '</button><b>Del ' + (hSemana.slice(0, 7) === dom.slice(0, 7) ? +hSemana.slice(8) : hCorta(hSemana)) + ' al ' + hCorta(dom) + '</b><button data-hsmueve="7" aria-label="Semana siguiente">' + ico('flecha', 22) + '</button></div><section class="card">' + (con ? hBarra(s) : '<h2>Tu semana</h2>') +
+      (con ? s.dias.filter(x => x.estado === 'pide').map(x => '<div class="mh-aviso"><div><b>Tienes más de 2 descansos</b>¿Qué pasó el ' + H_DIAS[hSem(x.fecha)] + ' ' + +x.fecha.slice(8) + '?</div><button class="btn-mini lleno" data-hmot="' + x.fecha + '">Indicar</button></div>').join('') : '') +
+      s.dias.map(x => { const t = x.turnos, e = !con && x.estado === 'pide' ? 'descanso' : x.estado; return '<button class="mh-sd' + (x.fecha === h ? ' hoy' : '') + (t.length ? '' : ' libre') + '" data-hd="' + x.fecha + '"><span class="f">' + H_DIAS[hSem(x.fecha)].slice(0, 3) + '<b>' + +x.fecha.slice(8) + '</b></span><span class="l' + (e === 'pide' ? ' pide' : '') + '">' + (t.length ? t.map(q => esc(hLugar(q.detalle)) + '<small>' + q.inicio + ' a ' + q.fin + (x.feriado ? ', feriado' : '') + '</small>').join('') : e === 'motivo' ? hMot(x.motivo.tipo) : H_ETI[e]) + '</span><span class="h">' + (con && t.length ? hN(x.horas) + ' h' : '') + '</span></button>'; }).join('') + '</section>';
+  }
+  const hTotales = r => '<div class="mh-tres"><div><b data-hn="' + r.horasProgramadas + '">' + hN(r.horasProgramadas) + '</b>horas programadas</div><div><b data-hn="' + r.turnos + '">' + r.turnos + '</b>' + (r.turnos === 1 ? 'turno' : 'turnos') + '</div><div><b data-hn="' + r.descansos + '">' + r.descansos + '</b>' + (r.descansos === 1 ? 'descanso' : 'descansos') + '</div></div>';
+  const hNavMes = () => '<div class="mh-ir"><button data-hmmueve="-1" aria-label="Mes anterior">' + ico('atras', 22) + '</button><b>' + hTit(H_MESES[+hMes.slice(5) - 1]) + ' ' + hMes.slice(0, 4) + '</b><button data-hmmueve="1" aria-label="Mes siguiente">' + ico('flecha', 22) + '</button></div>';
+  function hVerMes(M) {
+    const con = libre('horas'), r = M.mes(hMes), h = hHoy(), hay = [...new Set(r.dias.flatMap(d => d.turnos.map(t => hColor(t.detalle))))];
+    const NC = { ceb: 'CEBAF', can: 'Cancas', ter: 'Terminales', ofi: 'Oficina', otr: 'Otro lugar' };
+    return hNavMes() + '<section class="card">' + (con ? hTotales(r.totales) : '') + '<div class="mh-cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => '<span>' + x + '</span>').join('') + '<span></span>'.repeat(hSem(hMes + '-01')) +
+      r.dias.map(d => { const x = M.dia(d.fecha), t = x.turnos[0], e = !con && x.estado === 'pide' ? 'descanso' : x.estado; return '<button data-hd="' + d.fecha + '" aria-label="' + hCorta(d.fecha) + ': ' + esc(t ? hLugar(t.detalle) : e === 'motivo' ? hMot(x.motivo.tipo) : H_ETI[e]) + '" class="' + (t ? hColor(t.detalle) : '') + (x.feriado ? ' fer' : '') + (d.fecha === h ? ' hoy' : '') + '">' + +d.fecha.slice(8) + '<small' + (e === 'pide' ? ' class="pide"' : '') + '>' + (t ? (con ? hN(x.horas) + ' h' : t.inicio) : e === 'motivo' ? (x.motivo.tipo === 'vacaciones' ? 'vac.' : /^(feriado|extras|informe)$/.test(x.motivo.tipo) ? 'comp.' : 'lic.') : e === 'pide' ? 'indicar' : e === 'descanso' || e === 'feriado' ? 'libre' : '·') + '</small></button>'; }).join('') +
+      '</div><div class="mh-claves">' + hay.map(c => '<span><b class="' + c + '"></b>' + NC[c] + '</span>').join('') + '<span><b class="fe"></b>Feriado</span></div></section>';
+  }
+  function hVerHoras(M) {
+    const r = M.mes(hMes), h = hHoy(), fin = r.dias[r.dias.length - 1].fecha, sem = []; for (let l = hLunes(hMes + '-01'); l <= fin; l = hMas(l, 7)) sem.push(M.semana(l));
+    const al = M.motor.auditar({ mes: hMes }).alertas.filter(a => !/^FERIADO/.test(a.codigo)), pide = sem.flatMap(s => s.dias).filter(x => x.estado === 'pide' && x.fecha.slice(0, 7) === hMes), menos = sem.filter(s => s.pregunta);
+    const fer = M.motor.feriados().filter(f => f.porCompensar > 0 && (f.fecha.slice(0, 7) === hMes || f.diasRestantes >= 0));
+    const it = (c, a, b, bt) => '<div class="mh-al ' + c + '"><i></i><div><b>' + a + '</b><p>' + b + '</p></div>' + (bt || '') + '</div>';
+    const l = menos.map(s => it('a', 'Semana con menos de ' + hN(s.tope) + ' h', 'Del ' + hCorta(s.lunes) + ' al ' + hCorta(hMas(s.lunes, 6)) + ': faltan ' + hN(s.falta) + ' h.', '<button class="btn-mini" data-hsem="' + s.lunes + '">Indicar</button>')).concat(
+      pide.map(x => it('a', 'Más de 2 descansos en la semana', 'Falta el motivo del ' + hLarga(x.fecha) + '.', '<button class="btn-mini" data-hmot="' + x.fecha + '">Indicar</button>')),
+      al.map(a => it(a.nivel === 'ALTA' ? 'r' : 'a', esc(a.titulo), esc(a.explicacion) + (a.codigo === 'EXCESO_SEMANAL' || a.codigo === 'DATO_POR_REVISAR' ? '' : ' Corresponde ' + esc(a.esperado) + ' y figura ' + esc(a.real) + '.'))));
+    return hNavMes() + '<section class="card"><h2>Tus horas programadas</h2>' + hTotales(r.totales) + '</section><section class="card"><h2>Lo que conviene revisar</h2>' + (l.length ? l.join('') : it('', 'Todo en orden', 'No hay nada por revisar con los días publicados.')) + '</section>' +
+      (fer.length ? '<section class="card"><h2>Feriados con turno por compensar</h2>' + fer.map(f => { const v = f.diasRestantes < 0; return it(v ? 'r' : f.estado === 'POR_VENCER' ? 'a' : '', esc(f.nombre) + ', ' + hCorta(f.fecha), hN(f.horas) + ' h programadas' + (f.compensadas ? ', ' + hN(f.compensadas) + ' h ya compensadas' : '') + '. ' + (f.aunNoOcurre ? 'Podrás compensarlas hasta el ' + hCorta(f.fechaLimite) + '.' : v ? 'El plazo venció el ' + hCorta(f.fechaLimite) + ' con ' + hN(f.porCompensar) + ' h sin compensar.' : 'Quedan ' + hN(f.porCompensar) + ' h hasta el ' + hCorta(f.fechaLimite) + ' (' + (f.diasRestantes === 1 ? '1 día' : f.diasRestantes + ' días') + ').')); }).join('') + '</section>' : '') +
+      '<p class="ayuda c">Son horas programadas según el horario publicado. La app no registra tu hora real de ingreso ni de salida.</p>';
+  }
+  function hEventos() {
+    const q = (s, fn) => app.querySelectorAll(s).forEach(b => b.onclick = () => fn(b)), otra = document.getElementById('hOtra');
+    if (otra) otra.onclick = () => { hError = ''; pintarHorario(); traerHorario().then(() => location.hash.startsWith('#horario') && pintarHorario()); };
+    q('[data-hv]', b => { hv = b.dataset.hv; if (hv === 'dia') hDia = ''; pintarHorario(); });
+    q('[data-hd]', b => { hDia = b.dataset.hd; hv = 'dia'; if (hDia) { hMes = hDia.slice(0, 7); hSemana = hLunes(hDia); } pintarHorario(); scrollTo(0, 0); });
+    q('[data-hmueve]', b => { hDia = hMas(hDia, +b.dataset.hmueve); hMes = hDia.slice(0, 7); hSemana = hLunes(hDia); pintarHorario(); });
+    q('[data-hsmueve]', b => { hSemana = hMas(hSemana, +b.dataset.hsmueve); pintarHorario(); });
+    q('[data-hmmueve]', b => { const n = +hMes.slice(0, 4) * 12 + +hMes.slice(5) - 1 + +b.dataset.hmmueve; hMes = Math.floor(n / 12) + '-' + pad(n % 12 + 1); pintarHorario(); });
+    q('[data-hmot]', b => ventanaMotivo(b.dataset.hmot)); q('[data-hsem]', b => ventanaSemana(b.dataset.hsem));
+  }
+  const REBOTE = 'cubic-bezier(.3,1.4,.5,1)', hEntra = (l, k, ms, base, paso, ease) => [...l].forEach((e, i) => mover(e, k, ms, { delay: base + Math.min(i, 31) * paso, fill: 'backwards', easing: ease || SUAVE }));
+  function hAnimar() {
+    if (quieto) return; const c = document.getElementById('hCu'); if (!c) return; const $ = s => c.querySelectorAll(s);
+    hEntra($('.card'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 320, 0, 60);
+    hEntra($('.mh-linea'), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 700, 160, 0);
+    hEntra($('.mh-bar i'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], 550, 160, 260);
+    hEntra($('.mh-cuenta div'), [{ opacity: 0, transform: 'translateX(-10px)' }, { opacity: 1, transform: 'none' }], 240, 360, 90);
+    hEntra($('.mh-sd, .mh-al, .mh-reg'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 240, 100, 35);
+    hEntra($('.mh-cal button'), [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'none' }], 220, 0, 12);
+    hEntra($('.mh-aviso'), [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], 380, 340, 80, REBOTE);
+    $('[data-hn]').forEach(e => { const n = +e.dataset.hn, t0 = performance.now(); (function p(a) { const k = Math.min(1, Math.max(0, a - t0) / 650); e.textContent = k < 1 ? Math.round(n * k) : hN(n); if (k < 1 && e.isConnected) requestAnimationFrame(p); })(t0); });
+  }
+  const hGuardarLocal = fn => { const d = leer('horario'); fn(d); d.leido = Date.now(); guardar('horario', d); hModelo = null; };
+  const hOp = (k, on, a, b, icono) => '<button type="button" class="mh-op' + (on ? ' on' : '') + '" data-op="' + k + '" aria-pressed="' + !!on + '">' + (icono ? cuadro(icono) : '') + '<span>' + a + (b ? '<small>' + b + '</small>' : '') + '</span></button>';
+  // Motivo de un día sin turno
+  function ventanaMotivo(f) {
+    const M = horarioModelo(), act = M.d.motivos[f] || {}; let el = act.tipo || '', fer = act.feriado || '';
+    // Lo que ya estaba usado en este mismo día vuelve a quedar disponible
+    const lista = M.motor.feriados().map(x => ({ fecha: x.fecha, limite: x.fechaLimite, saldo: Math.round((x.porCompensar + (act.feriado === x.fecha ? act.horas : 0)) * 100) / 100 })).filter(x => x.saldo > 0 && x.fecha < f);
+    const w = ventana('<h3>¿Qué pasó el ' + H_DIAS[hSem(f)] + ' ' + +f.slice(8) + '?</h3><p class="ayuda">Elige el motivo de este día sin turno.</p><div id="hmL"></div><button class="btn" id="hmOk">Guardar</button>');
+    const pinta = nuevo => {
+      w.querySelector('#hmL').innerHTML = H_MOT.map(m => hOp(m[0], el === m[0], m[1]) + (m[0] === 'feriado' && el === 'feriado' ? '<div class="mh-sub">' + (lista.length ? lista.map(x => '<button type="button" class="mh-op' + (fer === x.fecha ? ' on' : '') + '" data-fer="' + x.fecha + '"><span>' + hCorta(x.fecha) + '<small>Vence el ' + hCorta(x.limite) + (f > x.limite ? ', ya estaba vencido' : '') + '. Se usan ' + hN(Math.min(8, x.saldo)) + ' h de ' + hN(x.saldo) + '</small></span></button>').join('') : '<p class="ayuda">No tienes un feriado anterior con turno y horas por compensar en la app.</p>') + '</div>' : '')).join('');
+      w.querySelector('#hmOk').disabled = !el || (el === 'feriado' && !fer);
+      w.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { el = b.dataset.op; if (el !== 'feriado') fer = ''; else if (lista.length === 1) fer = lista[0].fecha; pinta(); hEntra(w.querySelectorAll('[data-fer]'), [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], 220, 0, 60); });
+      w.querySelectorAll('[data-fer]').forEach(b => b.onclick = () => { fer = b.dataset.fer; pinta(); });
+      if (nuevo) hEntra(w.querySelectorAll('.mh-op'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 220, 100, 30);
+    };
+    pinta(true);
+    w.querySelector('#hmOk').onclick = e => conCarga(e.currentTarget, async () => {
+      const m = { tipo: el, feriado: fer, horas: fer ? Math.min(8, lista.find(x => x.fecha === fer).saldo) : 0 };
+      await api('motivoGuardar', Object.assign({ token, fecha: f }, m)); hGuardarLocal(d => { d.motivos[f] = m; });
+      w.remove(); vibrar(12); toast('Motivo guardado.'); pintarHorario();
+    });
+  }
+  // Motivos de una semana con menos de 48 h: se puede sumar más de uno hasta completar lo que falta
+  function ventanaSemana(lun) {
+    const s = horarioModelo().semana(lun), base = Math.round((s.tope - s.horas) * 100) / 100; let l = s.extra.map(q => Object.assign({}, q)), el = '', det = '', h = 0;
+    const falta = () => Math.round((base - l.reduce((n, q) => n + q.horas, 0)) * 100) / 100, listo = () => falta() <= 0 || l.some(q => q.tipo === 'programada');
+    const w = ventana('<div id="hsC"></div>');
+    const guarda = async () => { const m = l.map(q => ({ tipo: q.tipo, detalle: q.detalle || '', horas: q.horas || 0 })); await api('semanaGuardar', { token, lunes: lun, motivos: m }); hGuardarLocal(d => { if (m.length) d.semanas[lun] = m; else delete d.semanas[lun]; }); };
+    const pinta = nuevo => {
+      const form = () => '<div class="mh-f">' + campo('hsD', el === 'informe' ? 'Número de informe' : '¿Qué capacitación?', '<input id="hsD" maxlength="120" autocomplete="off" value="' + esc(det) + '" placeholder="' + (el === 'informe' ? 'Ejemplo: 0123-2026' : 'Ejemplo: Primeros auxilios') + '">', null, true) + '<label>Horas</label><div class="mh-h"><button type="button" data-hh="-0.5" aria-label="Media hora menos">−</button><output>' + hN(h) + ' h</output><button type="button" data-hh="0.5" aria-label="Media hora más">+</button></div></div>';
+      w.querySelector('#hsC').innerHTML = (listo() ? '<h3>Motivos de la semana</h3><p class="ayuda">Quita uno si quieres cambiarlo.</p>' : '<h3>¿A qué corresponden las ' + hN(falta()) + ' h?</h3><p class="ayuda">Si un motivo no completa las horas, después puedes agregar otro.</p>') +
+        l.map((q, i) => '<div class="mh-reg"><i class="' + (q.tipo === 'programada' ? 'prog' : q.tipo) + '"></i><span>' + (q.tipo === 'programada' ? H_SEM.programada[1] : esc(q.detalle) + '<small>' + H_SEM[q.tipo][1] + ', ' + hN(q.horas) + '&nbsp;h</small>') + '</span><button type="button" class="btn-mini rojo" data-hq="' + i + '">Quitar</button></div>').join('') +
+        (listo() ? '' : Object.keys(H_SEM).map(k => hOp(k, el === k, H_SEM[k][1], H_SEM[k][2], H_SEM[k][0]) + (el === k && k !== 'programada' ? form() : '')).join('')) +
+        (listo() ? '<button class="btn" data-cerrar>Listo</button>' : '<button class="btn" id="hsOk"' + (el === 'programada' || (el && det.trim() && h > 0) ? '' : ' disabled') + '>Guardar</button>');
+      const ok = w.querySelector('#hsOk'), i = w.querySelector('#hsD');
+      if (i) i.oninput = () => { det = i.value; ok.disabled = !det.trim(); };
+      w.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { if (el === b.dataset.op) return; el = b.dataset.op; det = ''; h = falta(); pinta(); const f = w.querySelector('.mh-f'); if (f) mover(f, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], 240); });
+      w.querySelectorAll('[data-hh]').forEach(b => b.onclick = () => { h = Math.max(.5, Math.min(falta(), h + +b.dataset.hh)); const o = w.querySelector('.mh-h output'); o.textContent = hN(h) + ' h'; mover(o, [{ opacity: .3, transform: 'translateY(' + (+b.dataset.hh > 0 ? 8 : -8) + 'px)' }, { opacity: 1, transform: 'none' }], 160); vibrar(6); });
+      w.querySelectorAll('[data-hq]').forEach(b => b.onclick = () => conCarga(b, async () => { const antes = l; l = l.filter((q, i) => i !== +b.dataset.hq); try { await guarda(); } catch (e) { l = antes; throw e; } el = ''; pinta(); pintarHorario(); }));
+      if (ok) ok.onclick = () => conCarga(ok, async () => { const antes = l; l = l.concat(el === 'programada' ? { tipo: el, detalle: '', horas: 0 } : { tipo: el, detalle: det.trim(), horas: h }); try { await guarda(); } catch (e) { l = antes; throw e; } el = ''; det = ''; vibrar(12); pintarHorario(); if (listo()) { w.remove(); toast('Motivo guardado.'); } else { pinta(true); toast('Guardado. Faltan ' + hN(falta()) + ' h.'); } });
+      if (nuevo) hEntra(w.querySelectorAll('.mh-op, .mh-reg'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 240, 120, 60);
+    };
+    pinta(true);
+  }
+
+  // ---------- Panel: horarios. Subir la imagen, revisar lo leído y publicar ----------
+  // hz.grupos: [{ lugar, recojo, inicio, fin, retorno, ok, gente: [{ leido, nombre, nota, u, nivel }] }]
+  let hz = { paso: '' }, hzDias = null, hzError = '';
+  const hzCuentas = () => ADM.usuarios.filter(u => u.estado === 'habilitado'), hzCap = s => String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+  const hzVeces = su => hz.grupos.reduce((n, g) => n + g.gente.filter(p => p.u && p.u.su === su).length, 0);
+  const hzDudaP = p => p.nivel === 'vacio' ? 'vacio' : p.nivel === 'duda' ? 'duda' : p.u && !p.doble && hzVeces(p.u.su) > 1 ? 'doble' : '', hzDudaG = g => g.lugar && (!g.inicio || !g.fin) ? 'Falta completar las horas.' : g.ok ? '' : window.IAHorario.dudaGrupo(g);
+  async function hzTraer(m) { try { hzDias = (await api('adminHorario', { token })).dias; hzError = ''; } catch (e) { hzError = /desconocida/i.test(e.message) ? 'Para publicar horarios falta actualizar el Apps Script de tu Google Sheets.' : e.message; } if (m.isConnected && admPest === 'horarios' && !hz.paso) pintarHorarios(m); }
+  async function hzLeer(m, file) {
+    if (!navigator.onLine) return toast('Para leer la imagen necesitas señal.');
+    if (hz.img) URL.revokeObjectURL(hz.img);
+    const este = hz = { paso: 'leyendo', img: URL.createObjectURL(file) }, aqui = () => hz === este; pintarHorarios(m); scrollTo(0, 0);
+    try {
+      const alias = leer('hor_alias') || {}, r = await window.IAHorario.leer(file, async imagen => (await api('leerActa', { token, imagen, tipo: 'image/jpeg' })).texto, hzCuentas());
+      if (!aqui()) return;
+      r.grupos.forEach(g => g.gente.forEach(p => { const u = p.nombre && p.nivel !== 'ok' && hzCuentas().find(x => x.su === alias[p.nombre]); if (u) { p.u = u; p.nivel = 'ok'; } }));
+      hz = { paso: 'revisar', img: este.img, fecha: r.fecha, grupos: r.grupos };
+      if (!m.isConnected || admPest !== 'horarios') return toast('Horario leído. Revísalo en Administrador, Horarios.');
+      pintarHorarios(m, true); scrollTo(0, 0);
+    } catch (e) { if (!aqui()) return; hz = { paso: '' }; toast(e.message); if (m.isConnected && admPest === 'horarios') pintarHorarios(m); }
+  }
+  const hzPublicado = f => (hzDias || []).find(d => d.fecha === f);
+  function pintarHorarios(m, nuevo) {
+    m.classList.toggle('con-pie', hz.paso === 'revisar'); m.classList.add('mh'); const $ = id => document.getElementById(id);
+    if (hz.paso === 'leyendo') {
+      m.innerHTML = '<div class="cr-lee"><p class="est" role="status">Leyendo el horario…</p><p class="ayuda c">Puede tardar hasta un minuto.</p><div class="pr"><i></i></div></div><div class="mh-foto"><img src="' + hz.img + '" alt="Horario que se está leyendo"><div class="haz"></div></div>';
+      mover(m.querySelector('.pr i'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(.92)' }], 15000, { easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
+      const z = m.querySelector('.haz'); if (quieto) z.remove(); else z.animate([{ top: '-54px' }, { top: '100%' }], { duration: 2600, iterations: 20 }); return;
+    }
+    if (hz.paso === 'listo') {
+      m.innerHTML = '<section class="card mh-hecho"><svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true"><circle cx="36" cy="36" r="33" fill="#DCFCE7"/><path d="M22 37l10 10 19-21" stroke="#15803D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/></svg><h2>Horario del ' + hLarga(hz.fecha) + ' publicado</h2><p>Se guardó en tu hoja de horarios. Cada inspector ve solo su propio turno.</p><button class="btn suave" id="hzFin">Entendido</button></section>';
+      mover(m.querySelector('path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 520, { delay: 200, fill: 'backwards' }); mover(m.querySelector('.card'), [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], 380, { easing: REBOTE });
+      $('hzFin').onclick = () => { hz = { paso: '' }; pintarHorarios(m); }; return;
+    }
+    if (hz.paso === 'revisar') return hzRevisar(m, nuevo);
+    const h = hHoy();
+    m.innerHTML = (hzError ? aviso('pend', 'info', esc(hzError)) : '') + '<section class="card"><h2>Publicar un horario</h2><p>Sube la captura que te envían, con un solo día y sus tres columnas: lugar, personal y horario. La app la lee, tú confirmas y recién entonces la ven los inspectores.</p><button class="btn" id="hzSube"' + (hzDias ? '' : ' disabled') + '>' + ico('camara', 22) + 'Subir imagen</button><input id="hzF" type="file" accept="image/*" hidden></section>' +
+      '<h2 class="sec-h sec-f">Horarios publicados</h2>' + (hzDias ? (hzDias.length ? hzDias.map(d => '<div class="card"><div class="u-head"><b>' + hTit(hLarga(d.fecha)) + '</b>' + (d.fecha === h ? tag('ok', 'Hoy') : d.fecha > h ? tag('info', 'Próximo') : '') + '</div><div class="pie-e"><span class="u-sub">' + d.personas + (d.personas === 1 ? ' persona, ' : ' personas, ') + d.conTurno + ' con turno' + (d.sinCuenta ? ', ' + d.sinCuenta + ' sin cuenta' : '') + '</span><button class="btn-mini rojo" data-hzq="' + d.fecha + '">Quitar</button></div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios publicados.')) : hzError ? '' : '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>');
+    $('hzSube').onclick = () => { $('hzF').value = ''; $('hzF').click(); }; $('hzF').onchange = () => { if ($('hzF').files[0]) hzLeer(m, $('hzF').files[0]); };
+    m.querySelectorAll('[data-hzq]').forEach(b => b.onclick = () => ventana(cabHoja('basura', '¿Quitar el horario del ' + hCorta(b.dataset.hzq) + '?', 'Los inspectores dejarán de ver ese día. Puedes volver a subir la imagen.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Volver</button><button class="btn peligro" id="hzSi">Quitar</button></div>', w => { w.querySelector('#hzSi').onclick = e => conCarga(e.currentTarget, async () => { hzDias = (await api('adminHorarioQuitar', { token, fecha: b.dataset.hzq })).dias; w.remove(); toast('Horario quitado.'); pintarHorarios(m); }); }));
+    if (!hzDias && !hzError) hzTraer(m);
+  }
+  function hzRevisar(m, nuevo) {
+    const $ = id => document.getElementById(id), gente = hz.grupos.flatMap(g => g.gente), dudas = gente.filter(hzDudaP).length + hz.grupos.filter(hzDudaG).length + (hz.fecha ? 0 : 1), sin = gente.filter(p => p.nivel === 'sin').length, ya = hzPublicado(hz.fecha);
+    const no = hzCuentas().filter(u => !hzVeces(u.su)).map(nombreCompleto);
+    m.innerHTML = '<section class="card"><h2>Revisa el horario</h2><p>' + gente.length + (gente.length === 1 ? ' persona leída. ' : ' personas leídas. ') + (dudas ? (dudas === 1 ? 'Falta confirmar 1 dato.' : 'Falta confirmar ' + dudas + ' datos.') : 'Todo está confirmado.') + '</p>' + fila('hzFe', 'Fecha del horario', ov('hzFe', 'date', hz.fecha)) + '<button class="btn chico suave" id="hzVer">Ver la imagen</button></section>' +
+      (ya ? aviso('pend', 'info', 'Ya hay un horario publicado de esa fecha. Al publicar, este lo reemplaza.') : '') +
+      hz.grupos.map((g, i) => { const d = hzDudaG(g); return '<section class="card mh-g' + (d ? ' franja' : '') + '" data-hzg><div class="u-head"><h2>' + (g.lugar ? esc(hLugar(g.lugar)) : 'Sin lugar ni hora') + '</h2><button class="btn-mini" data-hzge="' + i + '">Cambiar</button></div><div class="hh">' + (g.lugar ? (g.recojo ? 'Recojo ' + g.recojo + ', ' : '') + (g.inicio || '--:--') + ' a ' + (g.fin || '--:--') + (g.retorno ? ', retorno ' + g.retorno : '') : 'Se guardan como día sin turno') + '</div>' +
+        (d ? '<div class="mh-p duda"><i>?</i><span>' + d + '</span>' + (g.inicio && g.fin ? '<button class="btn-mini lleno" data-hzgs="' + i + '">Está bien</button>' : '') + '</div>' : '') +
+        g.gente.map((p, j) => { const q = hzDudaP(p), k = i + '-' + j; return '<div class="mh-p' + (q ? ' duda' : p.nivel === 'sin' ? ' sin' : '') + '" data-hzp="' + k + '"><i>' + (q ? '?' : p.nivel === 'sin' ? '–' : '✓') + '</i><button type="button" class="n" data-hzpe="' + k + '">' + (p.u ? esc(nombreCompleto(p.u)) : esc(hzCap(p.nombre)) || 'No se pudo leer') + '<small>' + (q === 'duda' ? 'En la imagen: ' + esc(p.nombre) : q === 'doble' ? 'Aparece dos veces en este horario' : q === 'vacio' ? 'Toca para elegir a la persona' : p.nivel === 'sin' ? 'Sin cuenta en InspectApp' : '') + (p.nota ? (q || p.nivel === 'sin' ? '. ' : '') + esc(hTit(p.nota.toLowerCase())) : '') + '</small></button>' + (q === 'duda' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Sí, es</button>' : q === 'doble' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Está bien</button>' : '') + '</div>'; }).join('') + '<button class="btn-mini" style="margin-top:6px" data-hzmas="' + i + '">' + ico('mas', 16) + 'Agregar persona</button></section>'; }).join('') +
+      (sin ? aviso('info', 'info', (sin === 1 ? 'Hay 1 persona' : 'Hay ' + sin + ' personas') + ' sin cuenta en InspectApp. Se guardan con su nombre, pero no verán su horario en la app.') : '') +
+      (no.length ? aviso('info', 'info', 'Tienen cuenta y no figuran en este horario: ' + esc(no.join(', ')) + '.') : '') +
+      '<button class="btn suave" id="hzCancela">Cancelar</button>' + pie('<button class="btn ok" id="hzPub"' + (dudas ? ' disabled' : '') + '>' + (dudas ? 'Falta confirmar ' + dudas : 'Publicar horario') + '</button>');
+    const de = k => { const [i, j] = k.split('-').map(Number); return { g: hz.grupos[i], p: hz.grupos[i].gente[j], j }; }, repinta = () => { const y = scrollY; hzRevisar(m); scrollTo(0, y); };
+    const alias = p => { if (!p.nombre || !p.u) return; const a = leer('hor_alias') || {}; a[p.nombre] = p.u.su; guardar('hor_alias', a); };
+    $('hzFe').onchange = e => { hz.fecha = e.target.value; repinta(); };
+    $('hzVer').onclick = () => ventana('<h3>Imagen del horario</h3><div class="mh-foto" style="margin-top:12px"><img src="' + hz.img + '" alt="Horario subido"></div><button class="btn" data-cerrar>Cerrar</button>');
+    m.querySelectorAll('[data-hzgs]').forEach(b => b.onclick = () => { hz.grupos[b.dataset.hzgs].ok = true; vibrar(8); repinta(); });
+    m.querySelectorAll('[data-hzps]').forEach(b => b.onclick = () => { const k = b.dataset.hzps, { p } = de(k); if (p.nivel === 'duda') { p.nivel = 'ok'; alias(p); } else p.doble = true; vibrar(8); repinta(); const i = m.querySelector('[data-hzp="' + k + '"] > i'); mover(i, [{ transform: 'scale(.2)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], 340); });
+    m.querySelectorAll('[data-hzge]').forEach(b => b.onclick = () => hzGrupo(hz.grupos[b.dataset.hzge], repinta));
+    m.querySelectorAll('[data-hzpe]').forEach(b => b.onclick = () => { const x = de(b.dataset.hzpe); hzPersona(x.g, x.p, x.j, () => { alias(x.p); repinta(); }); });
+    m.querySelectorAll('[data-hzmas]').forEach(b => b.onclick = () => hzPersona(hz.grupos[b.dataset.hzmas], null, -1, repinta));
+    $('hzCancela').onclick = () => { hz = { paso: '' }; pintarHorarios(m); scrollTo(0, 0); };
+    $('hzPub').onclick = e => conCarga(e.currentTarget, async () => {
+      const filas = hz.grupos.flatMap(g => g.gente.map(p => ({ su: p.u ? p.u.su : '', nombre: p.nombre, lugar: g.lugar, recojo: g.recojo, inicio: g.inicio, fin: g.fin, retorno: g.retorno, nota: p.nota })));
+      hzDias = (await api('adminHorarioGuardar', { token, fecha: hz.fecha, filas })).dias; URL.revokeObjectURL(hz.img); hz = { paso: 'listo', fecha: hz.fecha }; guardar('horario', Object.assign(leer('horario') || { turnos: [], sinMi: [], motivos: {}, semanas: {} }, { leido: 0 })); vibrar(20); pintarHorarios(m); scrollTo(0, 0);
+    });
+    if (nuevo) hEntra(m.querySelectorAll('.card'), [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], 300, 0, 45);
+  }
+  function hzGrupo(g, fin) {
+    const L = ['PP CANCAS', 'PP. CEBAF', 'TERMINALES CERCANOS', 'TERMINALES LEJANOS', 'OFICINA'], otro = g.lugar && L.indexOf(g.lugar) < 0;
+    ventana('<h3>Lugar y horas</h3>' + (g.leido ? '<p class="ayuda">En la imagen: ' + esc(g.leido) + '</p>' : '') + campo('hgL', 'Lugar', '<select id="hgL"><option value="">Sin lugar ni hora</option>' + L.map(x => '<option value="' + x + '"' + (g.lugar === x ? ' selected' : '') + '>' + hLugar(x) + '</option>').join('') + '<option value="otro"' + (otro ? ' selected' : '') + '>Otro lugar</option></select>', null, true) +
+      '<div id="hgO">' + campo('hgT', 'Nombre del lugar', '<input id="hgT" maxlength="60" value="' + esc(otro ? g.lugar : '') + '">', null, true) + '</div><div id="hgH"><div class="dos" style="margin-top:12px">' + tile('hgI', 'Inicio', g.inicio) + tile('hgF', 'Fin', g.fin) + '</div><div class="dos" style="margin-top:10px">' + tile('hgR', 'Recojo, si hay', g.recojo) + tile('hgV', 'Retorno, si hay', g.retorno) + '</div></div><button class="btn" id="hgOk">Guardar</button>', w => {
+      const ver = () => { const v = val('hgL'); w.querySelector('#hgO').classList.toggle('oculto', v !== 'otro'); w.querySelector('#hgH').classList.toggle('oculto', !v); }; ver(); w.querySelector('#hgL').onchange = ver;
+      w.querySelector('#hgOk').onclick = () => {
+        const v = val('hgL'), lugar = v === 'otro' ? val('hgT').toUpperCase() : v; if (v === 'otro' && !lugar) return campoErr('hgT', 'Escribe el lugar.');
+        if (v && !val('hgI')) return campoErr('hgI', 'Completa la hora.'); if (v && !val('hgF')) return campoErr('hgF', 'Completa la hora.');
+        Object.assign(g, { lugar, inicio: v ? val('hgI') : '', fin: v ? val('hgF') : '', recojo: v ? val('hgR') : '', retorno: v ? val('hgV') : '', ok: true, raro: false }); w.remove(); fin();
+      };
+    });
+  }
+  function hzPersona(g, p, j, fin) {
+    const us = hzCuentas().slice().sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')), nombre = p ? hzCap(p.nombre) : '';
+    ventana('<h3>' + (p ? 'Persona' : 'Agregar persona') + '</h3>' + (nombre ? '<p class="ayuda">En la imagen: ' + esc(p.nombre) + '</p>' : '') + campo('hpU', 'Cuenta en InspectApp', '<select id="hpU"><option value="">No tiene cuenta</option>' + us.map(u => '<option value="' + esc(u.su) + '"' + (p && p.u && p.u.su === u.su ? ' selected' : '') + '>' + esc(u.apellidos + ', ' + u.nombres) + '</option>').join('') + '</select>', null, true) + '<div id="hpS">' + campo('hpN', 'Apellidos y nombres', '<input id="hpN" maxlength="90" value="' + esc(nombre) + '">', null, true) + '</div>' +
+      campo('hpG', 'Turno', '<select id="hpG">' + hz.grupos.map((x, i) => '<option value="' + i + '"' + (x === g ? ' selected' : '') + '>' + esc(x.lugar ? hLugar(x.lugar) + ', ' + (x.inicio || '--:--') : 'Sin lugar ni hora') + '</option>').join('') + '</select>', null, true) + '<div class="btn-row">' + (p ? '<button class="btn rojo" id="hpQ">Quitar</button>' : '<button class="btn sec" data-cerrar>Volver</button>') + '<button class="btn" id="hpOk">Guardar</button></div>', w => {
+      const ver = () => w.querySelector('#hpS').classList.toggle('oculto', !!val('hpU')); ver(); w.querySelector('#hpU').onchange = ver;
+      if (p) w.querySelector('#hpQ').onclick = () => { g.gente.splice(j, 1); w.remove(); fin(); };
+      w.querySelector('#hpOk').onclick = () => {
+        const u = us.find(x => x.su === val('hpU')) || null, n = val('hpN').toUpperCase(); if (!u && !n) return campoErr('hpN', 'Escribe el nombre.');
+        const x = p || { leido: '', nombre: '', nota: '' }, a = hz.grupos[val('hpG')]; x.u = u; if (!u) x.nombre = n; x.nivel = u ? 'ok' : 'sin'; x.doble = false;
+        if (a !== g || !p) { if (p) g.gente.splice(j, 1); a.gente.push(x); } w.remove(); fin();
+      };
+    });
+  }
+
   let ADM = null, admPest = 'usuarios', admBusca = {}, admHistAp = 'Todos';
   const FUNC = [['transporte', 'Transporte'], ['internacional', 'Internacional'], ['pesos', 'Pesos y Medidas'], ['complementarias', 'Complementarias']];
   const ESTADO_U = { habilitado: ['ok', 'Activo'], pendiente: ['pend', 'Pendiente'], deshabilitado: ['err', 'Deshabilitado'] };
   V.admin = async function (param) {
     if (usuario.rol !== 'administrador') return ir('inicio');
-    if (param && ['usuarios', 'accesos', 'funciones', 'inspectores', 'empresas', 'cronograma', 'charlas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
+    if (param && ['usuarios', 'accesos', 'funciones', 'inspectores', 'empresas', 'horarios', 'cronograma', 'charlas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
     if (param) admPest = 'usuarios';
     if (!ADM) pintarAdmin(null, true);
     try { ADM = await api('adminDatos', { token }); }
@@ -938,7 +1237,7 @@
     });
   }
   function pintarAdmin(resaltar, cargando) {
-    const pest = [['usuarios', 'Usuarios'], ['accesos', 'Accesos'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial']];
+    const pest = [['usuarios', 'Usuarios'], ['accesos', 'Accesos'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['horarios', 'Horarios'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial']];
     const barras = app.querySelector('.adm-tabs'), corrido = barras ? barras.scrollLeft : 0;
     app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Volver</button>' + redPill() + '</div>' +
       '<div class="adm-tit">' + cuadro('escudo', '', 26) + '<div class="tt"><small>Región Tumbes · Control operativo</small><h1>Administrador</h1></div></div>' +
@@ -990,6 +1289,7 @@
         (c.filas.length ? c.filas.map(f => '<div class="card"><div class="u-head">' + zonaT(f.zona) + ed('data-edit-f', f.id) + '</div><div class="u-head"><b style="font-size:14px">' + esc(f.desde) + ' a ' + esc(f.hasta) + ' · ' + esc(f.razon) + '</b></div><div class="u-sub">' + esc(f.direccion) + '</div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios.'));
     }
     if (admPest === 'accesos') return pintarAccesos(m);
+    if (admPest === 'horarios') return pintarHorarios(m);
     if (admPest === 'charlas') return pintarCharlas(m);
     if (admPest === 'rutas') {
       const grupo = (tipo, titulo) => { const l = ADM.catalogo.filter(c => c.tipo === tipo); return '<div class="card"><h2>' + titulo + '</h2>' + (l.length ? l.map(c => '<div class="cat"><b>' + esc(c.nombre) + '</b>' + ed('data-edit-c', c.id, ' blanco') + '</div>').join('') : '<p class="ayuda">Aún no hay ' + titulo.toLowerCase() + '.</p>') + '</div>'; };
