@@ -30,7 +30,7 @@ window.IA_ACCESO = (function () {
         ['Quién puede verlos', 'El administrador ve las cuentas y los reportes. Los usuarios habilitados ven el nombre, código SU, teléfono y foto de sus compañeros. El responsable de un grupo ve las intervenciones de su equipo.'],
         ['Servicios que intervienen', 'Los datos se guardan en Google Sheets. Las fotos de actas se leen con Google Drive y la copia temporal se elimina al terminar. Las notificaciones usan Firebase, de Google. Estos servidores pueden estar fuera del Perú.'],
         ['Envíos que hace el usuario', 'Cuando el usuario envía un reporte por WhatsApp o abre y envía el formulario de Google, los datos llegan a esos servicios y a quienes él elija o administren el formulario.'],
-        ['Conservación', 'Los datos se guardan mientras la cuenta esté activa y hasta ' + esc(a.plazo) + ' después. Luego se eliminan.'],
+        ['Conservación', 'Los datos se guardan mientras la cuenta esté activa. Si se cancela, la app borra la cuenta, la foto y los reportes a los ' + a.plazo + ' meses. No se borran los reportes de compañeros que mencionan al usuario, lo que ya se envió por WhatsApp o por el formulario, ni lo guardado en su propio celular.'],
         ['Si no se entregan los datos', 'Los datos de la cuenta son necesarios para usar la app. La foto y la ubicación son opcionales.'],
         ['Derechos', 'El usuario y los conductores pueden pedir información, acceso, corrección, eliminación u oposición escribiendo a ' + esc(a.contacto) + '. Los plazos de respuesta son 8 días hábiles para información, 20 para acceso y 10 para corrección, eliminación u oposición. También pueden acudir a la Autoridad Nacional de Protección de Datos Personales.']
       ];
