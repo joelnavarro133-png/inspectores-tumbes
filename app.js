@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario', 'hor_alias'];
+  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'push_corte', 'horario', 'hor_alias'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -648,9 +648,10 @@
       '<div class="card">' + cab('candado', 'Solo lectura', 'Para corregirlos, comunícate con el administrador.', 'gris') + '<dl class="dl">' +
       it('Código SU', u.su) + it('Cargo', u.cargo) + it('Sede', u.sede) + (u.correo ? it('Correo', u.correo) : '') + it('Rol', u.rol === 'administrador' ? 'Administrador' : 'Inspector') + '</dl></div>' +
       (acc() ? '<div class="card"><div class="u-head"><h2>Tu acceso</h2>' + (limitado() ? tag('off', 'Limitado') : tag('ok', 'Completo')) + '</div><p>' + (limitado() ? 'Reportes de inicio y de término, a mano. Consulta con el administrador si necesitas más funciones.'
-        : acc().enPlazo && acc().fin ? 'Tienes el modo completo hasta el ' + esc(acc().fin) + '. Si el administrador aún no ha definido tu acceso ese día, pasas al modo limitado.' : 'Tienes todas las funciones de la app.') + '</p>' + BOTONES_TEXTOS + '</div>' : '') +
+        : acc().enPlazo && acc().fin ? 'Tienes el modo completo hasta el ' + esc(acc().fin) + '. Si el administrador aún no ha definido tu acceso ese día, pasas al modo limitado.' : 'Tienes todas las funciones de la app.') + '</p>' + BOTONES_TEXTOS + '</div>' : '') + tarjetaAvisos() +
       '<button class="btn rojo" id="bSalir">' + ico('salir', 20) + 'Cerrar sesión</button></main>' + nav('perfil');
     if (acc()) enlazarTextos();
+    enlazarAvisos(pintarTarjetaAvisos);
     document.getElementById('bGuardar').onclick = e => conCarga(e.currentTarget, async () => {
       const g = id => document.getElementById(id).value;
       const n = { nombres: g('pNombres').trim().replace(/\s+/g, ' '), apellidos: g('pApellidos').trim().replace(/\s+/g, ' '), telefono: g('pTel').replace(/\D/g, '') };
@@ -1022,7 +1023,7 @@
     q('[data-hmueve]', b => { hDia = hMas(hDia, +b.dataset.hmueve); hMes = hDia.slice(0, 7); hSemana = hLunes(hDia); pintarHorario(); });
     q('[data-hsmueve]', b => { hSemana = hMas(hSemana, +b.dataset.hsmueve); pintarHorario(); });
     q('[data-hmmueve]', b => { const n = +hMes.slice(0, 4) * 12 + +hMes.slice(5) - 1 + +b.dataset.hmmueve; hMes = Math.floor(n / 12) + '-' + pad(n % 12 + 1); pintarHorario(); });
-    const av = document.getElementById('hAvi'); if (av) av.onclick = () => conCarga(av, async () => { const on = !leer('hor_fcm'); await (on ? activarAvisoHorario() : quitarAvisoHorario()); vibrar(12); toast(on ? 'Aviso activado en este celular.' : 'Aviso desactivado.'); pintarHorario(); });
+    const av = document.getElementById('hAvi'); if (av) av.onclick = () => conCarga(av, async () => { const on = !avisoOn('horario'); await (on ? activarAviso('horario') : quitarAviso('horario')); vibrar(12); toast(on ? 'Aviso activado en este celular.' : 'Aviso desactivado.'); pintarHorario(); });
     q('[data-hing]', b => ventanaTurno(b.dataset.hing)); q('[data-hmot]', b => ventanaMotivo(b.dataset.hmot)); q('[data-hsem]', b => ventanaSemana(b.dataset.hsem));
   }
   // ---------- Protección: marca de agua y horario tapado al salir de la app ----------
@@ -1050,19 +1051,27 @@
   const hPuedeAvisar = () => 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
   function hTarjetaAviso() {
     if (!hPuedeAvisar()) return '';
-    const on = !!leer('hor_fcm') && Notification.permission === 'granted';
+    const on = avisoOn('horario');
     return '<section class="card"><div class="u-head"><h2>Aviso de las 8 p. m.</h2>' + (on ? tag('ok', 'Activado', true) : '') + '</div><p>' + (on ? 'Este celular te avisa si te falta registrar un día, aunque la app esté cerrada.' : 'Recibe un aviso en este celular si te falta registrar un día, aunque la app esté cerrada.') + '</p><button class="btn chico suave" style="margin-top:12px" id="hAvi">' + ico('campana', 18) + (on ? 'Desactivar aviso' : 'Activar aviso') + '</button></section>';
   }
-  async function activarAvisoHorario() {
+  const tiposAviso = () => { const c = leer('hor_fcm'); return c ? c.tipos || ['horario'] : []; };
+  const avisoOn = tipo => hPuedeAvisar() && Notification.permission === 'granted' && tiposAviso().indexOf(tipo) >= 0;
+  async function activarAviso(tipo) {
     if (!navigator.onLine) throw new Error('Para activar el aviso necesitas señal.');
-    if (await Notification.requestPermission() !== 'granted') throw new Error('No se dio el permiso. Actívalo en los ajustes de notificaciones de este sitio.');
-    const fcm = await window.IAAvisos.codigo(await navigator.serviceWorker.ready); await api('avisoActivar', { token, fcm }); guardar('hor_fcm', { fcm, visto: Date.now() });
+    if (await Notification.requestPermission() !== 'granted') throw new Error(Notification.permission === 'denied' ? 'Los avisos están bloqueados en este celular. Permítelos en los ajustes.' : 'No se dio el permiso para los avisos.');
+    const fcm = await window.IAAvisos.codigo(await navigator.serviceWorker.ready); await api('avisoActivar', { token, fcm, tipo });
+    guardar('hor_fcm', { fcm, visto: Date.now(), tipos: [...new Set(tiposAviso().concat(tipo))] });
   }
-  async function quitarAvisoHorario() { const c = leer('hor_fcm'); if (c) await api('avisoDesactivar', { token, fcm: c.fcm }); guardar('hor_fcm', null); }
+  // Sin tipo, este celular deja de recibir todos los avisos
+  async function quitarAviso(tipo) {
+    const c = leer('hor_fcm'); if (!c) return;
+    await api('avisoDesactivar', { token, fcm: c.fcm, tipo }); const quedan = tipo ? tiposAviso().filter(x => x !== tipo) : [];
+    guardar('hor_fcm', quedan.length ? Object.assign(c, { tipos: quedan }) : null);
+  }
   // El código del celular puede cambiar: se revisa una vez por semana
   function renovarAviso() {
     const c = leer('hor_fcm'); if (!c || !navigator.onLine || !hPuedeAvisar() || Notification.permission !== 'granted' || Date.now() - c.visto < 6048e5) return;
-    guardar('hor_fcm', Object.assign(c, { visto: Date.now() })); activarAvisoHorario().catch(() => {});
+    guardar('hor_fcm', Object.assign(c, { visto: Date.now() })); (async () => { for (const t of tiposAviso()) await activarAviso(t); })().catch(() => {});
   }
   const REBOTE = 'cubic-bezier(.3,1.4,.5,1)', hEntra = (l, k, ms, base, paso, ease) => [...l].forEach((e, i) => mover(e, k, ms, { delay: base + Math.min(i, 31) * paso, fill: 'backwards', easing: ease || SUAVE }));
   function hAnimar() {
@@ -2736,7 +2745,7 @@
     document.getElementById('gVer').onchange = e => conCarga(document.getElementById('gAct'), async () => { const r = await api('grupoVer', { token, ver: e.target.checked }); guardar('ter_grupo', r.grupo); });
     document.getElementById('gAct').onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await syncGrupo(); V['ter-grupo'](); });
     document.getElementById('gAgregar').onclick = () => editarPersonal(g, () => V['ter-grupo']());
-    q('[data-recordar]').forEach(b => b.onclick = () => conCarga(b, async () => { await api('grupoRecordar', { token, su: b.dataset.recordar }); toast('Le aparecerá el recordatorio al abrir la app.'); const tl = tel(b.dataset.recordar); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, tienes intervenciones pendientes de enviar en InspectApp. Ábrela con señal para que lleguen al grupo.'), '_blank'); }));
+    q('[data-recordar]').forEach(b => b.onclick = () => conCarga(b, async () => { const rr = await api('grupoRecordar', { token, su: b.dataset.recordar }); toast(rr.celular ? 'Le enviamos un aviso a su celular.' : 'Le aparecerá el recordatorio al abrir la app.'); const tl = tel(b.dataset.recordar); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, tienes intervenciones pendientes de enviar en InspectApp. Ábrela con señal para que lleguen al grupo.'), '_blank'); }));
     q('[data-quitar]').forEach(b => b.onclick = () => { const m = g.miembros.find(x => x.su === b.dataset.quitar); ventana(cabHoja('quitar_persona', '¿Quitar a ' + esc(m.nombre) + ' del grupo?', 'Sus intervenciones ya registradas se mantienen en el término.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="qSi">Quitar</button></div>', v => {
       v.querySelector('#qSi').onclick = e => conCarga(e.currentTarget, async () => { const lista = g.miembros.filter(x => x.su !== m.su).map(x => ({ su: x.su, nombre: x.nombre })); const r = await api('grupoMiembros', { token, miembros: lista }); guardar('ter_grupo', r.grupo); const tt = turno(); if (tt.inicio) { tt.inicio.personal = tt.inicio.personal.filter(x => x.su !== m.su); guardarTurno(tt); } v.remove(); V['ter-grupo'](); });
     }); });
@@ -2847,7 +2856,8 @@
         '<p style="margin-top:12px">' + (sinSync ? sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.' : 'Todas tus intervenciones ya están en la app del responsable.') + '</p></section>' + tarjetaCrono() +
         '<div class="sec-title">Mis registros del turno</div>' + (v.length ? v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora))).map(d => tarjeta(d, true)).join('') : vacio('bus', '', 'Aún no registras intervenciones.'))
         : '<div class="sec-title">Intervenciones del grupo (solo lectura)</div>' + (delGrupo.length ? delGrupo.map(d => tarjeta(d, false)).join('') : vacio('usuarios', '', 'Aún no hay intervenciones de tus compañeros.'))) +
-      '<p class="ayuda c">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p><button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio');
+      '<p class="ayuda c">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p>' + botonAvisos() + '<button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio');
+    enlazarAvisos();
     document.getElementById('bSalirG').onclick = () => salirDelGrupo('ter', g);
     app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { pestanaMiembro = b.dataset.pest; V.terminales(); });
     const bReg = document.getElementById('bReg'); if (bReg) bReg.onclick = () => { setBorrador(null); ir('ter-vehiculo'); };
@@ -3243,7 +3253,7 @@
     if (leer('ceb_avisado') !== clave) {
       guardar('ceb_avisado', clave); sonar();
       const txt = c.falta ? 'Faltan ' + c.falta + ' minuto(s) para el corte de ' + c.desde + ' a ' + c.hasta + ' horas.' : 'Ya toca el corte de ' + c.desde + ' a ' + c.hasta + ' horas.';
-      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.showNotification('CEBAF · Reporte por hora', { body: txt, tag: 'corte-ceb', renotify: true, requireInteraction: true, vibrate: [400, 200, 400] })).catch(() => {});
+      avisoLocal('cebaf', c, txt);
     }
     if (location.hash === '#ceb-hora' || (c.miembro && /^#(cebaf)?$/.test(location.hash) && document.getElementById('mEnv'))) return;
     const main = document.querySelector('main'); if (!main) return;
@@ -3258,8 +3268,44 @@
     }
   }
   setInterval(avisoCorte, 15000);
-  const botonAvisos = () => 'Notification' in window && Notification.permission === 'default' ? '<button class="btn suave chico" id="bAvisos" style="margin-top:12px">' + ico('campana', 18) + 'Activar avisos del celular</button>' : '';
-  function enlazarAvisos() { const b = document.getElementById('bAvisos'); if (b) b.onclick = () => Notification.requestPermission().then(r => { toast(r === 'granted' ? 'Avisos activados.' : 'No se activaron los avisos.'); b.remove(); }); }
+// ---------- Avisos del operativo con la app cerrada: corte por hora, invitación y Recordar ----------
+  const enIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent), instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // Si el permiso se rechazó, la app no puede volver a pedirlo: se explica dónde cambiarlo
+  const ayudaAvisos = () => !hPuedeAvisar() ? (enIphone() && !instalada() ? 'En iPhone, los avisos funcionan al instalar la app: en Safari toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.' : 'Este navegador no permite avisos. Usa Chrome.')
+    : Notification.permission === 'denied' ? 'Los avisos están bloqueados en este celular. ' + (enIphone() ? 'Actívalos en <b>Ajustes, Notificaciones, InspectApp</b>.' : instalada() ? 'Mantén presionado el ícono de InspectApp, entra a <b>Información de la app, Notificaciones</b> y permítelas.' : 'Toca el ícono a la izquierda de la dirección, entra a <b>Permisos</b> y permite <b>Notificaciones</b>.') : '';
+  const botonAvisos = () => { const a = ayudaAvisos(); return avisoOn('operativo') ? '' : a ? aviso('pend', 'campana', a) : '<button class="btn suave chico" id="bAvisos" style="margin-top:12px">' + ico('campana', 18) + 'Activar avisos del celular</button>'; };
+  function enlazarAvisos(alCambiar) { const b = document.getElementById('bAvisos'); if (b) b.onclick = () => conCarga(b, async () => { const on = !avisoOn('operativo'); try { await (on ? activarAviso('operativo') : quitarAviso('operativo')); } finally { if (Notification.permission === 'denied') b.outerHTML = botonAvisos(); } toast(on ? 'Avisos activados en este celular.' : 'Avisos desactivados.'); if (alCambiar) alCambiar(); else b.remove(); }); }
+  function tarjetaAvisos() {
+    if (limitado() && !libre('hora')) return '';
+    const on = avisoOn('operativo');
+    return '<section class="card" id="tAvisos"><div class="u-head"><h2>Avisos del operativo</h2>' + (on ? tag('ok', 'Activados', true) : '') + '</div><p>' + (limitado() ? 'Llegan 3 minutos antes de cada corte de CEBAF y Cancas, aunque la app esté cerrada.' : 'Llegan aunque la app esté cerrada: 3 minutos antes de cada corte de CEBAF y Cancas, cuando te invitan a un grupo y cuando el responsable te recuerda enviar.') + '</p>' +
+      (on ? '<p class="ayuda">El ahorro de batería puede retrasarlos. En Ajustes, Aplicaciones, Chrome, pon la batería en Sin restricciones.</p><button class="btn chico suave" style="margin-top:12px" id="bAvisos">' + ico('campana', 18) + 'Desactivar avisos</button>' : botonAvisos()) + '</section>';
+  }
+  function pintarTarjetaAvisos() { const t = document.getElementById('tAvisos'); if (t) { t.outerHTML = tarjetaAvisos(); enlazarAvisos(pintarTarjetaAvisos); } }
+  // Muestra el aviso en este celular, salvo que el servidor ya haya mostrado el del mismo corte
+  function avisoLocal(ap, c, txt) {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+    const tag = 'corte-' + ap, clave = c.desde + '-' + c.hasta, ir = c.miembro ? '#' + ap : ap === 'cancas' ? '#can-hora' : '#ceb-hora';
+    navigator.serviceWorker.ready.then(async r => { if ((await r.getNotifications({ tag })).some(n => n.data && n.data.clave === clave)) return;
+      return r.showNotification((ap === 'cancas' ? 'Cancas' : 'CEBAF') + ' · Reporte por hora', { body: txt, tag, data: { ir, clave }, renotify: true, requireInteraction: true, vibrate: [400, 200, 400], icon: './icon-192.png', badge: './icon-192.png' }); }).catch(() => {});
+  }
+  // El servidor necesita saber el próximo corte para avisar con la app cerrada. Solo se envía cuando cambia.
+  let progEspera = 0, progOcupado = false;
+  async function programarCortes() {
+    if (progOcupado || !token || !usuario || usuario.estado !== 'habilitado' || !navigator.onLine || !CFG.API_URL || !libre('hora') || Date.now() < progEspera) return;
+    progOcupado = true;
+    try {
+      for (const [ap, corte, grupo] of [['cebaf', corteActual, cebGrupo], ['cancas', corteActualCan, canGrupo]]) {
+        const c = corte(), g = grupo(), sirve = c && !c.miembro && (avisoOn('operativo') || (g && g.soyResponsable)), clave = sirve ? c.desde + '-' + c.hasta : '';
+        if (((leer('push_corte') || {})[ap] || '') === clave) continue;
+        await api('corteProgramar', Object.assign({ token, apartado: ap }, sirve ? { desde: c.desde, hasta: c.hasta } : {}));
+        guardar('push_corte', Object.assign(leer('push_corte') || {}, { [ap]: clave }));
+      }
+    } catch (e) { progEspera = Date.now() + 120000; } finally { progOcupado = false; }
+  }
+  setInterval(programarCortes, 15000);
+  // Al tocar un aviso con esa misma pantalla abierta, se trae lo nuevo
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.aviso && /^#(cebaf|cancas|terminales)$/.test(location.hash)) { ultimoSync = 0; render(); } });
 
   const stepper = (k, l, v) => cantidad('q_' + k, l, v);
 
@@ -3651,7 +3697,7 @@
       }, 800); };
       publicar(); $('hDe').addEventListener('change', publicar); $('hA').addEventListener('change', publicar);
       const recordar = async su => {
-        await api('grupoRecordar', { token, apartado: 'cebaf', su }); toast('Le aparecerá el recordatorio al abrir la app.');
+        const rr = await api('grupoRecordar', { token, apartado: 'cebaf', su }); toast(rr.celular ? 'Le enviamos un aviso a su celular.' : 'Le aparecerá el recordatorio al abrir la app.');
         const tl = telDe(su); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, envía tus cantidades del corte de ' + d.desde + ' a ' + d.hasta + ' horas en InspectApp (CEBAF).'), '_blank');
         await syncCeb(); V['ceb-hora']();
       };
@@ -3908,7 +3954,7 @@
     if (leer('can_avisado') !== clave) {
       guardar('can_avisado', clave); sonar();
       const txt = c.falta ? 'Faltan ' + c.falta + ' minuto(s) para el corte de ' + c.desde + ' a ' + c.hasta + ' horas.' : 'Ya toca el corte de ' + c.desde + ' a ' + c.hasta + ' horas.';
-      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.showNotification('Cancas · Reporte por hora', { body: txt, tag: 'corte-can', renotify: true, requireInteraction: true, vibrate: [400, 200, 400] })).catch(() => {});
+      avisoLocal('cancas', c, txt);
     }
     if (location.hash === '#can-hora' || (c.miembro && /^#(cancas)?$/.test(location.hash) && document.getElementById('mEnv'))) return;
     const main = document.querySelector('main'); if (!main) return;
@@ -4299,7 +4345,7 @@
       }, 800); };
       publicar(); $('hDe').addEventListener('change', publicar); $('hA').addEventListener('change', publicar);
       const recordar = async su => {
-        await api('grupoRecordar', { token, apartado: 'cancas', su }); toast('Le aparecerá el recordatorio al abrir la app.');
+        const rr = await api('grupoRecordar', { token, apartado: 'cancas', su }); toast(rr.celular ? 'Le enviamos un aviso a su celular.' : 'Le aparecerá el recordatorio al abrir la app.');
         const tl = telDe(su); if (tl) window.open('https://wa.me/51' + tl + '?text=' + encodeURIComponent('Hola, envía tus cantidades del corte de ' + d.desde + ' a ' + d.hasta + ' horas en InspectApp (Cancas).'), '_blank');
         await syncCan(); V['can-hora']();
       };
@@ -4471,14 +4517,14 @@
     V[ruta](param);
     clima();
     entrar(sentido);
-    try { avisoCorte(); avisoCorteCan(); } catch (e) { }
+    try { avisoCorte(); avisoCorteCan(); programarCortes(); renovarAviso(); } catch (e) { }
     if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); syncGrupo().then(revisarInvitacion); }
   }
   async function salir() {
     const t = token, espera = ms => new Promise(x => setTimeout(x, ms));
     if (t && navigator.onLine && CFG.API_URL) {
       await Promise.race([subirHistorial(), espera(5000)]);
-      if (leer('hor_fcm')) await Promise.race([quitarAvisoHorario().catch(() => {}), espera(3000)]);
+      if (leer('hor_fcm')) await Promise.race([quitarAviso().catch(() => {}), espera(3000)]);
       await Promise.race([api('salir', { token: t }).catch(() => {}), espera(3000)]);
     }
     setSesion(null, null); cambiarDueno(null); guardar('hor_fcm', null);

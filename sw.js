@@ -11,14 +11,20 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const c = r.clone(); caches.open(CACHE).then(k => k.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
 });
-// Aviso de las 8 p. m.: falta un día en Mi horario
+// Avisos que envía el servidor: el de las 8 p. m. (Mi horario) y los del operativo
 self.addEventListener('push', e => {
   let j = {}; try { j = e.data ? e.data.json() : {}; } catch (x) { }
-  const d = j.data || j; if (d.tipo !== 'horario') return;
-  e.waitUntil(self.registration.showNotification(d.titulo, { body: d.cuerpo, tag: 'horario', renotify: true, icon: './icon-192.png', badge: './icon-192.png' }));
+  const d = j.data || j; if (['horario', 'corte', 'invitacion', 'recordar'].indexOf(d.tipo) < 0) return;
+  const op = d.tipo !== 'horario', tag = op ? d.tipo + '-' + d.ap : 'horario', o = { body: d.cuerpo, tag, data: { ir: op ? d.ir : '#horario/falta', clave: d.clave || '' }, icon: './icon-192.png', badge: './icon-192.png' };
+  // Si la app ya mostró el aviso de ese mismo corte, se reemplaza sin volver a sonar
+  e.waitUntil(self.registration.getNotifications({ tag }).then(l => self.registration.showNotification(d.titulo, Object.assign(o, { renotify: !(d.clave && l.some(n => n.data && n.data.clave === d.clave)) }, op ? { requireInteraction: true, vibrate: [400, 200, 400] } : null))));
 });
 self.addEventListener('notificationclick', e => {
-  if (e.notification.tag !== 'horario') return;
-  e.notification.close(); const u = new URL('./#horario/falta', self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const c = l.find(x => x.url.split('#')[0].replace('index.html', '') === self.registration.scope); return c ? c.focus().then(f => (f || c).navigate(u)).catch(() => self.clients.openWindow(u)) : self.clients.openWindow(u); }));
+  e.notification.close(); const ir = (e.notification.data || {}).ir || (e.notification.tag === 'horario' ? '#horario/falta' : '');
+  const u = new URL('./' + (/^#[a-z\/-]+$/.test(ir) ? ir : ''), self.registration.scope).href, base = x => x.split('#')[0].replace('index.html', '');
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
+    const c = l.find(x => base(x.url) === self.registration.scope); if (!c) return self.clients.openWindow(u);
+    if (new URL(c.url).hash === new URL(u).hash) { c.postMessage({ aviso: true }); return c.focus(); }
+    return c.focus().then(f => (f || c).navigate(u)).catch(() => self.clients.openWindow(u));
+  }));
 });
