@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario', 'hor_alias'];
+  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'pas_turno', 'pasajes', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario', 'hor_alias'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -154,7 +154,7 @@
   const libre = f => !limitado() || (acc().funciones || []).indexOf(f) >= 0; // 'grupo' nunca está entre las funciones del modo limitado
   const NO_MODO = 'Esta función no está disponible en el modo limitado. Consulta con el administrador.';
   const formOn = () => !!CFG.FORM_URL && libre('form');
-  const FUNC_RUTA = { charla: 'charla', 'ter-grupo': 'grupo', 'ter-form': 'form', 'ceb-form': 'form', 'can-form': 'form', 'ceb-hora': 'hora', 'can-hora': 'hora' };
+  const FUNC_RUTA = { charla: 'charla', 'ter-pasajes': 'pasajes', 'ter-grupo': 'grupo', 'ter-form': 'form', 'ceb-form': 'form', 'can-form': 'form', 'ceb-hora': 'hora', 'can-hora': 'hora' };
 
   // ---------- Servidor ----------
   async function api(accion, datos) {
@@ -299,7 +299,7 @@
   const puede = f => !((usuario && usuario.sinAcceso) || []).includes(f);
   const RUTA_FUNC = r => /^(transporte|reportes|terminales|ter-|cancas|can-)/.test(r) ? 'transporte' : /^(internacional|cebaf|ceb-)/.test(r) ? 'internacional' : null;
   // Funciones del modo completo que el usuario limitado ve con candado
-  const BLOQ = { foto: ['escaner', 'Leer acta', 'Foto o PDF, sin escribir'], veh: ['enviar', 'Reporte por vehículo', 'Envío por WhatsApp'], hora: ['reloj', 'Reporte por hora', 'Suma los totales del turno'], form: ['lista', 'Formulario de Google', 'Se abre ya lleno'], grupo: ['usuarios', 'Grupo operativo', 'Responsable e invitaciones'], horas: ['reloj', 'Mis horas', 'Totales, topes y feriados'] };
+  const BLOQ = { pasajes: ['pago', 'Pasajes del turno', 'S/ 8 por cada llegada a lejanos'], foto: ['escaner', 'Leer acta', 'Foto o PDF, sin escribir'], veh: ['enviar', 'Reporte por vehículo', 'Envío por WhatsApp'], hora: ['reloj', 'Reporte por hora', 'Suma los totales del turno'], form: ['lista', 'Formulario de Google', 'Se abre ya lleno'], grupo: ['usuarios', 'Grupo operativo', 'Responsable e invitaciones'], horas: ['reloj', 'Mis horas', 'Totales, topes y feriados'] };
   const bloqueadas = l => { const x = l.filter(k => !libre(k)); return x.length ? '<div class="sec-title">Solo en el modo completo</div>' + x.map(k => '<button type="button" class="card menu bloq" data-bloq="' + BLOQ[k][1] + '">' + cuadro(BLOQ[k][0]) + '<span class="txt"><b>' + BLOQ[k][1] + '</b>' + tag('off', 'No disponible') + '<span>' + BLOQ[k][2] + '</span></span><span class="flecha">' + ico('candado', 22) + '</span></button>').join('') : ''; };
   const avisoLimitado = () => limitado() ? aviso('info', 'info', 'Modo limitado: los datos se ingresan a mano.') : '';
   document.addEventListener('click', e => { const b = e.target.closest('[data-bloq]'); if (b) ventana('<div class="invit"><span class="ii">' + ico('candado', 34) + '</span><h3>' + b.dataset.bloq + '</h3><p>Esta función no está disponible en tu modo de acceso. Consulta con el administrador.</p></div><button class="btn" data-cerrar>Entendido</button>'); });
@@ -1846,7 +1846,7 @@
     if (t && t.dia !== hoyTxt()) { t = null; guardar('ter_turno', null); }
     return t || { dia: hoyTxt(), inicio: null, vehiculos: [], partes: [] };
   }
-  const guardarTurno = t => guardar('ter_turno', t);
+  const guardarTurno = t => { guardar('ter_turno', t); try { anotarPasajes(); } catch (e) { console.error(e); } };
 
   // ---- Bases que baja del servidor y guarda para usar sin señal ----
   async function bajarBases() {
@@ -1857,12 +1857,12 @@
       // La lista del servidor manda: lo borrado allí sale del celular. Solo se conserva lo registrado hoy, que puede no haber subido
       const antes = leer('empresas') || {}, e = {}, n = {};
       turno().vehiculos.forEach(x => { if (antes[x.ruc]) e[x.ruc] = antes[x.ruc]; });
-      r.empresas.forEach(x => { if (x.ruc) e[x.ruc] = { razon: x.razon, direccion: x.direccion }; else if (x.razon) n[claveRazon(x.razon)] = { razon: x.razon, direccion: x.direccion }; });
+      r.empresas.forEach(x => { if (x.ruc) e[x.ruc] = { razon: x.razon, direccion: x.direccion, zona: x.zona || '' }; else if (x.razon) n[claveRazon(x.razon)] = { razon: x.razon, direccion: x.direccion, zona: x.zona || '' }; });
       guardar('empresas', e); guardar('empresas_nombre', n);
       if (r.rutas && r.rutas.length) { guardar('rutas', r.rutas); RUTAS = r.rutas; }
       if (r.instituciones) guardar('instituciones', r.instituciones);
       if (r.cronograma) guardar('cronograma', r.cronograma);
-      ponerCharlas(r.charlas);
+      ponerCharlas(r.charlas); anotarPasajes();
     } catch (e) { /* sin señal o sin permiso: se usa lo guardado */ }
   }
 
@@ -1975,6 +1975,7 @@
           });
           if (cambio) guardarTurno(tt);
         }
+        try { anotarPasajes(); } catch (e) { console.error(e); }
         return r.grupo;
       } catch (e) { return miGrupo(); } finally { sincronizando = null; }
     })();
@@ -2002,7 +2003,7 @@
       try { verGrupos = (await api('gruposVersion', {})).v; } catch (e) { }
       if (document.querySelector('.velo') || (document.activeElement && document.activeElement.matches('input,textarea,select'))) return;
       const h = location.hash;
-      if (JSON.stringify(miGrupo()) !== antesT) { if (h === '#terminales') V.terminales(); else if (h === '#ter-vehiculos') V['ter-vehiculos'](); else if (h === '#ter-grupo') V['ter-grupo'](); else if (h === '#ter-crono') V['ter-crono'](); }
+      if (JSON.stringify(miGrupo()) !== antesT) { if (h === '#terminales') V.terminales(); else if (h === '#ter-vehiculos') V['ter-vehiculos'](); else if (h === '#ter-grupo') V['ter-grupo'](); else if (h === '#ter-crono') V['ter-crono'](); else if (h === '#ter-pasajes') V['ter-pasajes'](null, true); }
       if (JSON.stringify(cebGrupo()) !== antesC) { if (h === '#cebaf' || h === '') V.cebaf(); else if (h === '#ceb-hora') V['ceb-hora'](); }
       if (JSON.stringify(canGrupo()) !== antesK) { if (h === '#cancas') V.cancas(); else if (h === '#can-hora') V['can-hora'](); }
     } catch (e) { } finally { consultando = false; }
@@ -2167,7 +2168,7 @@
     guardarTurno(tt);
     const emp = leer('empresas') || {}, e0 = emp[d.ruc];
     if (!e0 || e0.razon !== d.razon || e0.direccion !== d.dir) {
-      emp[d.ruc] = { razon: d.razon, direccion: d.dir }; guardar('empresas', emp);
+      emp[d.ruc] = { razon: d.razon, direccion: d.dir, zona: (emp[d.ruc] && emp[d.ruc].zona) || '' }; guardar('empresas', emp);
       if (navigator.onLine && CFG.API_URL) api('guardarEmpresa', { token, ruc: d.ruc, razon: d.razon, direccion: d.dir }).catch(() => {});
     }
     if (esMiembro()) syncGrupo();
@@ -2873,11 +2874,122 @@
       hito(e1, 'ter-inicio', 'Reporte inicial', t.inicioEnviado ? tag('ok', 'Enviado', true) : tag('pend', t.inicio ? 'Por enviar' : 'Pendiente', true), t.inicio ? 'Turno iniciado a las ' + esc(t.inicio.hIni) + ' horas' : 'Horas, personal a cargo y apoyo', t.inicioEnviado ? '01' : '00') +
       hito(e2, 'ter-vehiculos', libre('veh') ? 'Reporte por vehículo' : 'Vehículos', !libre('veh') && v.length ? tag('ok', 'Registrados', true) : pend ? tag('pend', pend + ' por enviar', true) : v.length ? tag('ok', 'Todos enviados', true) : e2 ? tag('info', 'Activo') : tag('off', 'Pendiente', true), 'Vehículos registrados hoy', p2(v.length)) +
       hito(e3, 'ter-termino', 'Reporte de término', nPartes === 3 ? tag('ok', 'Enviado', true) : nPartes ? tag('pend', nPartes + ' de 3 partes', true) : tag('off', 'Pendiente', true), 'Tres partes con los totales ya sumados', p2(nPartes)) + '</section>' +
-      tarjetaCrono() + bloqueadas(['foto', 'veh', 'form', 'grupo']) +
+      tarjetaCrono() + tarjetaPasajes() + bloqueadas(['foto', 'veh', 'form', 'pasajes', 'grupo']) +
       (resp ? '<a class="card menu" href="#ter-grupo">' + cuadro('usuarios', '', 26) + '<span class="txt"><b style="font-size:16px">Mi grupo</b>' + tag('info', 'Responsable') + '<span>Personal en tu grupo · ' + intervsGrupo().length + ' intervenciones recibidas</span></span><span class="gn azul">' + p2(g.miembros.length) + ico('flecha', 22) + '</span></a>' : '') +
       aviso('pend', 'info', 'Los datos del turno se borran al terminar el turno o a las 23:59. El historial se conserva.') + '</main>' + nav('inicio');
     enlazarGiro(todas, () => { if (espera && location.hash === '#terminales') V.terminales(); });
     luego();
+  };
+
+  // ---------- Pasajes por terminales lejanos ----------
+  // La regla está en pasajes.js. La zona de cada terminal es la que el administrador marca en Empresas.
+  function zonaActa(x) {
+    const e = (leer('empresas') || {})[x.ruc]; if (e && e.zona) return e.zona;
+    const l = leer('empresas_nombre') || {}, r = x.razon || (e && e.razon), n = l[claveRazon(r)] || Object.values(l).find(y => mismaRazon(y.razon, r));
+    return (n && n.zona) || '';
+  }
+  const soles = n => 'S/ ' + n;
+  const vecesTxt = n => n + (n === 1 ? ' llegada' : ' llegadas') + ' a lejanos';
+  const nActas = n => n + (n === 1 ? ' acta' : ' actas');
+  // Cada turno del día se guarda aparte: al terminar uno, el siguiente no borra sus pasajes
+  function pasTurno() {
+    let k = leer('pas_turno'); if (!k || k.dia !== hoyTxt()) { k = { dia: hoyTxt(), id: nid() }; guardar('pas_turno', k); }
+    // Se recuerda en qué grupo trabajó, porque el responsable puede cerrarlo antes que los demás
+    const g = miGrupo(), rol = g && (g.soyResponsable ? 'resp' : g.miEstado === 'en_grupo' ? 'miembro' : '');
+    if (rol) { const zona = zonaTurno() || g.crono || ''; if (k.rol !== rol || k.zona !== zona) { k.rol = rol; k.zona = zona; guardar('pas_turno', k); } }
+    return k;
+  }
+  // Grupo designado a lejanos: S/ 8 por todo el grupo, para el responsable. En los demás casos, cada inspector según sus actas.
+  function pasajesTurno() {
+    const k = pasTurno(), g = miGrupo(), mias = IAPasajes.calcular(vivos(turno().vehiculos), zonaActa);
+    if (k.zona === 'lejanos' && k.rol === 'miembro') { mias.tramos.forEach(t => { t.suma = 0; }); mias.total = 0; return { modo: 'miembro', r: mias, total: 0, sinZona: mias.sinZona }; }
+    if (!g || !g.soyResponsable) return { modo: 'solo', r: mias, total: mias.total, sinZona: mias.sinZona };
+    const delGrupo = intervsGrupo();
+    if (k.zona === 'lejanos') { const r = IAPasajes.deGrupoLejanos(vivos(turno().vehiculos).concat(delGrupo), zonaActa); return { modo: 'lejanos', r, total: r.total, sinZona: r.sinZona }; }
+    const gente = [{ su: usuario.su, nombre: nombreCompleto(usuario), r: mias }].concat(g.miembros.filter(m => m.su !== usuario.su && (m.estado === 'en_grupo' || delGrupo.some(x => x._su === m.su))).map(m => ({ su: m.su, nombre: m.nombre, r: IAPasajes.calcular(delGrupo.filter(x => x._su === m.su), zonaActa) })));
+    return { modo: 'todos', r: mias, total: mias.total, gente, sinZona: gente.reduce((l, q) => l.concat(q.r.sinZona), []) };
+  }
+  // Total de cada turno, para el resumen por mes. Se guarda en el celular y sube a la hoja cuando hay señal.
+  function anotarPasajes() {
+    if (!libre('pasajes') || !usuario || !leer('ter_turno')) return;
+    const m = pasajesTurno().total, id = pasTurno().id, l = leer('pasajes') || {}, a = l[id];
+    if (a ? a.m !== m : m > 0) { l[id] = { f: hoyTxt(), m, sync: false }; guardar('pasajes', l); }
+    subirPasajes();
+  }
+  let subiendoPas = false, pasFallo = 0;
+  async function subirPasajes() {
+    if (subiendoPas || !token || !CFG.API_URL || !navigator.onLine || !libre('pasajes') || Date.now() - pasFallo < 60000) return;
+    const l = leer('pasajes') || {}, ids = Object.keys(l).filter(k => !l[k].sync).slice(0, 40); if (!ids.length) return;
+    subiendoPas = true; const su = usuario.su;
+    try {
+      const r = await api('pasajesGuardar', { token, turnos: ids.map(k => ({ id: k, fecha: l[k].f, monto: l[k].m })) }), ok = new Set(r.guardados);
+      if (!usuario || usuario.su !== su) return;
+      const l2 = leer('pasajes') || {}; ids.forEach(k => { if (ok.has(k) && l2[k] && l2[k].m === l[k].m) l2[k].sync = true; }); guardar('pasajes', l2);
+    } catch (e) { pasFallo = Date.now(); /* se reintenta luego */ } finally { subiendoPas = false; }
+  }
+  // Lo guardado en la hoja, por si el inspector cambió de celular
+  async function bajarPasajes() {
+    if (!navigator.onLine || !CFG.API_URL || !token) return false;
+    const su = usuario.su;
+    try {
+      const r = await api('misPasajes', { token }); if (!usuario || usuario.su !== su) return false;
+      const l = leer('pasajes') || {}, antes = JSON.stringify(l);
+      r.turnos.forEach(x => { if (!l[x.id] || l[x.id].sync) l[x.id] = { f: x.fecha, m: x.monto, sync: true }; });
+      if (JSON.stringify(l) === antes) return false; guardar('pasajes', l); return true;
+    } catch (e) { return false; /* se queda con lo guardado */ }
+  }
+  function pasajesPorDia() { const d = {}; Object.values(leer('pasajes') || {}).forEach(x => { if (x.m) d[x.f] = (d[x.f] || 0) + x.m; }); return d; }
+  function tarjetaPasajes() {
+    if (!libre('pasajes')) return '';
+    const p = pasajesTurno(), n = p.r.tramos.filter(t => t.suma).length;
+    return '<a class="card menu pas-c" href="#ter-pasajes">' + cuadro('pago', '', 26) + '<span class="txt"><b style="font-size:16px">Pasajes del turno</b><span>' +
+      (p.modo === 'lejanos' || p.modo === 'miembro' ? 'Grupo designado a lejanos' : n ? vecesTxt(n) : 'Aún no llegas a un terminal lejano') + '</span>' + (p.sinZona.length ? tag('pend', nActas(p.sinZona.length) + ' sin zona', true) : '') + '</span><span class="gn azul">' + soles(p.total) + ico('flecha', 22) + '</span></a>';
+  }
+  const filaActa = x => '<div class="fv"><div><b>' + esc(x.razon) + '</b><small>' + esc(IAPasajes.horaDe(x)) + ' horas · ' + (x.acta === 'control' ? 'Acta de control' : 'Acta conforme') + (x.placa ? ' · ' + esc(x.placa) : '') + '</small></div></div>';
+  const subPasajes = (p, n) => p.modo === 'lejanos' ? 'por todo el grupo, para el responsable' : p.modo === 'miembro' ? 'Los S/ 8 del grupo van al responsable' : n ? vecesTxt(n) : 'Aún no llegas a un terminal lejano';
+  // Cada llegada a lejanos imprime un boleto de S/ 8
+  function boletosHTML(p, n) {
+    let k = 0;
+    return '<section class="card bol-c"><div class="pas-t"><b>' + soles(p.total) + '</b><span>' + subPasajes(p, n) + '</span></div><div class="ranura"></div></section>' + (p.r.tramos.length ? '<section class="bols">' + p.r.tramos.map((t, i) => t.suma ?
+      '<div class="bol-v" data-b="' + i + '"><details class="bol"><summary><span class="bol-m"><small>S/</small>8</span><span class="bol-d"><small>Boleto ' + (++k) + '</small><b>Llegada a lejanos</b><span>' + esc(t.hora) + ' horas · ' + nActas(t.actas.length) + '</span></span>' + ico('abajo', 22) + '</summary><div class="bol-l">' + t.actas.map(filaActa).join('') + '</div></details></div>' :
+      '<div class="bol-v" data-b="' + i + '"><details class="talon"><summary>' + ico(t.zona === 'cercano' ? 'baja' : 'menos_g', 18) + '<span>' + (t.zona === 'cercano' ? 'Terminales cercanos' : 'Lejanos, ya contado') + ' · ' + esc(t.hora) + ' · ' + nActas(t.actas.length) + '</span>' + ico('abajo', 20) + '</summary><div class="bol-l">' + t.actas.map(filaActa).join('') + '</div></details></div>').join('') + '</section>' : vacio('bus', '', 'Registra un vehículo para empezar a calcular.'));
+  }
+  let pasPest = 'hoy', pasMes = 0, pasVisto = null;
+  const mesTxt = d => { const t = d.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' }).replace(' de ', ' '); return t[0].toUpperCase() + t.slice(1); };
+  function vistaMes() {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + pasMes);
+    const cl = '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(), m = pasajesPorDia();
+    const dias = Object.keys(m).filter(k => k.endsWith(cl) && m[k]).sort().reverse(), tot = dias.reduce((s, k) => s + m[k], 0), max = Math.max(8, ...dias.map(k => m[k]));
+    return '<section class="card"><div class="mes-n"><button class="back2" id="mMenos" aria-label="Mes anterior">' + ico('atras', 22) + '</button><b>' + mesTxt(d) + '</b><button class="back2" id="mMas" aria-label="Mes siguiente"' + (pasMes >= 0 ? ' disabled' : '') + '>' + ico('flecha', 22) + '</button></div>' +
+      '<div class="pas-t"><b>' + soles(tot) + '</b><span>' + (dias.length ? 'en ' + dias.length + (dias.length === 1 ? ' día' : ' días') : 'Sin pasajes este mes') + '</span></div>' +
+      (dias.length ? '<div class="dias">' + dias.map(k => '<div class="dia-p"><span>' + (k === hoyTxt() ? 'Hoy' : fechaLarga(k).replace(/ \d{4}$/, '')) + '</span><i><u style="width:' + m[k] / max * 100 + '%"></u></i><b>' + soles(m[k]) + '</b></div>').join('') + '</div>' : '') + '</section>';
+  }
+  // cambio: se vuelve a pintar porque llegaron datos; solo se animan los boletos nuevos
+  V['ter-pasajes'] = function (_, cambio) {
+    if (!cambio) { pasPest = 'hoy'; pasMes = 0; pasVisto = null; }
+    anotarPasajes();
+    const p = pasajesTurno(), n = p.r.tramos.filter(x => x.suma).length;
+    const hoy = () => boletosHTML(p, n) +
+      (p.sinZona.length ? '<section class="card sinz">' + tag('pend', 'No se cuentan', true) + '<p>Estas empresas no tienen zona. El administrador debe marcarlas como cercano o lejano para calcular bien los pasajes.</p>' + p.sinZona.map(filaActa).join('') + '</section>' : '') +
+      (p.modo === 'todos' ? '<div class="sec-title">Pasajes de cada inspector</div><section class="card">' + p.gente.map(q => '<div class="fv">' + avatar(q.su, q.nombre, 'ch') + '<div><b>' + esc(q.nombre) + '</b><small>' + (q.r.tramos.length ? q.r.tramos.map(x => x.zona === 'lejano' ? 'Lejano' : 'Cercano').join(', ') : 'Sin actas') + '</small></div><strong' + (q.r.total ? '' : ' class="cero"') + '>' + soles(q.r.total) + '</strong></div>').join('') + '</section>' : '');
+    app.innerHTML = top('Pasajes', 'Terminales · ' + fechaLarga(turno().dia), 'terminales') + '<main><div class="tabs3"><button data-pp="hoy" class="' + (pasPest === 'hoy' ? 'on' : '') + '">Turno de hoy</button><button data-pp="mes" class="' + (pasPest === 'mes' ? 'on' : '') + '">Por mes</button></div>' + (pasPest === 'hoy' ? hoy() : vistaMes()) + '</main>' + nav('inicio');
+    const otra = () => V['ter-pasajes'](null, true), aqui = () => location.hash === '#ter-pasajes' && !document.querySelector('.velo');
+    app.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => {
+      if (pasPest === b.dataset.pp) return; pasPest = b.dataset.pp; pasVisto = null; otra();
+      if (pasPest === 'mes') bajarPasajes().then(si => { if (si && aqui() && pasPest === 'mes') otra(); });
+    });
+    const num = app.querySelector('.pas-t b');
+    if (pasPest === 'hoy') {
+      const nuevo = !pasVisto, desde = nuevo ? 0 : pasVisto.n;
+      if (nuevo ? p.total : pasVisto.total !== p.total) mover(num, nuevo ? [{ opacity: 0, transform: 'translateY(40%)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], nuevo ? 300 : 420, { fill: 'backwards' });
+      app.querySelectorAll('.bol-v').forEach(e => { const i = +e.dataset.b; if (i >= desde) mover(e.firstChild, [{ transform: 'translateY(-105%)' }, { transform: 'none' }], 480, { delay: 200 + Math.min(i - desde, 8) * 260, fill: 'backwards' }); });
+      pasVisto = { n: p.r.tramos.length, total: p.total };
+    } else {
+      mover(num, [{ opacity: 0, transform: 'translateY(40%)' }, { opacity: 1, transform: 'none' }], 300);
+      app.querySelectorAll('.dia-p u').forEach((u, i) => mover(u, [{ transform: 'scaleX(0)' }, { transform: 'none' }], 420, { delay: i * 45, fill: 'backwards' }));
+      document.getElementById('mMenos').onclick = () => { pasMes--; otra(); }; document.getElementById('mMas').onclick = () => { pasMes++; otra(); };
+    }
+    if (!cambio) { const f = JSON.stringify(pasajesTurno()); Promise.all([bajarBases(), syncGrupo()]).then(() => { if (aqui() && pasPest === 'hoy' && JSON.stringify(pasajesTurno()) !== f) otra(); }); }
   };
 
   // ---------- Vista del inspector que está en un grupo ----------
@@ -2896,7 +3008,7 @@
       (pest === 'mias' ?
         '<button class="btn" id="bReg" style="margin:0 0 14px">' + ico('mas_circulo', 22) + 'Registrar intervención</button>' +
         '<section class="card"><h2>Mis intervenciones hoy: ' + p2(v.length) + '</h2>' + (v.length ? anilloDoble(v) : '') +
-        '<p style="margin-top:12px">' + (sinSync ? sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.' : 'Todas tus intervenciones ya están en la app del responsable.') + '</p></section>' + tarjetaCrono() +
+        '<p style="margin-top:12px">' + (sinSync ? sinSync + ' aún no llegan a la app del responsable: se envían solas cuando tengas señal.' : 'Todas tus intervenciones ya están en la app del responsable.') + '</p></section>' + tarjetaCrono() + tarjetaPasajes() +
         '<div class="sec-title">Mis registros del turno</div>' + (v.length ? v.slice().sort((a, b) => (a.enviado - b.enviado) || String(b.hora).localeCompare(String(a.hora))).map(d => tarjeta(d, true)).join('') : vacio('bus', '', 'Aún no registras intervenciones.'))
         : '<div class="sec-title">Intervenciones del grupo (solo lectura)</div>' + (delGrupo.length ? delGrupo.map(d => tarjeta(d, false)).join('') : vacio('usuarios', '', 'Aún no hay intervenciones de tus compañeros.'))) +
       '<p class="ayuda c">El responsable envía los reportes de inicio y término. El grupo termina con el término o a las 23:59.</p><button class="link salir-g" id="bSalirG">Salir del grupo</button></main>' + nav('inicio');
@@ -2928,7 +3040,7 @@
         if (!navigator.onLine) throw new Error('Necesitas señal para salir del grupo.');
         await api('grupoSalir', { token, apartado: ap === 'ceb' ? 'cebaf' : ap === 'can' ? 'cancas' : 'ter' });
         if (ap === 'can') { const tt = canTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCan(tt); guardarCanGrupo(null); }
-        else if (ap === 'ceb') { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCeb(tt); guardarCebGrupo(null); } else guardar('ter_grupo', null);
+        else if (ap === 'ceb') { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCeb(tt); guardarCebGrupo(null); } else { guardar('ter_grupo', null); const k = leer('pas_turno'); if (k) { delete k.rol; delete k.zona; guardar('pas_turno', k); } }
         v.remove(); toast('Saliste del grupo.'); ir(rutaOp(ap));
       });
     });
@@ -3110,8 +3222,8 @@
   let cronoBajado = 0;
   function refrescarCrono(alCambiar) {
     if (Date.now() - cronoBajado < 120000) return; cronoBajado = Date.now();
-    const antes = JSON.stringify(leer('cronograma'));
-    bajarBases().then(() => { if (JSON.stringify(leer('cronograma')) !== antes) alCambiar(); });
+    const bases = () => JSON.stringify([leer('cronograma'), leer('empresas'), leer('empresas_nombre')]), antes = bases();
+    bajarBases().then(() => { if (bases() !== antes) alCambiar(); });
   }
   V['ter-crono'] = function () {
     refrescarCrono(() => { if (location.hash === '#ter-crono') V['ter-crono'](); });
@@ -3217,7 +3329,7 @@
       ventana(cabHoja('parar', '¿Terminar el turno?', (faltan.length ? '<b style="color:var(--tinta)">Aún no envías la parte ' + faltan.join(' y ') + '.</b> ' : '') + (sinForm ? '<b style="color:var(--tinta)">Falta confirmar el formulario de ' + sinForm + ' vehículo(s).</b> ' : '') + 'Se borrarán los datos del turno de este celular. El historial se conserva.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" id="bSi">Terminar</button></div>', w => {
         w.querySelector('#bSi').onclick = () => {
           if (esResponsable() && navigator.onLine && CFG.API_URL) api('grupoCerrar', { token }).catch(() => {});
-          guardar('ter_turno', null); guardar('ter_grupo', null); guardar('ter_forms', null); guardar('dup_ok', null); setBorrador(null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('terminales');
+          guardar('ter_turno', null); guardar('ter_grupo', null); guardar('pas_turno', null); guardar('ter_forms', null); guardar('dup_ok', null); setBorrador(null); w.remove(); toast('Turno terminado. El historial se conserva.'); ir('terminales');
         };
       });
     };
@@ -4540,7 +4652,7 @@
   document.addEventListener('input', e => { const c = e.target.closest('.campo'); if (c && c.classList.contains('err') && e.target.id) campoErr(e.target.id, ''); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir); } });
   const red = () => document.querySelectorAll('[data-red]').forEach(p => { p.innerHTML = redHTML(); p.classList.toggle('off', !navigator.onLine); });
-  addEventListener('online', () => { red(); refrescar(); subirHistorial(); });
+  addEventListener('online', () => { red(); refrescar(); subirHistorial(); subirPasajes(); });
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (Date.now() - ultimoYo > 600000) refrescar(); else syncGrupo().then(revisarInvitacion); } }); addEventListener('offline', red);
   addEventListener('hashchange', render);
 
@@ -4562,4 +4674,5 @@
   render();
   refrescar();
   subirHistorial();
+  subirPasajes();
 })();
