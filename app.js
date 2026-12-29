@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario', 'hor_alias'];
+  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -879,8 +879,8 @@
   function horarioModelo() {
     const d = leer('horario'); if (!d) return null;
     if (hModelo && hModelo.de === d.leido && hModelo.hoy === hHoy()) return hModelo;
-    const FER = window.IA_CRONO.feriados || {}, con = d.turnos.filter(t => t.lugar), conTurno = {}, pub = {}, sinMi = {};
-    con.forEach(t => { conTurno[t.fecha] = 1; }); d.turnos.forEach(t => { pub[t.fecha] = 1; }); d.sinMi.forEach(f => { sinMi[f] = 1; });
+    const FER = window.IA_CRONO.feriados || {}, con = d.turnos.filter(t => t.lugar), conTurno = {}, pub = {};
+    con.forEach(t => { conTurno[t.fecha] = 1; }); d.turnos.forEach(t => { pub[t.fecha] = 1; });
     const mot = {}; Object.keys(d.motivos).forEach(f => { if (!conTurno[f] && pub[f]) mot[f] = d.motivos[f]; });
     const vac = [], comp = []; Object.keys(mot).sort().forEach(f => {
       const m = mot[f], c = (tipo, o) => comp.push(Object.assign({ id: f, tipo, fechaInicio: f, fechaFin: f, cantidad: 1, unidad: 'dias', detalle: '', estado: 'APROBADO' }, o));
@@ -895,18 +895,18 @@
     const reglas = con8x6 => regs.filter(r => r.regimen !== 'general').map(r => r.regimen === '8x6' ? { regimen: con8x6 ? 'REGIMEN_8X6' : 'HORAS_8X6', punto: 'PP CANCAS', horasFijas: 11, sinTraslado: true, descuentaRefrigerio: true, desde: r.desde, hasta: r.hasta } : { regimen: 'SIN_TRASLADO', punto: 'TODOS', sinTraslado: true, descuentaRefrigerio: true, desde: r.desde, hasta: r.hasta });
     const crear = con8x6 => window.IAMotor({ hoyISO: hHoy(), trabajador: { codigo: usuario.su, nombre: nombreCompleto(usuario) }, reglas: reglas(con8x6), feriados: FER, diasPublicados: Object.keys(pub), vacaciones: vac, compensaciones: comp,
       // En Cancas el motor descuenta 1 h de refrigerio
-      turnos: con.map((t, i) => ({ fila: i, fecha: t.fecha, punto: t.lugar, detalle: t.lugar, turno: t.inicio, recojo: t.recojo || t.inicio, inicio: t.inicio, fin: t.fin, retorno: t.retorno || t.fin, descRef: t.lugar === 'PP CANCAS' ? 1 : 0, obs: t.nota })) });
+      turnos: con.map((t, i) => ({ fila: i, fecha: t.fecha, punto: t.lugar, detalle: t.lugar, turno: t.inicio, recojo: t.recojo || t.inicio, inicio: t.inicio, fin: t.fin, retorno: t.retorno || t.fin, descRef: t.lugar === 'PP CANCAS' ? 1 : 0, obs: '' })) });
     const motor = crear(true), hay8 = regs.some(r => r.regimen === '8x6'), general = hay8 ? crear(false) : motor;
     const meses = {}, semanas = {}, M = hModelo = { de: d.leido, hoy: hHoy(), motor, d, mot, pub, reg };
     M.alertas = ym => hay8 ? general.auditar({ mes: ym }).alertas.filter(a => reg(a.hasta) !== '8x6').concat(motor.auditar({ mes: ym }).alertas.filter(a => reg(a.hasta) === '8x6')) : motor.auditar({ mes: ym }).alertas;
     M.mes = ym => meses[ym] || (meses[ym] = motor.mes(ym));
-    // Un día: turno, motivo, feriado (antes que descanso), descanso, pide (tercer descanso), sinmi (publicado sin tu nombre) o sinpub
+    // Un día: turno, motivo, feriado (antes que descanso), descanso, pide (tercer descanso) o sinpub (sin registrar)
     M.semana = lun => {
       if (semanas[lun]) return semanas[lun];
       // En 8x6 los descansos van seguidos y hay semanas cortas por diseño: no se pide motivo
       let libres = 0; const dias = [0, 1, 2, 3, 4, 5, 6].map(k => {
         const f = hMas(lun, k), x = M.mes(f.slice(0, 7)).dias[+f.slice(8) - 1], m = mot[f];
-        const e = x.turnos.length ? 'turno' : m && m.tipo !== 'descanso' ? 'motivo' : FER[f] && pub[f] ? 'feriado' : pub[f] ? (++libres > 2 && !m && reg(f) !== '8x6' ? 'pide' : 'descanso') : sinMi[f] ? 'sinmi' : 'sinpub';
+        const e = x.turnos.length ? 'turno' : m && m.tipo !== 'descanso' ? 'motivo' : FER[f] && pub[f] ? 'feriado' : pub[f] ? (++libres > 2 && !m && reg(f) !== '8x6' ? 'pide' : 'descanso') : 'sinpub';
         return { fecha: f, estado: e, turnos: x.turnos, horas: x.horas, motivo: m, feriado: FER[f] || '' };
       });
       const s = M.mes(dias[0].fecha.slice(0, 7)).semanas.concat(M.mes(dias[6].fecha.slice(0, 7)).semanas).find(q => q.lunes === lun) || { horas: 0, tope: 48, exceso: 0, horasCompensacion: 0 };
@@ -919,14 +919,14 @@
   }
   async function traerHorario() {
     if (hCarga) return; hCarga = true;
-    try { const r = await api('miHorario', { token }); guardar('horario', { turnos: r.turnos, sinMi: r.sinMi, motivos: r.motivos, semanas: r.semanas, regimenes: r.regimenes || [], leido: Date.now() }); hModelo = null; hError = ''; }
+    try { const r = await api('miHorario', { token }); guardar('horario', { turnos: r.turnos, motivos: r.motivos, semanas: r.semanas, regimenes: r.regimenes || [], leido: Date.now() }); hModelo = null; hError = ''; }
     catch (e) { hError = /desconocida/i.test(e.message) ? 'El administrador todavía no activa esta función.' : e.message; }
     finally { hCarga = false; }
   }
   const horarioViejo = ms => { const d = leer('horario'); return !d || Date.now() - d.leido > ms; };
   // Días sin registrar, desde el primer día que tiene en la app hasta hoy (como máximo, los últimos 31)
   function hFaltan() {
-    const d = leer('horario'); if (!d || !d.turnos.length) return []; const h = hHoy(), con = {}; d.turnos.forEach(t => { con[t.fecha] = 1; });
+    const d = leer('horario'); if (!d) return []; const h = hHoy(), con = {}; if (!d.turnos.length) return h < '2027-01-01' ? [] : [h]; d.turnos.forEach(t => { con[t.fecha] = 1; });
     let f = Object.keys(con).sort()[0]; const l = []; if (f < hMas(h, -30)) f = hMas(h, -30); for (; f <= h; f = hMas(f, 1)) if (!con[f]) l.push(f); return l;
   }
   const hFaltaTxt = l => l.length === 1 ? (l[0] === hHoy() ? 'Falta tu horario de hoy' : 'Falta tu horario del ' + hLarga(l[0])) : 'Faltan ' + l.length + ' días de tu horario';
@@ -942,6 +942,7 @@
     const h = hHoy(); if (/^\d{4}-\d\d-\d\d$/.test(param || '')) { hDia = param; hv = 'dia'; } else { hv = 'dia'; hDia = param === 'falta' ? hFaltan()[0] || '' : ''; }
     hMes = (hDia || h).slice(0, 7); hSemana = hLunes(hDia || h);
     pintarHorario(true);
+    renovarAviso();
     if (horarioViejo(60000)) traerHorario().then(() => { if (location.hash.startsWith('#horario') && !document.querySelector('.velo')) pintarHorario(true); });
   };
   function pintarHorario(todo) {
@@ -953,13 +954,12 @@
     const cu = document.getElementById('hCu');
     if (cu && !todo) { const g = app.querySelector('.mh-seg i'); g.style.transform = 'translateX(' + i * 100 + '%)'; app.querySelectorAll('[data-hv]').forEach(b => { const on = b.dataset.hv === hv; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); cu.innerHTML = cuerpo; }
     else app.innerHTML = top('Mi horario', 'Solo tú ves este horario', 'inicio') + '<main class="mh"><div class="mh-seg"><i style="width:calc((100% - 8px)/' + pest.length + ');transform:translateX(' + i * 100 + '%)"></i>' + pest.map(p => '<button data-hv="' + p[0] + '" aria-pressed="' + (p[0] === hv) + '" class="' + (p[0] === hv ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div><div id="hCu">' + cuerpo + '</div></main>' + nav('inicio');
-    hEventos(); hAnimar();
+    hProtege(); hEventos(); hAnimar();
   }
   const hSimple = (et, f, a, b, extra) => '<section class="card">' + et + '<p>' + hTit(hLarga(f)) + '</p><h2 class="mh-gr">' + a + '</h2><p>' + b + '</p>' + (extra || '') + '</section>';
   function hTarjetaDia(M, f) {
-    const x = M.dia(f), h = hHoy(), con = libre('horas'), et = (f === h ? tag('ok', 'Hoy') + ' ' : f === hMas(h, 1) ? tag('info', 'Mañana') + ' ' : '') + (x.feriado ? tag('pend', 'Feriado: ' + esc(x.feriado)) : ''), ing = t => f <= hMas(h, 31) ? '<button class="btn chico' + (t ? ' suave' : '') + '" style="margin-top:12px" data-hing="' + f + '">' + (t || 'Ingresar mi horario') + '</button>' : '', mio = (M.d.turnos.find(t => t.fecha === f) || {}).propio, cam = mio ? '<p>Ingresado por ti.</p>' + ing('Cambiar horario') : '', motB = t => con ? '<button class="btn chico suave" style="margin-top:12px" data-hmot="' + f + '">' + t + '</button>' : '';
-    if (x.estado === 'sinpub') return hSimple(et, f, 'Sin horario registrado', f <= h ? 'Ingresa tu lugar y tus horas, o indica que fue descanso.' : 'Aparecerá aquí cuando el administrador lo publique. También puedes ingresarlo tú.', ing());
-    if (x.estado === 'sinmi') return hSimple(et, f, 'No figuras en este horario', 'El horario de este día se publicó sin tu nombre, o todavía no habías aceptado los términos. Puedes ingresarlo tú.', ing());
+    const x = M.dia(f), h = hHoy(), con = libre('horas'), et = (f === h ? tag('ok', 'Hoy') + ' ' : f === hMas(h, 1) ? tag('info', 'Mañana') + ' ' : '') + (x.feriado ? tag('pend', 'Feriado: ' + esc(x.feriado)) : ''), ing = t => f <= hMas(h, 31) ? '<button class="btn chico' + (t ? ' suave' : '') + '" style="margin-top:12px" data-hing="' + f + '">' + (t || 'Ingresar mi horario') + '</button>' : '', cam = M.pub[f] ? ing('Cambiar horario') : '', motB = t => con ? '<button class="btn chico suave" style="margin-top:12px" data-hmot="' + f + '">' + t + '</button>' : '';
+    if (x.estado === 'sinpub') return hSimple(et, f, 'Sin horario registrado', f <= h ? 'Ingresa tu lugar y tus horas, o indica que fue descanso.' : 'Ingrésalo cuando te envíen la programación.', ing());
     if (x.estado === 'feriado') return hSimple(et, f, 'Feriado, sin turno', 'Cuenta como feriado y no como uno de tus dos descansos.', cam);
     if (x.estado === 'descanso') return hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.', motB(x.motivo ? 'Cambiar motivo' : 'Fue otra cosa') + cam);
     if (x.estado === 'pide') return con ? hSimple(et, f, 'Tercer descanso de la semana', 'Indica si fue una compensación, una licencia u otro motivo.', '<button class="btn chico" style="margin-top:12px" data-hmot="' + f + '">Indicar motivo</button>' + cam) : hSimple(et, f, 'Descanso', 'No tienes lugar ni hora asignados este día.', cam);
@@ -975,9 +975,9 @@
     const h = hHoy(), m = hMas(h, 1), fa = hFaltan().filter(f => f !== (hDia || h));
     const avi = fa.length ? '<div class="mh-aviso mh-falta"><i></i><div><b>' + hFaltaTxt(fa) + '</b>Toca un día para ingresarlo.<span class="mh-dias">' + fa.slice(-8).map(f => '<button data-hing="' + f + '">' + H_DIAS[hSem(f)].slice(0, 3) + ' ' + +f.slice(8) + '</button>').join('') + '</span></div></div>' : '';
     if (hDia) return avi + '<div class="mh-ir"><button data-hmueve="-1" aria-label="Día anterior">' + ico('atras', 22) + '</button><b>' + hTit(hLarga(hDia)) + '</b><button data-hmueve="1" aria-label="Día siguiente">' + ico('flecha', 22) + '</button></div>' + hTarjetaDia(M, hDia) + (hDia !== h ? '<button class="btn suave" data-hd="">Volver a hoy</button>' : '');
-    return avi + (M.pub[m] ? hTarjetaDia(M, m) + hTarjetaDia(M, h) : hTarjetaDia(M, h) + hTarjetaDia(M, m)) + bloqueadas(['horas']);
+    return avi + (M.pub[m] ? hTarjetaDia(M, m) + hTarjetaDia(M, h) : hTarjetaDia(M, h) + hTarjetaDia(M, m)) + hTarjetaAviso() + bloqueadas(['horas']);
   }
-  const H_ETI = { descanso: 'Descanso', feriado: 'Feriado', sinpub: 'Sin registrar', sinmi: 'Sin registrar', pide: 'Falta indicar el motivo' };
+  const H_ETI = { descanso: 'Descanso', feriado: 'Feriado', sinpub: 'Sin registrar', pide: 'Falta indicar el motivo' };
   // Barra de la semana: turnos, lo que se compensó y lo que falta indicar
   function hBarra(s) {
     const total = Math.max(s.tope, s.horas + s.mas), w = v => v / total * 100 + '%', resto = s.pregunta || s.programada ? s.falta : 0;
@@ -1012,7 +1012,7 @@
       al.map(a => it(a.nivel === 'ALTA' ? 'r' : 'a', esc(a.titulo), esc(a.explicacion) + (a.codigo === 'EXCESO_SEMANAL' || a.codigo === 'DATO_POR_REVISAR' ? '' : ' Corresponde ' + esc(a.esperado) + ' y figura ' + esc(a.real) + '.'))));
     return hNavMes() + '<section class="card"><h2>Tus horas programadas</h2>' + hTotales(r.totales) + (() => { const f = r.dias[r.dias.length - 1].fecha, ult = (M.d.regimenes || []).filter(x => x.desde <= f).pop(); return ult && (ult.regimen !== 'general' || ult.desde.slice(0, 7) === hMes) ? '<p style="margin-top:12px"><b>' + H_REG[ult.regimen][0] + '</b> desde el ' + hDmy(ult.desde) + '. ' + H_REG[ult.regimen][1] + '</p>' : ''; })() + '</section><section class="card"><h2>Lo que conviene revisar</h2>' + (l.length ? l.join('') : it('', 'Todo en orden', 'No hay nada por revisar con los días registrados.')) + '</section>' +
       (fer.length ? '<section class="card"><h2>Feriados con turno por compensar</h2>' + fer.map(f => { const v = f.diasRestantes < 0; return it(v ? 'r' : f.estado === 'POR_VENCER' ? 'a' : '', esc(f.nombre) + ', ' + hCorta(f.fecha), hN(f.horas) + ' h programadas' + (f.compensadas ? ', ' + hN(f.compensadas) + ' h ya compensadas' : '') + '. ' + (f.aunNoOcurre ? 'Podrás compensarlas hasta el ' + hCorta(f.fechaLimite) + '.' : v ? 'El plazo venció el ' + hCorta(f.fechaLimite) + ' con ' + hN(f.porCompensar) + ' h sin compensar.' : 'Quedan ' + hN(f.porCompensar) + ' h hasta el ' + hCorta(f.fechaLimite) + ' (' + (f.diasRestantes === 1 ? '1 día' : f.diasRestantes + ' días') + ').')); }).join('') + '</section>' : '') +
-      '<p class="ayuda c">Son horas programadas según el horario publicado o el que ingresaste. La app no registra tu hora real de ingreso ni de salida.</p>';
+      '<p class="ayuda c">Son horas programadas según el horario que ingresaste. La app no registra tu hora real de ingreso ni de salida.</p>';
   }
   function hEventos() {
     const q = (s, fn) => app.querySelectorAll(s).forEach(b => b.onclick = () => fn(b)), otra = document.getElementById('hOtra');
@@ -1022,7 +1022,47 @@
     q('[data-hmueve]', b => { hDia = hMas(hDia, +b.dataset.hmueve); hMes = hDia.slice(0, 7); hSemana = hLunes(hDia); pintarHorario(); });
     q('[data-hsmueve]', b => { hSemana = hMas(hSemana, +b.dataset.hsmueve); pintarHorario(); });
     q('[data-hmmueve]', b => { const n = +hMes.slice(0, 4) * 12 + +hMes.slice(5) - 1 + +b.dataset.hmmueve; hMes = Math.floor(n / 12) + '-' + pad(n % 12 + 1); pintarHorario(); });
+    const av = document.getElementById('hAvi'); if (av) av.onclick = () => conCarga(av, async () => { const on = !leer('hor_fcm'); await (on ? activarAvisoHorario() : quitarAvisoHorario()); vibrar(12); toast(on ? 'Aviso activado en este celular.' : 'Aviso desactivado.'); pintarHorario(); });
     q('[data-hing]', b => ventanaTurno(b.dataset.hing)); q('[data-hmot]', b => ventanaMotivo(b.dataset.hmot)); q('[data-hsem]', b => ventanaSemana(b.dataset.hsem));
+  }
+  // ---------- Protección: marca de agua y horario tapado al salir de la app ----------
+  // Una web no puede impedir capturas: la marca muestra de quién es la pantalla y cuándo se tomó.
+  const enHorario = () => location.hash.startsWith('#horario');
+  function hMarca() {
+    let m = document.getElementById('hMarca'); if (!enHorario() || !usuario) { if (m) m.remove(); return; }
+    if (!m) { m = document.createElement('div'); m.id = 'hMarca'; m.className = 'mh-marca'; m.setAttribute('aria-hidden', 'true'); document.body.appendChild(m); mover(m, [{ opacity: 0 }, { opacity: 1 }], 600); }
+    const d = new Date(), n = usuario.nombres.split(' ')[0] + ' ' + usuario.apellidos.split(' ')[0] + ', ' + usuario.su, f = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (m.dataset.t === n + f) return; m.dataset.t = n + f;
+    const x = s => esc(s), svg = '<svg xmlns="http://www.w3.org/2000/svg" width="230" height="150"><g transform="rotate(-24 115 75)" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#14294A" fill-opacity=".16"><text x="115" y="70">' + x(n) + '</text><text x="115" y="88">' + f + '</text></g></svg>';
+    m.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+  }
+  function hTapa() {
+    if (!enHorario() || document.getElementById('hTapa')) return;
+    const b = document.createElement('button'); b.id = 'hTapa'; b.className = 'mh-tapa'; b.innerHTML = ico('candado', 40) + '<b>Horario oculto</b><span>Toca para volver a verlo</span>';
+    b.onclick = () => { b.onclick = null; const a = quieto ? null : b.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(1.06)' }], { duration: 220, easing: 'ease-out' }); if (a) a.onfinish = () => b.remove(); else b.remove(); };
+    document.body.appendChild(b);
+  }
+  function hProtege() { hMarca(); }
+  setInterval(hMarca, 20000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hTapa(); }); addEventListener('pagehide', hTapa);
+  addEventListener('hashchange', () => { hMarca(); const b = document.getElementById('hTapa'); if (b && !enHorario()) b.remove(); });
+  // ---------- Aviso de las 8 p. m. con la app cerrada ----------
+  const hPuedeAvisar = () => 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
+  function hTarjetaAviso() {
+    if (!hPuedeAvisar()) return '';
+    const on = !!leer('hor_fcm') && Notification.permission === 'granted';
+    return '<section class="card"><div class="u-head"><h2>Aviso de las 8 p. m.</h2>' + (on ? tag('ok', 'Activado', true) : '') + '</div><p>' + (on ? 'Este celular te avisa si te falta registrar un día, aunque la app esté cerrada.' : 'Recibe un aviso en este celular si te falta registrar un día, aunque la app esté cerrada.') + '</p><button class="btn chico suave" style="margin-top:12px" id="hAvi">' + ico('campana', 18) + (on ? 'Desactivar aviso' : 'Activar aviso') + '</button></section>';
+  }
+  async function activarAvisoHorario() {
+    if (!navigator.onLine) throw new Error('Para activar el aviso necesitas señal.');
+    if (await Notification.requestPermission() !== 'granted') throw new Error('No se dio el permiso. Actívalo en los ajustes de notificaciones de este sitio.');
+    const fcm = await window.IAAvisos.codigo(await navigator.serviceWorker.ready); await api('avisoActivar', { token, fcm }); guardar('hor_fcm', { fcm, visto: Date.now() });
+  }
+  async function quitarAvisoHorario() { const c = leer('hor_fcm'); if (c) await api('avisoDesactivar', { token, fcm: c.fcm }); guardar('hor_fcm', null); }
+  // El código del celular puede cambiar: se revisa una vez por semana
+  function renovarAviso() {
+    const c = leer('hor_fcm'); if (!c || !navigator.onLine || !hPuedeAvisar() || Notification.permission !== 'granted' || Date.now() - c.visto < 6048e5) return;
+    guardar('hor_fcm', Object.assign(c, { visto: Date.now() })); activarAvisoHorario().catch(() => {});
   }
   const REBOTE = 'cubic-bezier(.3,1.4,.5,1)', hEntra = (l, k, ms, base, paso, ease) => [...l].forEach((e, i) => mover(e, k, ms, { delay: base + Math.min(i, 31) * paso, fill: 'backwards', easing: ease || SUAVE }));
   function hAnimar() {
@@ -1058,7 +1098,7 @@
     };
     const envia = (b, x, txt) => conCarga(b, async () => {
       await api('turnoGuardar', Object.assign({ token, fecha: f }, x));
-      hGuardarLocal(q => { q.turnos = q.turnos.filter(t => t.fecha !== f); if (!x.quitar) q.turnos.push({ fecha: f, lugar: x.lugar, recojo: x.recojo, inicio: x.inicio, fin: x.fin, retorno: x.retorno, nota: '', propio: true }); });
+      hGuardarLocal(q => { q.turnos = q.turnos.filter(t => t.fecha !== f); if (!x.quitar) q.turnos.push({ fecha: f, lugar: x.lugar, recojo: x.recojo, inicio: x.inicio, fin: x.fin, retorno: x.retorno }); });
       w.remove(); vibrar(12); toast(txt); pintarHorario();
     });
     if (a) $('#htQ').onclick = e => envia(e.currentTarget, { quitar: true }, 'Horario borrado.');
@@ -1113,49 +1153,25 @@
     pinta(true);
   }
 
-  // ---------- Panel: horarios. Subir la imagen, revisar lo leído y publicar ----------
-  // hz.grupos: [{ lugar, recojo, inicio, fin, retorno, ok, gente: [{ leido, nombre, nota, u, nivel }] }]
-  let hz = { paso: '' }, hzDias = null, hzReg = null, hzSi = [], hzControl = true, hzError = '';
-  const hzCuentas = () => ADM.usuarios.filter(u => u.estado === 'habilitado'), hzCap = s => String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
-  // Solo se guarda a quien tiene cuenta y aceptó los términos vigentes
-  const hzGuarda = p => !!p.u && hzSi.indexOf(p.u.su) >= 0;
-  const hzVeces = su => hz.grupos.reduce((n, g) => n + g.gente.filter(p => p.u && p.u.su === su).length, 0);
-  const hzDudaP = p => p.nivel === 'vacio' ? 'vacio' : p.nivel === 'duda' ? 'duda' : p.u && !p.doble && hzVeces(p.u.su) > 1 ? 'doble' : '', hzDudaG = g => g.lugar && (!g.inicio || !g.fin) ? 'Falta completar las horas.' : g.ok ? '' : window.IAHorario.dudaGrupo(g);
-  async function hzTraer(m) { try { const r = await api('adminHorario', { token }); hzDias = r.dias; hzReg = r.regimenes || []; hzSi = r.aceptaron || []; hzControl = r.control !== false; hzError = ''; } catch (e) { hzError = /desconocida/i.test(e.message) ? 'Para publicar horarios falta actualizar el Apps Script de tu Google Sheets.' : e.message; } if (m.isConnected && admPest === 'horarios' && !hz.paso) pintarHorarios(m); }
-  async function hzLeer(m, file) {
-    if (!navigator.onLine) return toast('Para leer la imagen necesitas señal.');
-    if (hz.img) URL.revokeObjectURL(hz.img);
-    const este = hz = { paso: 'leyendo', img: URL.createObjectURL(file) }, aqui = () => hz === este; pintarHorarios(m); scrollTo(0, 0);
-    try {
-      const alias = leer('hor_alias') || {}, r = await window.IAHorario.leer(file, async imagen => (await api('leerActa', { token, imagen, tipo: 'image/jpeg' })).texto, hzCuentas());
-      if (!aqui()) return;
-      r.grupos.forEach(g => g.gente.forEach(p => { const u = p.nombre && p.nivel !== 'ok' && hzCuentas().find(x => x.su === alias[p.nombre]); if (u) { p.u = u; p.nivel = 'ok'; } }));
-      hz = { paso: 'revisar', img: este.img, fecha: r.fecha, grupos: r.grupos };
-      if (!m.isConnected || admPest !== 'horarios') return toast('Horario leído. Revísalo en Administrador, Horarios.');
-      pintarHorarios(m, true); scrollTo(0, 0);
-    } catch (e) { if (!aqui()) return; hz = { paso: '' }; toast(e.message); if (m.isConnected && admPest === 'horarios') pintarHorarios(m); }
-  }
-  const hzPublicado = f => (hzDias || []).find(d => d.fecha === f);
-  function pintarHorarios(m, nuevo) {
-    m.classList.toggle('con-pie', hz.paso === 'revisar'); m.classList.add('mh'); const $ = id => document.getElementById(id);
-    if (hz.paso === 'leyendo') {
-      m.innerHTML = '<div class="cr-lee"><p class="est" role="status">Leyendo el horario…</p><p class="ayuda c">Puede tardar hasta un minuto.</p><div class="pr"><i></i></div></div><div class="mh-foto"><img src="' + hz.img + '" alt="Horario que se está leyendo"><div class="haz"></div></div>';
-      mover(m.querySelector('.pr i'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(.92)' }], 15000, { easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
-      const z = m.querySelector('.haz'); if (quieto) z.remove(); else z.animate([{ top: '-54px' }, { top: '100%' }], { duration: 2600, iterations: 20 }); return;
-    }
-    if (hz.paso === 'listo') {
-      m.innerHTML = '<section class="card mh-hecho"><svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true"><circle cx="36" cy="36" r="33" fill="#DCFCE7"/><path d="M22 37l10 10 19-21" stroke="#15803D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/></svg><h2>Horario del ' + hLarga(hz.fecha) + ' publicado</h2><p>Se guardó en tu hoja de horarios. Cada inspector ve solo su propio turno.</p><button class="btn suave" id="hzFin">Entendido</button></section>';
-      mover(m.querySelector('path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 520, { delay: 200, fill: 'backwards' }); mover(m.querySelector('.card'), [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], 380, { easing: REBOTE });
-      $('hzFin').onclick = () => { hz = { paso: '' }; pintarHorarios(m); }; return;
-    }
-    if (hz.paso === 'revisar') return hzRevisar(m, nuevo);
-    const h = hHoy();
-    m.innerHTML = (hzError ? aviso('pend', 'info', esc(hzError)) : !hzControl ? aviso('pend', 'info', 'El control de acceso está apagado y nadie puede aceptar los términos. Mientras siga así, solo se guardará tu propio horario. Se enciende en Accesos, Configurar.') : '') + '<section class="card"><h2>Publicar un horario</h2><p>Sube la captura que te envían, con un solo día y sus tres columnas: lugar, personal y horario. La app la lee, tú confirmas y recién entonces la ven los inspectores.</p><button class="btn" id="hzSube"' + (hzDias ? '' : ' disabled') + '>' + ico('camara', 22) + 'Subir imagen</button><input id="hzF" type="file" accept="image/*" hidden></section>' +
-      (hzReg ? hzTarjetaReg() : '') + '<h2 class="sec-h sec-f">Horarios publicados</h2>' + (hzDias ? (hzDias.length ? hzDias.map(d => '<div class="card"><div class="u-head"><b>' + hTit(hLarga(d.fecha)) + '</b>' + (d.fecha === h ? tag('ok', 'Hoy') : d.fecha > h ? tag('info', 'Próximo') : '') + '</div><div class="pie-e"><span class="u-sub">' + d.personas + (d.personas === 1 ? ' persona, ' : ' personas, ') + d.conTurno + ' con turno' + '</span><button class="btn-mini rojo" data-hzq="' + d.fecha + '">Quitar</button></div></div>').join('') : vacio('calendario', '', 'Aún no hay horarios publicados.')) : hzError ? '' : '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>');
-    $('hzSube').onclick = () => { $('hzF').value = ''; $('hzF').click(); }; $('hzF').onchange = () => { if ($('hzF').files[0]) hzLeer(m, $('hzF').files[0]); };
-    m.querySelectorAll('[data-hzq]').forEach(b => b.onclick = () => ventana(cabHoja('basura', '¿Quitar el horario del ' + hCorta(b.dataset.hzq) + '?', 'Los inspectores dejarán de ver ese día. Puedes volver a subir la imagen.', 'rojo') + '<div class="btn-row"><button class="btn sec" data-cerrar>Volver</button><button class="btn peligro" id="hzSi">Quitar</button></div>', w => { w.querySelector('#hzSi').onclick = e => conCarga(e.currentTarget, async () => { hzDias = (await api('adminHorarioQuitar', { token, fecha: b.dataset.hzq })).dias; w.remove(); toast('Horario quitado.'); pintarHorarios(m); }); }));
+  // ---------- Panel: subir la imagen del horario al Drive del administrador, y regímenes. La imagen no se lee ni se muestra en la app ----------
+  let hzReg = null, hzSi = [], hzControl = true, hzError = '', hzHecha = '';
+  async function hzTraer(m) { try { const r = await api('adminHorario', { token }); hzReg = r.regimenes || []; hzSi = r.aceptaron || []; hzControl = r.control !== false; hzError = ''; } catch (e) { hzError = /desconocida/i.test(e.message) ? 'Para guardar imágenes falta actualizar el Apps Script de tu Google Sheets.' : e.message; } if (m.isConnected && admPest === 'horarios') pintarHorarios(m); }
+  function pintarHorarios(m) {
+    m.classList.add('mh'); const $ = id => document.getElementById(id);
+    m.innerHTML = (hzError ? aviso('pend', 'info', esc(hzError)) : !hzControl ? aviso('pend', 'info', 'El control de acceso está apagado y nadie puede aceptar los términos. Se enciende en Accesos, Configurar.') : '') + '<section class="card"><h2>Imagen del horario</h2><p>Se guarda en tu Google Drive, ordenada por año y mes, y la consultas desde ahí. Nadie la ve en la app y no se leen sus datos.</p>' + (hzHecha ? '<div class="mh-hecho" id="hzHe" role="status"><svg width="56" height="56" viewBox="0 0 72 72" fill="none" aria-hidden="true"><circle cx="36" cy="36" r="33" fill="#DCFCE7"/><path d="M22 37l10 10 19-21" stroke="#15803D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/></svg><div><b>Guardada en tu Drive</b>Horario del ' + hLarga(hzHecha) + '</div></div>' : '') + '<button class="btn" id="hzSube"' + (hzReg ? '' : ' disabled') + '>' + ico('camara', 22) + (hzHecha ? 'Subir otra imagen' : 'Subir imagen') + '</button><input id="hzF" type="file" accept="image/*" hidden></section>' +
+      (hzReg ? hzTarjetaReg() : hzError ? '' : '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>');
+    if (hzHecha) { mover($('hzHe'), [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], 380, { easing: REBOTE }); mover(m.querySelector('#hzHe path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 520, { delay: 200, fill: 'backwards' }); hzHecha = ''; }
+    $('hzSube').onclick = () => { $('hzF').value = ''; $('hzF').click(); }; $('hzF').onchange = () => { if ($('hzF').files[0]) hzSubir(m, $('hzF').files[0]); };
     m.querySelectorAll('[data-hzr]').forEach(b => b.onclick = () => hzRegimen(m, b.dataset.hzr));
-    if (!hzDias && !hzError) hzTraer(m);
+    if (!hzReg && !hzError) hzTraer(m);
+  }
+  async function hzSubir(m, file) {
+    if (!navigator.onLine) return toast('Para guardar la imagen necesitas señal.');
+    let img; try { img = await achicarImagen(file); } catch (e) { return toast(e.message); }
+    ventana('<h3>Guardar en tu Drive</h3><div class="mh-foto mh-alto"><img alt="Imagen elegida"></div>' + campo('hzFe', 'Fecha del horario', ov('hzFe', 'date', hMas(hHoy(), 1)), null, true) + '<button class="btn" id="hzOk">Guardar</button>', w => {
+      w.querySelector('img').src = 'data:image/jpeg;base64,' + img;
+      w.querySelector('#hzOk').onclick = e => { const f = val('hzFe'); if (!f) return campoErr('hzFe', 'Elige la fecha.'); conCarga(e.currentTarget, async () => { await api('adminImagenSubir', { token, fecha: f, imagen: img }); hzHecha = f; w.remove(); vibrar(20); pintarHorarios(m); }); };
+    });
   }
   // ---------- Régimen de cada inspector, con la fecha desde la que rige ----------
   const hzDeReg = su => hzReg.filter(r => r.su === su), hzHoyReg = su => hzDeReg(su).filter(r => r.desde <= hHoy()).pop() || { regimen: 'general' };
@@ -1180,57 +1196,6 @@
       if (!val('hrU')) return campoErr('hrU', 'Elige al inspector.'); if (!el) return toast('Elige el régimen.'); if (!val('hrD')) return campoErr('hrD', 'Elige desde qué fecha.');
       conCarga(e.currentTarget, async () => { await guarda({ su: val('hrU'), desde: val('hrD'), regimen: el }, 'Régimen guardado.'); w.remove(); });
     };
-  }
-  function hzRevisar(m, nuevo) {
-    const $ = id => document.getElementById(id), gente = hz.grupos.flatMap(g => g.gente), dudas = gente.filter(hzDudaP).length + hz.grupos.filter(hzDudaG).length + (hz.fecha ? 0 : 1), van = gente.filter(p => !hzDudaP(p) && hzGuarda(p)).length, fuera = gente.filter(p => !hzDudaP(p) && !hzGuarda(p)).length, ya = hzPublicado(hz.fecha);
-    const no = hzCuentas().filter(u => !hzVeces(u.su)).map(nombreCompleto);
-    m.innerHTML = '<section class="card"><h2>Revisa el horario</h2><p>' + gente.length + (gente.length === 1 ? ' persona leída. ' : ' personas leídas. ') + (dudas ? (dudas === 1 ? 'Falta confirmar 1 dato.' : 'Falta confirmar ' + dudas + ' datos.') : 'Todo está confirmado.') + '</p>' + fila('hzFe', 'Fecha del horario', ov('hzFe', 'date', hz.fecha)) + '<button class="btn chico suave" id="hzVer">Ver la imagen</button></section>' +
-      (ya ? aviso('pend', 'info', 'Ya hay un horario publicado de esa fecha. Al publicar, este lo reemplaza.') : '') +
-      hz.grupos.map((g, i) => { const d = hzDudaG(g); return '<section class="card mh-g' + (d ? ' franja' : '') + '" data-hzg><div class="u-head"><h2>' + (g.lugar ? esc(hLugar(g.lugar)) : 'Sin lugar ni hora') + '</h2><button class="btn-mini" data-hzge="' + i + '">Cambiar</button></div><div class="hh">' + (g.lugar ? (g.recojo ? 'Recojo ' + g.recojo + ', ' : '') + (g.inicio || '--:--') + ' a ' + (g.fin || '--:--') + (g.retorno ? ', retorno ' + g.retorno : '') : 'Se guardan como día sin turno') + '</div>' +
-        (d ? '<div class="mh-p duda"><i>?</i><span>' + d + '</span>' + (g.inicio && g.fin ? '<button class="btn-mini lleno" data-hzgs="' + i + '">Está bien</button>' : '') + '</div>' : '') +
-        g.gente.map((p, j) => { const q = hzDudaP(p), k = i + '-' + j; return '<div class="mh-p' + (q ? ' duda' : hzGuarda(p) ? '' : ' sin') + '" data-hzp="' + k + '"><i>' + (q ? '?' : hzGuarda(p) ? '✓' : '–') + '</i><button type="button" class="n" data-hzpe="' + k + '">' + (p.u ? esc(nombreCompleto(p.u)) : esc(hzCap(p.nombre)) || 'No se pudo leer') + '<small>' + (q === 'duda' ? 'En la imagen: ' + esc(p.nombre) : q === 'doble' ? 'Aparece dos veces en este horario' : q === 'vacio' ? 'Toca para elegir a la persona' : !p.u ? 'Sin cuenta: no se guardará' : !hzGuarda(p) ? 'Aún no acepta los términos: no se guardará' : '') + (p.nota ? (q || !hzGuarda(p) ? '. ' : '') + esc(hTit(p.nota.toLowerCase())) : '') + '</small></button>' + (q === 'duda' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Sí, es</button>' : q === 'doble' ? '<button class="btn-mini lleno" data-hzps="' + k + '">Está bien</button>' : '') + '</div>'; }).join('') + '<button class="btn-mini" style="margin-top:6px" data-hzmas="' + i + '">' + ico('mas', 16) + 'Agregar persona</button></section>'; }).join('') +
-      (fuera ? aviso('info', 'info', (fuera === 1 ? '1 persona no se guardará' : fuera + ' personas no se guardarán') + ' porque no tiene' + (fuera === 1 ? '' : 'n') + ' cuenta o aún no acepta' + (fuera === 1 ? '' : 'n') + ' los términos. Cuando los acepten, vuelve a subir esta imagen para incluirlas.'.replace('incluirlas', fuera === 1 ? 'incluirla' : 'incluirlas').replace('los acepten', fuera === 1 ? 'los acepte' : 'los acepten')) : '') +
-      (no.length ? aviso('info', 'info', 'Tienen cuenta y no figuran en este horario: ' + esc(no.join(', ')) + '.') : '') +
-      '<button class="btn suave" id="hzCancela">Cancelar</button>' + pie('<button class="btn ok" id="hzPub"' + (dudas || !van ? ' disabled' : '') + '>' + (dudas ? 'Falta confirmar ' + dudas : van ? 'Publicar horario de ' + van + (van === 1 ? ' persona' : ' personas') : 'Nadie por guardar') + '</button>');
-    const de = k => { const [i, j] = k.split('-').map(Number); return { g: hz.grupos[i], p: hz.grupos[i].gente[j], j }; }, repinta = () => { const y = scrollY; hzRevisar(m); scrollTo(0, y); };
-    const alias = p => { if (!p.nombre || !p.u) return; const a = leer('hor_alias') || {}; a[p.nombre] = p.u.su; guardar('hor_alias', a); };
-    $('hzFe').onchange = e => { hz.fecha = e.target.value; repinta(); };
-    $('hzVer').onclick = () => ventana('<h3>Imagen del horario</h3><div class="mh-foto" style="margin-top:12px"><img src="' + hz.img + '" alt="Horario subido"></div><button class="btn" data-cerrar>Cerrar</button>');
-    m.querySelectorAll('[data-hzgs]').forEach(b => b.onclick = () => { hz.grupos[b.dataset.hzgs].ok = true; vibrar(8); repinta(); });
-    m.querySelectorAll('[data-hzps]').forEach(b => b.onclick = () => { const k = b.dataset.hzps, { p } = de(k); if (p.nivel === 'duda') { p.nivel = 'ok'; alias(p); } else p.doble = true; vibrar(8); repinta(); const i = m.querySelector('[data-hzp="' + k + '"] > i'); mover(i, [{ transform: 'scale(.2)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], 340); });
-    m.querySelectorAll('[data-hzge]').forEach(b => b.onclick = () => hzGrupo(hz.grupos[b.dataset.hzge], repinta));
-    m.querySelectorAll('[data-hzpe]').forEach(b => b.onclick = () => { const x = de(b.dataset.hzpe); hzPersona(x.g, x.p, x.j, () => { alias(x.p); repinta(); }); });
-    m.querySelectorAll('[data-hzmas]').forEach(b => b.onclick = () => hzPersona(hz.grupos[b.dataset.hzmas], null, -1, repinta));
-    $('hzCancela').onclick = () => { hz = { paso: '' }; pintarHorarios(m); scrollTo(0, 0); };
-    $('hzPub').onclick = e => conCarga(e.currentTarget, async () => {
-      const filas = hz.grupos.flatMap(g => g.gente.filter(hzGuarda).map(p => ({ su: p.u.su, lugar: g.lugar, recojo: g.recojo, inicio: g.inicio, fin: g.fin, retorno: g.retorno, nota: p.nota })));
-      hzDias = (await api('adminHorarioGuardar', { token, fecha: hz.fecha, filas })).dias; URL.revokeObjectURL(hz.img); hz = { paso: 'listo', fecha: hz.fecha }; guardar('horario', Object.assign(leer('horario') || { turnos: [], sinMi: [], motivos: {}, semanas: {} }, { leido: 0 })); vibrar(20); pintarHorarios(m); scrollTo(0, 0);
-    });
-    if (nuevo) hEntra(m.querySelectorAll('.card'), [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], 300, 0, 45);
-  }
-  function hzGrupo(g, fin) {
-    const L = ['PP CANCAS', 'PP. CEBAF', 'TERMINALES CERCANOS', 'TERMINALES LEJANOS', 'OFICINA'], otro = g.lugar && L.indexOf(g.lugar) < 0;
-    ventana('<h3>Lugar y horas</h3>' + (g.leido ? '<p class="ayuda">En la imagen: ' + esc(g.leido) + '</p>' : '') + campo('hgL', 'Lugar', '<select id="hgL"><option value="">Sin lugar ni hora</option>' + L.map(x => '<option value="' + x + '"' + (g.lugar === x ? ' selected' : '') + '>' + hLugar(x) + '</option>').join('') + '<option value="otro"' + (otro ? ' selected' : '') + '>Otro lugar</option></select>', null, true) +
-      '<div id="hgO">' + campo('hgT', 'Nombre del lugar', '<input id="hgT" maxlength="60" value="' + esc(otro ? g.lugar : '') + '">', null, true) + '</div><div id="hgH"><div class="dos" style="margin-top:12px">' + tile('hgI', 'Inicio', g.inicio) + tile('hgF', 'Fin', g.fin) + '</div><div class="dos" style="margin-top:10px">' + tile('hgR', 'Recojo, si hay', g.recojo) + tile('hgV', 'Retorno, si hay', g.retorno) + '</div></div><button class="btn" id="hgOk">Guardar</button>', w => {
-      const ver = () => { const v = val('hgL'); w.querySelector('#hgO').classList.toggle('oculto', v !== 'otro'); w.querySelector('#hgH').classList.toggle('oculto', !v); }; ver(); w.querySelector('#hgL').onchange = ver;
-      w.querySelector('#hgOk').onclick = () => {
-        const v = val('hgL'), lugar = v === 'otro' ? val('hgT').toUpperCase() : v; if (v === 'otro' && !lugar) return campoErr('hgT', 'Escribe el lugar.');
-        if (v && !val('hgI')) return campoErr('hgI', 'Completa la hora.'); if (v && !val('hgF')) return campoErr('hgF', 'Completa la hora.');
-        Object.assign(g, { lugar, inicio: v ? val('hgI') : '', fin: v ? val('hgF') : '', recojo: v ? val('hgR') : '', retorno: v ? val('hgV') : '', ok: true, raro: false }); w.remove(); fin();
-      };
-    });
-  }
-  function hzPersona(g, p, j, fin) {
-    const us = hzCuentas().slice().sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')), nombre = p ? hzCap(p.nombre) : '';
-    ventana('<h3>' + (p ? 'Persona' : 'Agregar persona') + '</h3>' + (nombre ? '<p class="ayuda">En la imagen: ' + esc(p.nombre) + '</p>' : '') + campo('hpU', 'Cuenta en InspectApp', '<select id="hpU"><option value="">' + (p ? 'No tiene cuenta: no se guarda' : 'Elige') + '</option>' + us.map(u => '<option value="' + esc(u.su) + '"' + (p && p.u && p.u.su === u.su ? ' selected' : '') + '>' + esc(u.apellidos + ', ' + u.nombres) + '</option>').join('') + '</select>', null, true) +
-      campo('hpG', 'Turno', '<select id="hpG">' + hz.grupos.map((x, i) => '<option value="' + i + '"' + (x === g ? ' selected' : '') + '>' + esc(x.lugar ? hLugar(x.lugar) + ', ' + (x.inicio || '--:--') : 'Sin lugar ni hora') + '</option>').join('') + '</select>', null, true) + '<div class="btn-row">' + (p ? '<button class="btn rojo" id="hpQ">Quitar</button>' : '<button class="btn sec" data-cerrar>Volver</button>') + '<button class="btn" id="hpOk">Guardar</button></div>', w => {
-      if (p) w.querySelector('#hpQ').onclick = () => { g.gente.splice(j, 1); w.remove(); fin(); };
-      w.querySelector('#hpOk').onclick = () => {
-        const u = us.find(x => x.su === val('hpU')) || null, elegido = !!u; if (!elegido && !(p && p.nombre)) return campoErr('hpU', p ? 'Elige a la persona o quítala.' : 'Elige a la persona.');
-        const x = p || { leido: '', nombre: '', nota: '' }, a = hz.grupos[val('hpG')]; x.u = u; x.nivel = u ? 'ok' : 'sin'; x.doble = false;
-        if (a !== g || !p) { if (p) g.gente.splice(j, 1); a.gente.push(x); } w.remove(); fin();
-      };
-    });
   }
 
   let ADM = null, admPest = 'usuarios', admBusca = {}, admHistAp = 'Todos';
@@ -4383,9 +4348,10 @@
     const t = token, espera = ms => new Promise(x => setTimeout(x, ms));
     if (t && navigator.onLine && CFG.API_URL) {
       await Promise.race([subirHistorial(), espera(5000)]);
+      if (leer('hor_fcm')) await Promise.race([quitarAvisoHorario().catch(() => {}), espera(3000)]);
       await Promise.race([api('salir', { token: t }).catch(() => {}), espera(3000)]);
     }
-    setSesion(null, null); cambiarDueno(null);
+    setSesion(null, null); cambiarDueno(null); guardar('hor_fcm', null);
     location.hash = 'ingreso'; location.reload();
   }
 
