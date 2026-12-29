@@ -3110,8 +3110,8 @@
     let cuerpo = '';
     if (p === 1) cuerpo = '<p>La fecha se asigna automáticamente.</p><label>Fecha automática</label><div class="campo" style="padding-left:16px;color:var(--muted)">' + ico('calendario', 20) + '<input id="tFecha" readonly value="' + esc(fechaLarga(t.dia)) + '" style="font-weight:600;color:var(--tinta);padding-left:10px"><span style="padding:0 14px;display:flex">' + ico('candado', 18) + '</span></div>' +
       '<div class="dos" style="margin-top:16px">' + tile('tIni', 'Hora de inicio', d.hIni) + tile('tFin', 'Hora de término', d.hFin) + '</div>' +
-      (cronoHoy() ? '<label style="margin-top:16px">Terminales a fiscalizar según el cronograma</label>' + seg('tCrono', [['cercanos', 'Cercanos'], ['lejanos', 'Lejanos'], ['todos', 'Todos']], d.crono || '') +
-        '<p id="tCronoAy" style="margin-top:10px">' + (d.crono ? esc(listaZona(d.crono)) : 'Lo que elijas vale para todo tu grupo.') + '</p>' : '') +
+      (pideZona() ? '<label style="margin-top:16px">Terminales a fiscalizar</label>' + seg('tCrono', [['cercanos', 'Cercanos'], ['lejanos', 'Lejanos'], ['todos', 'Todos']], d.crono || '') +
+        '<p id="tCronoAy" style="margin-top:10px">' + esc(ayudaZona(d.crono)) + '</p>' : '') +
       aviso('info', 'credencial', 'Responsable: ' + esc(nombreCompleto(usuario)) + ' · Cell Inst: ' + esc(usuario.telefono));
     if (p === 2 && !libre('grupo')) cuerpo = cajaNombres(d);
     else if (p === 2) cuerpo = '<p>Eres el responsable de este operativo. Agrega a tu personal: recibirán una invitación a tu grupo y sus intervenciones llegarán a tu app.</p>' +
@@ -3131,7 +3131,7 @@
       (t.inicioEnviado !== false && t.inicio ? aviso('info', 'info', 'Ya enviaste el reporte inicial. Si lo corriges, vuelve a enviarlo.') : '') + '</section>' +
       '</main>' + pie((p > 1 ? '<button class="btn sec" id="bAnt">Anterior</button>' : '') + '<button class="btn" id="bSig">' + (p < 4 ? 'Guardar y seguir' + (p === 1 ? ico('seguir', 20) : '') : 'Ver vista previa') + '</button>', true) + nav('inicio');
     const $ = s => document.getElementById(s);
-    enlazarSeg(app, (n, x) => { if (n === 'tCrono') { d.crono = x; $('tCronoAy').textContent = listaZona(x); $('tCrono').classList.remove('err'); } if (n === 'tPnpSN') { d.hayPnp = x === 'si'; $('pnpBox').classList.toggle('oculto', !d.hayPnp); } if (n === 'tInstSN') { d.hayInst = x === 'si'; $('instBox').classList.toggle('oculto', !d.hayInst); if (d.hayInst && !$('insts').children.length) filaInst('', 1); } guardarB(); });
+    enlazarSeg(app, (n, x) => { if (n === 'tCrono') { d.crono = x; $('tCronoAy').textContent = ayudaZona(x); $('tCrono').classList.remove('err'); } if (n === 'tPnpSN') { d.hayPnp = x === 'si'; $('pnpBox').classList.toggle('oculto', !d.hayPnp); } if (n === 'tInstSN') { d.hayInst = x === 'si'; $('instBox').classList.toggle('oculto', !d.hayInst); if (d.hayInst && !$('insts').children.length) filaInst('', 1); } guardarB(); });
     let filaInst = () => {};
     if (p === 4) {
       const insts = $('insts');
@@ -3169,12 +3169,12 @@
         };
       });
     }
-    if (p === 1 && !leer('cronograma')) bajarBases().then(() => { if (cronoHoy() && location.hash.indexOf('#ter-inicio') === 0 && !$('tCrono')) { leerP(); V['ter-inicio'](1); } });
+    if (p === 1 && $('tCrono') && !cronoHoy()) bajarBases().then(() => { const y = $('tCronoAy'); if (y && location.hash.indexOf('#ter-inicio') === 0) y.textContent = ayudaZona(d.crono); });
     if ($('bAnt')) $('bAnt').onclick = () => { leerP(); ir('ter-inicio/' + (p - 1)); };
     $('bSig').onclick = () => {
       leerP();
       if (p === 1) { campoErr('tIni', d.hIni ? '' : 'Escribe la hora de inicio.'); campoErr('tFin', d.hFin ? '' : 'Escribe la hora de término.'); if (!d.hIni || !d.hFin) return irAlError();
-        if (cronoHoy() && !d.crono) { $('tCrono').classList.add('err'); irAlError(); return toast('Elige cercanos, lejanos o todos.'); } }
+        if (pideZona() && !d.crono) { $('tCrono').classList.add('err'); irAlError(); return toast('Elige cercanos, lejanos o todos.'); } }
       if (p === 3 && d.hayPnp && !d.pnp) { campoErr('tPnp', 'Escribe cuántos efectivos hay.'); return irAlError(); }
       if (p < 4) return ir('ter-inicio/' + (p + 1));
       if (d.hayInst && !d.insts.length) return toast('Escribe al menos una institución o marca "No".');
@@ -3195,7 +3195,13 @@
     if (abrirGrupo) syncGrupo();
   }
 
-  const listaZona = z => { const c = cronoHoy(); if (!c) return ''; const l = [...new Set(filasCrono(z).map(f => f.razon))]; return l.length ? 'Terminales: ' + l.join(', ') + '.' : ''; };
+  // La zona del turno se pregunta siempre, haya o no cronograma vigente: de ella depende el pasaje del grupo
+  const pideZona = () => libre('crono') || libre('pasajes');
+  function ayudaZona(z) {
+    if (!z) return 'Lo que elijas vale para todo tu grupo.';
+    const l = cronoHoy() ? filasCrono(z).map(f => f.razon) : z === 'todos' ? [] : Object.values(leer('empresas') || {}).concat(Object.values(leer('empresas_nombre') || {})).filter(e => e.zona + 's' === z).map(e => e.razon);
+    return l.length ? 'Terminales: ' + [...new Set(l)].join(', ').replace(/\.$/, '') + '.' : ZONA_TXT[z] + '.';
+  }
   // ---------- Cronograma de terminales (lo envía la UD; el administrador lo edita) ----------
   const ZONA_TXT = { cercanos: 'Terminales cercanos', lejanos: 'Terminales lejanos', todos: 'Todos los terminales' };
   const isoDe = f => String(f || '').split('/').reverse().join('');
