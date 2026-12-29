@@ -1220,7 +1220,7 @@
       mover(m.querySelector('[data-hzg="' + i + '"]'), [{ transform: 'scale(.97)' }, { transform: 'none' }], 320, { easing: REBOTE });
       const s = m.querySelector('[data-hzg]:not(.listo)'); if (s) s.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
     });
-    m.querySelectorAll('[data-hzps]').forEach(b => b.onclick = () => { const k = b.dataset.hzps, { p } = de(k); if (p.nivel === 'duda') { p.nivel = 'ok'; alias(p); } else p.doble = true; vibrar(8); repinta(); const i = m.querySelector('[data-hzp="' + k + '"] > i'); if (i) mover(i, [{ transform: 'scale(.2)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], 340); });
+    m.querySelectorAll('[data-hzps]').forEach(b => b.onclick = () => { const k = b.dataset.hzps, { p } = de(k); if (p.nivel === 'duda') { p.nivel = 'ok'; alias(p); } else hz.grupos.forEach(g => g.gente.forEach(x => { if (x.u && x.u.su === p.u.su) x.doble = true; })); vibrar(8); repinta(); const i = m.querySelector('[data-hzp="' + k + '"] > i'); if (i) mover(i, [{ transform: 'scale(.2)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], 340); });
     m.querySelectorAll('[data-hzge]').forEach(b => b.onclick = () => hzHoras(hz.grupos[b.dataset.hzge], repinta));
     m.querySelectorAll('[data-hzpe]').forEach(b => b.onclick = () => { const x = de(b.dataset.hzpe); hzPersona(x.g, x.p, x.j, () => { alias(x.p); repinta(); }); });
     m.querySelectorAll('[data-hzmas]').forEach(b => b.onclick = () => hzPersona(hz.grupos[b.dataset.hzmas], null, -1, repinta));
@@ -1384,16 +1384,39 @@
       ok.onclick = () => conCarga(ok, async () => { const r = await api('adminAcceso', { token, su: u.su, acceso: o.a, meses: o.m }); ADM.usuarios = ADM.usuarios.map(x => x.su === u.su ? r.usuario : x); w.remove(); toast('Acceso guardado.'); pintarAdmin(); });
     });
   }
+  // ---------- Panel: botón Cambiar. Una opción sin grupo en ADM_GRUPOS sale al final, en Otros ----------
+  const ADM_OP = { usuarios: 'persona_mas', inspectores: 'credencial', accesos: 'llave', funciones: 'lista_ok', horarios: 'calendario', cronograma: 'bus', charlas: 'chat', empresas: 'terminales', rutas: 'ruta', historial: 'historial' };
+  const ADM_GRUPOS = [['Personal', ['usuarios', 'inspectores', 'accesos', 'funciones']], ['Programación', ['horarios', 'cronograma', 'charlas']], ['Registros', ['empresas', 'rutas', 'historial']]];
+  function admPorAtender(k) {
+    if (!ADM) return 0;
+    if (k === 'usuarios') return ADM.usuarios.filter(u => u.estado === 'pendiente').length;
+    return k === 'accesos' && ADM.acceso && ADM.acceso.activo ? ADM.usuarios.filter(u => u.control && u.control.decidir && u.rol !== 'administrador' && u.estado !== 'pendiente').length : 0;
+  }
+  function elegirOpcion(pest) {
+    const nombre = k => (pest.find(p => p[0] === k) || [])[1], usadas = ADM_GRUPOS.reduce((l, g) => l.concat(g[1]), []);
+    const grupos = ADM_GRUPOS.concat([['Otros', pest.map(p => p[0]).filter(k => usadas.indexOf(k) < 0)]]).map(g => [g[0], g[1].filter(nombre)]).filter(g => g[1].length);
+    const boton = k => { const n = admPorAtender(k), on = k === admPest; return '<button type="button" class="adm-op' + (on ? ' on' : '') + '" data-pest="' + k + '"' + (on ? ' aria-current="page"' : '') + '>' + ico(ADM_OP[k] || 'lista', 26) + nombre(k) + (n ? '<i>' + n + '<span class="solo-voz"> por atender</span></i>' : '') + '</button>'; };
+    ventana('<h3>¿Qué quieres administrar?</h3>' + grupos.map(g => '<div class="adm-g">' + g[0] + '</div><div class="adm-ops">' + g[1].map(boton).join('') + '</div>').join(''), v => {
+      const l = [...v.querySelectorAll('[data-pest]')]; let elegida = false;
+      l.forEach((b, i) => { mover(b, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 220, { delay: 90 + i * 18, fill: 'backwards' }); });
+      l.forEach(b => b.onclick = () => {
+        if (elegida) return; elegida = true; const k = b.dataset.pest; l.forEach(x => x.classList.toggle('on', x === b));
+        setTimeout(() => {
+          v.remove(); if (k === admPest || !document.getElementById('admSel')) return;
+          admPest = k; if (cr.paso === 'listo') cr = { paso: '' }; history.replaceState(null, '', '#admin/' + admPest); pintarAdmin(); scrollTo(0, 0);
+          mover(app.querySelector('.adm-sel b'), [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 280);
+          mover(app.querySelector('.adm-sel .ci svg'), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], 280);
+          mover(app.querySelector('main'), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 240);
+        }, quieto ? 0 : 130);
+      });
+    });
+  }
   function pintarAdmin(resaltar, cargando) {
     const pest = [['usuarios', 'Usuarios'], ['accesos', 'Accesos'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['horarios', 'Horarios'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial']];
-    const barras = app.querySelector('.adm-tabs'), corrido = barras ? barras.scrollLeft : 0;
-    app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Volver</button>' + redPill() + '</div>' +
-      '<div class="adm-tit">' + cuadro('escudo', '', 26) + '<div class="tt"><small>Región Tumbes · Control operativo</small><h1>Administrador</h1></div></div>' +
-      '<div class="adm-tabs">' + pest.map(p => '<button data-pest="' + p[0] + '" class="' + (admPest === p[0] ? 'on' : '') + '"' + (admPest === p[0] ? ' aria-current="page"' : '') + '>' + p[1] + '</button>').join('') + '</div></header><main id="admMain" class="sin-nav">' +
+    app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Inicio</button>' + redPill() + '</div>' +
+      '<h1><button class="adm-sel" id="admSel" aria-haspopup="dialog">' + cuadro(ADM_OP[admPest] || 'escudo', '', 24) + '<span class="tt"><small>Administrador</small><b>' + pest.find(p => p[0] === admPest)[1] + '</b></span><span class="cam">Cambiar' + ico('abajo', 22) + '</span></button></h1></header><main id="admMain" class="sin-nav">' +
       (cargando || !ADM ? '<div role="status" aria-label="Cargando">' + '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>'.repeat(4) + '</div>' : '') + '</main>';
-    app.querySelector('.adm-tabs').scrollLeft = corrido;
-    app.querySelectorAll('[data-pest]').forEach(b => b.onclick = () => { admPest = b.dataset.pest; if (cr.paso === 'listo') cr = { paso: '' }; history.replaceState(null, '', '#admin/' + admPest); pintarAdmin(); scrollTo(0, 0); mover(app.querySelector('main'), [{ opacity: 0 }, { opacity: 1 }], 160); });
-    const on = app.querySelector('.adm-tabs .on'); if (on) { const c = on.parentNode; c.scrollLeft = on.offsetLeft - c.offsetLeft - (c.clientWidth - on.offsetWidth) / 2; }
+    document.getElementById('admSel').onclick = () => elegirOpcion(pest);
     if (!ADM) return;
     const m = document.getElementById('admMain');
     const cuenta = e => ADM.usuarios.filter(u => u.estado === e).length;

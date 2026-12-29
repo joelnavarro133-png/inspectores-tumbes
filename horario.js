@@ -121,8 +121,17 @@
     await Promise.all(partes);
     const f = armar(r.tabla, lista); if (!f.length) throw new Error('No se encontraron nombres en la imagen. Prueba con una captura más nítida.');
     // Recorte de la imagen de cada lugar, para comparar al revisar
-    f.forEach(g => { const an = r.x1 - r.x0, z = Math.min(2, 1000 / an), [k, q] = lienzo(an * z, g.tiras.reduce((s, y) => s + (y[1] - y[0] + 6) * z, 0)); let y = 0; g.tiras.forEach(u => { const h = u[1] - u[0] + 6; q.drawImage(cv, r.x0, u[0] - 3, an, h, 0, y, k.width, h * z); y += h * z; }); g.recorte = 'data:image/jpeg;base64,' + jpeg(k); });
+    f.forEach(g => { g.recorte = 'data:image/jpeg;base64,' + jpeg(recorte(cv, r.tabla.filter(c => c.length).map(c => [c[0].x0, c[0].x1]), g.tiras)); });
     return { fecha: fechaDe(await cab) || r.tabla[1].map(x => fechaDe(x.txt)).find(Boolean) || '', grupos: f };
+  }
+  // Une las filas de un lugar y quita el espacio en blanco a los lados de cada columna, para que se lea en el celular
+  function recorte(cv, cols, tiras) {
+    const g = cv.getContext('2d'), alto = tiras.reduce((s, u) => s + u[1] - u[0] + 6, 0), C = cols.map(c => {
+      const w = Math.floor(c[1] - c[0] - 6), n = new Array(w).fill(0); tiras.forEach(u => { const h = Math.floor(u[1] - u[0] + 1), d = g.getImageData(Math.ceil(c[0]) + 3, Math.ceil(u[0]), w, h).data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 1] < 130) n[x]++; });
+      const base = Math.min(...n), a = n.findIndex(v => v > base), b = w - 1 - n.slice().reverse().findIndex(v => v > base); return a < 0 ? null : [Math.max(c[0], c[0] + 3 + a - 8), Math.min(c[1], c[0] + 3 + b + 8)];
+    }).filter(Boolean), ancho = C.reduce((s, c) => s + c[1] - c[0] + 2, 0) || 1, z = Math.min(3, 1000 / ancho), [k, q] = lienzo(ancho * z, alto * z); let x = 0;
+    C.forEach(c => { let y = 0; const w = c[1] - c[0]; tiras.forEach(u => { const h = u[1] - u[0] + 6; q.drawImage(cv, c[0], u[0] - 3, w, h, x * z, y * z, w * z, h * z); y += h; }); x += w; q.fillStyle = '#475569'; q.fillRect(x * z, 0, z, k.height); x += 2; });
+    return k;
   }
   function armar(tabla, lista) {
     const [L, N, T] = tabla, en = (t, y) => t.findIndex(f => y >= f.y0 - 2 && y <= f.y1 + 2), grupos = [], por = {};
