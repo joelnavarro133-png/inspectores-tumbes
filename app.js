@@ -2193,7 +2193,10 @@
     return f;
   }
   // Guarda el vehículo en el turno (o en el grupo si es de otro inspector). Devuelve el vehículo guardado.
+  let repetida = ''; // aviso de placa repetida del último guardado: sale junto con "Vehículo guardado", que si no lo taparía
+  const toastGuardado = t => toast(repetida ? 'Aviso: vehículo guardado, pero ' + repetida : t);
   async function guardarVehiculo(d0, enviado) {
+    repetida = '';
     const d = JSON.parse(JSON.stringify(d0));
     const f = faltantes(d);
     if (f.size) throw new Error('Completa los datos que dicen "Falta".');
@@ -2201,7 +2204,7 @@
     const limpio = Object.assign({}, d); ['nuevo', 'dirDeActa', 'modo', 'dudoso', 'revisados', 'editados', '_remota', '_su', '_nombre'].forEach(k => delete limpio[k]);
     limpio.origen = d.modo === 'manual' ? 'manual' : 'acta';
     const delGrupo = ((miGrupo() || {}).intervenciones || []).map(x => Object.assign({}, x.datos, { id: x.id }));
-    if (delGrupo.some(x => x.id !== d.id && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: otro inspector del grupo ya registró esta placa a la misma hora.');
+    if (delGrupo.some(x => x.id !== d.id && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) { repetida = 'otro inspector del grupo ya registró esta placa a la misma hora.'; toast('Aviso: ' + repetida); }
     if (d._remota) {
       if (!navigator.onLine) throw new Error('Necesitas señal para corregir la intervención de tu personal.');
       await api('intervGuardar', { token, intervenciones: [{ id: d.id, grupo: miGrupo().id, su: d._su, nombre: d._nombre, datos: limpio, borrado: false }] });
@@ -2209,7 +2212,7 @@
     }
     const tt = turno(), i = tt.vehiculos.findIndex(x => x.id === d.id);
     if (d.numActa && tt.vehiculos.some(x => x.id !== d.id && !x.borrado && x.numActa === d.numActa)) throw new Error('Esta acta (N° ' + d.numActa + ') ya está registrada en el turno.');
-    if (tt.vehiculos.some(x => x.id !== d.id && !x.borrado && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) toast('Aviso: ya registraste esta placa a la misma hora.');
+    if (tt.vehiculos.some(x => x.id !== d.id && !x.borrado && x.placa === d.placa && x.hora === d.hora && x.tipo === d.tipo)) { repetida = 'ya registraste esta placa a la misma hora.'; toast('Aviso: ' + repetida); }
     if (esMiembro()) limpio.sync = false;
     if (i >= 0) tt.vehiculos[i] = limpio; else tt.vehiculos.push(limpio);
     guardarTurno(tt);
@@ -2333,7 +2336,7 @@
     $('bGuardar').onclick = e => conCarga(e.currentTarget, async () => {
       if (emb && !d.horaAprobada && d.hora) { d.horaAprobada = true; }
       const g = await guardarVehiculo(d, false); d.nuevo = false; d.id = g.id; setBorrador(d);
-      toast(d._remota ? 'Intervención corregida.' : 'Vehículo guardado. Revisa la vista previa y envíalo.'); ir('ter-vista/vehiculo');
+      toastGuardado(d._remota ? 'Intervención corregida.' : 'Vehículo guardado. Revisa la vista previa y envíalo.'); ir('ter-vista/vehiculo');
     });
     if ($('bBorrar')) $('bBorrar').onclick = () => borrarVehiculo(d);
   };
@@ -2476,7 +2479,7 @@
       leerForm(); if (faltantes(d).size) { intento(); V['ter-manual'](); throw new Error('Completa los campos marcados en rojo.'); }
       if (!libre('veh') && d.tipo === 'EMBARQUE') d.horaAprobada = true;
       // Sin el reporte por vehículo no queda nada por enviar: el vehículo solo cuenta para el término
-      await guardarVehiculo(d, !libre('veh')); setBorrador(null); toast(libre('veh') ? 'Vehículo guardado como pendiente.' : 'Vehículo guardado.'); ir(d._remota ? 'ter-grupo' : esMiembro() ? 'terminales' : 'ter-vehiculos');
+      await guardarVehiculo(d, !libre('veh')); setBorrador(null); toastGuardado(libre('veh') ? 'Vehículo guardado como pendiente.' : 'Vehículo guardado.'); ir(d._remota ? 'ter-grupo' : esMiembro() ? 'terminales' : 'ter-vehiculos');
     });
     if ($('m_borrar')) $('m_borrar').onclick = () => borrarVehiculo(d);
   };
@@ -4779,7 +4782,7 @@
       app.innerHTML = top('Historial de reportes', 'Registro inalterable') + '<main>' +
         (pend ? aviso('pend', 'nube', pend + ' reporte(s) se subirán a la hoja cuando tengas señal.') : '') +
         (h.length ? h.map(r => (r.fecha !== dia ? '<div class="sec-title dia">' + esc(rotulo(dia = r.fecha)) + '</div>' : '') +
-          '<a class="card menu fino" href="#historial/' + esc(r.id) + '">' + icT(r) + '<span class="txt"><b>' + esc(r.tipo) + '</b><span>' + esc(r.apartado) + ' · ' + esc(r.hora) + ' horas</span>' + climaLista(r.clima) + '</span><span class="flecha">' + ico('flecha', 22) + '</span></a>').join('')
+          '<a class="card menu fino" href="#historial/' + esc(r.id) + '">' + icT(r) + '<span class="txt"><b>' + esc(r.tipo) + '</b><span class="sub">' + esc(r.apartado) + ' · ' + esc(r.hora) + ' horas</span>' + climaLista(r.clima) + '</span><span class="flecha">' + ico('flecha', 22) + '</span></a>').join('')
           : '<section class="card vacio"><span class="vi redonda gris">' + ico('historial', 32) + '</span><h2>Aún no hay reportes</h2><p>Aquí verás, solo para leer, cada reporte que envíes por WhatsApp.</p></section>') +
         '</main>' + nav('historial');
     };
@@ -4820,8 +4823,8 @@
   }
   let pendienteAdmin = null, ultimoSync = 0;
   const PUBLICAS = ['ingreso', 'registro', 'confirma'];
-  function render() { ATRAS.dibujar(dibujar); }
-  function dibujar() {
+  function render() { ATRAS.dibujar(pintarRuta); }
+  function pintarRuta() {
     const [ruta, param] = (location.hash.slice(1) || '').split('/');
     if (ruta === 'admin' && param && (!token || !usuario)) pendienteAdmin = 'admin/' + param;
     if (!token || !usuario) {

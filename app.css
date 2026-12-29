@@ -153,12 +153,12 @@ a.card, button.card, .toca, .opcion, .btn-mini, .chip-insp, .back { transition: 
 /* ---------- Menús ---------- */
 .menu { display: flex; gap: 14px; align-items: center; text-decoration: none; color: inherit; min-height: 84px; }
 .menu .txt { flex: 1; min-width: 0; } .menu .txt b { font-size: 17px; line-height: 24px; font-weight: 700; margin-right: 8px; }
-.menu .txt > span:last-child:not(.tag) { display: block; color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 500; }
+.menu .txt > span:last-child:not(.tag), .menu .txt > .sub { display: block; color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 500; }
 .menu .txt .tag { vertical-align: 2px; }
 .menu .flecha { color: var(--accion); display: flex; }
 .menu.bloq { background: rgba(255,255,255,.8); } .menu.bloq .ci { opacity: .6; } .menu.bloq .ci.ambar { opacity: 1; } .menu.bloq .ci:not(.ambar) { color: var(--muted); opacity: .8; } .menu.bloq b, .menu.bloq .flecha { color: var(--muted); }
 .menu.aqui, .activo-b { box-shadow: inset 0 0 0 2px var(--accion), 0 4px 14px rgba(29,78,216,.12); }
-.menu.fino { min-height: 0; padding: 14px; gap: 12px; margin-bottom: 10px; } .menu.fino .ci { width: 44px; height: 44px; } .menu.fino .txt b { font-size: 15px; line-height: 20px; margin: 0; } .menu.fino .txt > span:last-child { font-size: 12px; } .menu.fino .flecha { color: var(--muted); }
+.menu.fino { min-height: 0; padding: 14px; gap: 12px; margin-bottom: 10px; } .menu.fino .ci { width: 44px; height: 44px; } .menu.fino .txt b { font-size: 15px; line-height: 20px; margin: 0; } .menu.fino .txt > span:last-child, .menu.fino .txt > .sub { font-size: 12px; } .menu.fino .flecha { color: var(--muted); }
 
 /* ---------- Barra inferior ---------- */
 .nav { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--linea); box-shadow: 0 -2px 10px rgba(15,23,42,.05); padding: 0 max(0px, calc(50% - 240px)) env(safe-area-inset-bottom); display: flex; z-index: 10; }
