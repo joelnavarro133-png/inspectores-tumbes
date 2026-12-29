@@ -1992,7 +1992,15 @@
   const enlazarActualizar = (id, sync, vista) => { const b = document.getElementById(id); if (b) b.onclick = e => conCarga(e.currentTarget, async () => { if (!navigator.onLine) throw new Error('Sin señal.'); await sync(); toast('Actualizado.'); vista(); }); };
   setInterval(async () => {
     const g = miGrupo(), c = cebGrupo(), k = canGrupo();
-    if ((!g && !c && !k) || document.visibilityState !== 'visible' || !navigator.onLine || !CFG.API_URL || consultando) return;
+    // Sin grupo, con la app abierta: cada minuto se pregunta si algo cambió, por si llegó una invitación
+    if (!g && !c && !k) {
+      if (++vueltas % 2 || document.visibilityState !== 'visible' || !navigator.onLine || !CFG.API_URL || consultando || !token || !usuario || usuario.estado !== 'habilitado' || limitado()) return;
+      if (document.querySelector('.velo') || (document.activeElement && document.activeElement.matches('input,textarea,select'))) return;
+      consultando = true;
+      try { const r = await api('gruposVersion', {}); if (r.v !== verGrupos) { verGrupos = r.v; await buscarInvitaciones(); } } catch (e) { } finally { consultando = false; }
+      return;
+    }
+    if (document.visibilityState !== 'visible' || !navigator.onLine || !CFG.API_URL || consultando) return;
     consultando = true;
     try {
       const pendTer = g && turno().vehiculos.some(x => !x.sync), pendCeb = c && (cebTurno().aportes || []).some(a => !a.sync), pendCan = k && (canTurno().aportes || []).some(a => !a.sync);
@@ -3061,12 +3069,22 @@
         const r = await api('grupoResponder', { token, grupo: g.id, acepta });
         guardar('ter_grupo', r.grupo); v.remove(); invitacionAbierta = false;
         toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
-        if (/^#(terminales|ter-)/.test(location.hash)) ir('terminales');
+        if (acepta || /^#(terminales|ter-)/.test(location.hash)) ir('terminales');
       });
       v.querySelector('#gSi').onclick = () => responder(true);
       v.querySelector('#gNo').onclick = () => responder(false);
       v.addEventListener('click', e => { if (e.target === v) invitacionAbierta = false; });
     });
+  }
+
+  // Las invitaciones de los tres operativos se buscan desde cualquier pantalla, no solo al entrar a su apartado.
+  // Quien ya está en un operativo solo actualiza el suyo: no puede aceptar otro hasta terminar.
+  let buscando = null;
+  function buscarInvitaciones() {
+    if (buscando) return buscando;
+    const op = operativoActivo(), toca = (o, f) => (!op || op === o) && puede(f);
+    return buscando = Promise.all([syncGrupo(), toca('ceb', 'internacional') ? syncCeb() : null, toca('can', 'transporte') ? syncCan() : null])
+      .then(() => { revisarInvitacion(); revisarInvitacionCeb(); revisarInvitacionCan(); }).catch(() => { }).finally(() => { buscando = null; });
   }
 
   // ---------- Reporte inicial en 4 pasos ----------
@@ -3479,7 +3497,7 @@
         const r = await api('grupoResponder', { token, apartado: 'cebaf', grupo: g.id, acepta });
         guardarCebGrupo(r.grupo); v.remove(); invCebAbierta = false;
         toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
-        if (/^#(cebaf|ceb-)/.test(location.hash)) V.cebaf();
+        if (/^#(cebaf|ceb-)/.test(location.hash)) V.cebaf(); else if (acepta) ir('cebaf');
       });
       v.querySelector('#gSi').onclick = () => responder(true);
       v.querySelector('#gNo').onclick = () => responder(false);
@@ -4139,7 +4157,7 @@
         const r = await api('grupoResponder', { token, apartado: 'cancas', grupo: g.id, acepta });
         guardarCanGrupo(r.grupo); v.remove(); invCanAbierta = false;
         toast(acepta ? 'Estás en el grupo de ' + g.nombreResponsable + '.' : 'Trabajarás solo, con tus propios reportes.');
-        if (/^#(cancas|can-)/.test(location.hash)) V.cancas();
+        if (/^#(cancas|can-)/.test(location.hash)) V.cancas(); else if (acepta) ir('cancas');
       });
       v.querySelector('#gSi').onclick = () => responder(true);
       v.querySelector('#gNo').onclick = () => responder(false);
@@ -4637,7 +4655,7 @@
     clima();
     entrar(sentido);
     try { avisoCorte(); avisoCorteCan(); } catch (e) { }
-    if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); syncGrupo().then(revisarInvitacion); }
+    if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); buscarInvitaciones(); }
   }
   async function salir() {
     const t = token, espera = ms => new Promise(x => setTimeout(x, ms));
@@ -4654,7 +4672,7 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir); } });
   const red = () => document.querySelectorAll('[data-red]').forEach(p => { p.innerHTML = redHTML(); p.classList.toggle('off', !navigator.onLine); });
   addEventListener('online', () => { red(); refrescar(); subirHistorial(); subirPasajes(); });
-  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (Date.now() - ultimoYo > 600000) refrescar(); else syncGrupo().then(revisarInvitacion); } }); addEventListener('offline', red);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (Date.now() - ultimoYo > 600000) refrescar(); else buscarInvitaciones(); } }); addEventListener('offline', red);
   addEventListener('hashchange', render);
 
   // Al abrir: la sesión sigue abierta; se actualizan los datos si hay señal.
@@ -4666,7 +4684,7 @@
       const antes = usuario && usuario.estado, accAntes = JSON.stringify(acc()); ultimoYo = Date.now();
       setSesion(token, r.usuario); ponerCharlas(r.charlas);
       if (antes !== r.usuario.estado || accAntes !== JSON.stringify(acc())) render();
-      if (r.usuario.estado === 'habilitado') syncGrupo().then(revisarInvitacion);
+      if (r.usuario.estado === 'habilitado') buscarInvitaciones();
     } catch (e) { if (!token) render(); }
   }
 
