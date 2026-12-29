@@ -526,7 +526,10 @@ main .card > .fv > div { flex: 1; min-width: 0; } main .card > .fv b { display: 
 .mh-resp { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px !important; line-height: 17px !important; color: var(--muted); margin: 14px 0 0 !important; } .mh-resp svg { flex: none; }
 .mh-hecho { display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500; } .mh-hecho b { display: block; font-size: 15px; line-height: 21px; color: var(--verde); }
 .mh-alto { max-height: 38vh; overflow: auto; }
-.mh-marca { position: fixed; inset: 0; z-index: 65; pointer-events: none; background-repeat: repeat; }
+.mh-marca { position: fixed; inset: 0; z-index: 65; pointer-events: none; overflow: hidden; mix-blend-mode: multiply; }
+.mh-marca div { position: absolute; inset: 0; right: calc(var(--w, 0px) * -1); animation: mh-trama 16s linear infinite; }
+@keyframes mh-trama { to { transform: translateX(calc(var(--w, 0px) * -1)); } }
+@media (prefers-reduced-motion: reduce) { .mh-marca div { animation: none; } }
 .mh-tapa { position: fixed; inset: 0; z-index: 80; width: 100%; border: 0; background: var(--noche); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 15px; } .mh-tapa b { font-size: 20px; line-height: 28px; }
 @media (prefers-reduced-motion: reduce) { .mh-seg i, .mh-seg button, .mh-op { transition: none; } }
 
