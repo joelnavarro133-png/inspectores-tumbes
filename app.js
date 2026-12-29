@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'pas_turno', 'pasajes', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario', 'hor_alias'];
+  const PERSONALES = ['novedades', 'nov_prev', 'nov_rec', 'historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'pas_turno', 'pasajes', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'horario', 'hor_alias'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -1933,7 +1933,11 @@
   const ESTADO_M = { invitado: ['pend', 'Invitado'], en_grupo: ['ok', 'En el grupo'], rechazo: ['err', 'Rechazó'], sin_app: ['off', 'Sin app'], salio: ['err', 'Salió del grupo'] };
   // Compañeros en modo limitado: figuran en el reporte, pero no reciben invitación
   const esLimitado = su => (leer('inspectores') || []).some(i => i.su === su && i.limitado);
-  function avisosGrupo(a) { (a || []).forEach((m, i) => setTimeout(() => toast(m), i * 3600)); }
+  // Los avisos del servidor al armar el grupo quedan fijos en pantalla: el mensaje corto se pierde al abrirse WhatsApp
+  function avisosGrupo(a, op) {
+    (a || []).forEach((m, i) => setTimeout(() => toast(m), i * 3600));
+    (a || []).forEach(m => anotarNovedad(op, 'grupo-' + op + m, esc(m) + ' No se agregó a tu grupo de ' + NOMBRE_OP[op] + '.'));
+  }
   let sincronizando = null;
   // Si llega un pedido mientras ya se sincroniza (por ejemplo, un borrado), se repite al terminar
   // para que ese cambio también suba y no quede esperando a la próxima vez que se abra la app.
@@ -1946,7 +1950,7 @@
         const t = turno();
         if (t.grupoPendiente && t.inicio) {
           const r = await api('grupoAbrir', { token, miembros: t.inicio.personal, crono: t.inicio.crono || '' });
-          const tt = turno(); tt.grupoPendiente = false; guardarTurno(tt); guardar('ter_grupo', r.grupo); avisosGrupo(r.avisos);
+          const tt = turno(); tt.grupoPendiente = false; guardarTurno(tt); guardar('ter_grupo', r.grupo); avisosGrupo(r.avisos, 'ter');
         }
         const g0 = miGrupo();
         if (g0 && g0.miEstado === 'en_grupo') {
@@ -2822,7 +2826,7 @@
         const n = v.querySelector('#eNom').value.trim().replace(/\s+/g, ' '), su = v.querySelector('#eSU').value.replace(/\D/g, '');
         if (n || su) { if (!n || su.length !== 6) throw new Error('Para el inspector sin app escribe su nombre y los 6 dígitos de su código SU.'); lista.push({ su: 'SU' + su, nombre: n, sinApp: true }); }
         const r = await api('grupoMiembros', { token, miembros: lista });
-        guardar('ter_grupo', r.grupo); avisosGrupo(r.avisos);
+        guardar('ter_grupo', r.grupo); avisosGrupo(r.avisos, 'ter');
         const t = turno(); if (t.inicio) { t.inicio.personal = lista.map(x => { const o = { su: x.su, nombre: x.nombre }; if (x.sinApp || !ins.some(i => i.su === x.su)) o.sinApp = true; return o; }); guardarTurno(t); }
         v.remove(); toast('Personal actualizado.'); alTerminar();
       });
@@ -3048,6 +3052,7 @@
       v.querySelector('#sgOk').onclick = e => conCarga(e.currentTarget, async () => {
         if (!navigator.onLine) throw new Error('Necesitas señal para salir del grupo.');
         await api('grupoSalir', { token, apartado: ap === 'ceb' ? 'cebaf' : ap === 'can' ? 'cancas' : 'ter' });
+        olvidarGrupo(ap);
         if (ap === 'can') { const tt = canTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCan(tt); guardarCanGrupo(null); }
         else if (ap === 'ceb') { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(x => Object.assign({ resp: g.nombreResponsable }, x))); tt.aportes = []; guardarCeb(tt); guardarCebGrupo(null); } else { guardar('ter_grupo', null); const k = leer('pas_turno'); if (k) { delete k.rol; delete k.zona; guardar('pas_turno', k); } }
         v.remove(); toast('Saliste del grupo.'); ir(rutaOp(ap));
@@ -3059,7 +3064,7 @@
   let invitacionAbierta = false;
   function revisarInvitacion() {
     const g = miGrupo();
-    if (!g || g.miEstado !== 'invitado' || invitacionAbierta || document.querySelector('.velo')) return;
+    if (!g || g.miEstado !== 'invitado' || (operativoActivo() && operativoActivo() !== 'ter') || invitacionAbierta || document.querySelector('.velo')) return;
     invitacionAbierta = true;
     ventana('<div class="invit"><span class="ii">' + ico('usuarios', 36) + '</span><h3>Invitación a grupo operativo</h3><p><b>' + esc(g.nombreResponsable) + '</b> te agregó a su grupo operativo de Terminales hoy, ' + esc(g.fecha) + '.</p>' +
       '<p class="ayuda">Si aceptas, solo registrarás tus intervenciones. El responsable envía los reportes de inicio y término.</p>' +
@@ -3078,14 +3083,115 @@
   }
 
   // Las invitaciones de los tres operativos se buscan desde cualquier pantalla, no solo al entrar a su apartado.
-  // Quien ya está en un operativo solo actualiza el suyo: no puede aceptar otro hasta terminar.
+  // Quien ya está en otro operativo no ve la ventana: queda un aviso fijo que le dice qué hacer.
   let buscando = null;
   function buscarInvitaciones() {
     if (buscando) return buscando;
-    const op = operativoActivo(), toca = (o, f) => (!op || op === o) && puede(f);
-    return buscando = Promise.all([syncGrupo(), toca('ceb', 'internacional') ? syncCeb() : null, toca('can', 'transporte') ? syncCan() : null])
-      .then(() => { revisarInvitacion(); revisarInvitacionCeb(); revisarInvitacionCan(); }).catch(() => { }).finally(() => { buscando = null; });
+    return buscando = Promise.all([syncGrupo(), puede('internacional') ? syncCeb() : null, puede('transporte') ? syncCan() : null])
+      .then(() => { revisarInvitacion(); revisarInvitacionCeb(); revisarInvitacionCan(); pintarNovedades(); }).catch(() => { }).finally(() => { buscando = null; });
   }
+
+  // ---------- Novedades del grupo ----------
+  // Avisos fijos en Inicio y en el operativo, hasta que la persona los cierra o deja de hacer falta.
+  // Unos se guardan (alguien salió, el grupo terminó) y otros se calculan cada vez (recordatorio, cantidades tardías).
+  const OPS = {
+    ter: { grupo: () => miGrupo(), turno: () => turno(), ruta: 'terminales' },
+    ceb: { grupo: () => cebGrupo(), turno: () => cebTurno(), guarda: t => guardarCeb(t), sync: () => syncCeb(), total: q => totalCorte(q), ruta: 'cebaf', hora: 'ceb-hora' },
+    can: { grupo: () => canGrupo(), turno: () => canTurno(), guarda: t => guardarCan(t), sync: () => syncCan(), total: q => totalCorteCan(q), ruta: 'cancas', hora: 'can-hora' }
+  };
+  const claveCorte = c => c ? c.desde + '-' + c.hasta : '';
+  const novedades = () => { const n = leer('novedades') || {}; return { lista: (n.lista || []).filter(x => Date.now() - x.t < 30 * 3600000), vistas: n.vistas || [] }; };
+  function anotarNovedad(op, k, txt, ruta) {
+    const n = novedades(); if (n.lista.some(x => x.k === k)) return;
+    n.lista.push({ k, op, txt, ruta: ruta || '', t: Date.now() }); guardar('novedades', n);
+  }
+  function cerrarNovedad(k) { const n = novedades(); n.lista = n.lista.filter(x => x.k !== k); n.vistas = n.vistas.filter(x => x !== k).concat(k).slice(-60); guardar('novedades', n); }
+  const olvidarGrupo = op => { const p = leer('nov_prev') || {}; delete p[op]; guardar('nov_prev', p); };
+  // El recordatorio vale para el corte en que llegó. Si el responsable ya pasó al siguiente, no se repite.
+  function recordarVigente(op, g, yo) {
+    const r = leer('nov_rec') || {}, id = g.id + yo.recordar;
+    if (!r[op] || r[op].id !== id) { r[op] = { id, corte: claveCorte(g.corte) }; guardar('nov_rec', r); }
+    return r[op].corte === claveCorte(g.corte);
+  }
+  // Si el responsable pasa al siguiente corte mientras el inspector llena el anterior, lo escrito se aparta para poder enviarlo
+  function apartarBorrador(op, g) {
+    const O = OPS[op], a = O.grupo(); if (!a || a.miEstado !== 'en_grupo' || !g || g.id !== a.id || !g.corte) return;
+    const t = O.turno(), b = t.aporteBorrador; if (!b || !b.desde || claveCorte(b) === claveCorte(g.corte)) return;
+    const env = (t.aportes || []).find(x => claveCorte(x) === claveCorte(b));
+    const igual = env && JSON.stringify(env.q) === JSON.stringify(b.q);
+    if (O.total(b.q || {}) && !igual) t.sinEnviar = (t.sinEnviar || []).filter(x => claveCorte(x) !== claveCorte(b)).concat({ desde: b.desde, hasta: b.hasta, q: b.q });
+    t.aporteBorrador = null; O.guarda(t);
+  }
+  // Compara el grupo con lo último visto: quién rechazó o salió, y si el propio grupo terminó
+  function revisarCambios() {
+    if (limitado()) return guardar('nov_prev', null);
+    const p = leer('nov_prev') || {}, antes = JSON.stringify(p);
+    Object.keys(OPS).forEach(op => {
+      const g = OPS[op].grupo(), a = p[op];
+      if (a && a.mio === 'en_grupo' && (!g || g.id !== a.id) && (op !== 'ter' || a.fecha === hoyTxt()) && Date.now() - a.t < 29 * 3600000)
+        anotarNovedad(op, 'fin-' + a.id, 'Ya no estás en el grupo de <b>' + esc(a.resp) + '</b> en ' + NOMBRE_OP[op] + ': terminó o te retiraron. Desde ahora trabajas con tus propios reportes.');
+      if (g && g.soyResponsable && a && a.id === g.id) (g.miembros || []).forEach(m => {
+        if (m.estado === a.gente[m.su] || (m.estado !== 'rechazo' && m.estado !== 'salio')) return;
+        anotarNovedad(op, m.estado + g.id + m.su + Date.now(), '<b>' + esc(m.nombre) + '</b> ' + (m.estado === 'salio' ? 'salió de tu grupo' : 'rechazó la invitación a tu grupo') + ' de ' + NOMBRE_OP[op] + '.');
+      });
+      if (!g) delete p[op];
+      else p[op] = { id: g.id, mio: g.miEstado, resp: g.nombreResponsable, fecha: g.fecha, t: a && a.id === g.id ? a.t : Date.now(), gente: (g.miembros || []).reduce((o, m) => { o[m.su] = m.estado; return o; }, {}) };
+    });
+    if (JSON.stringify(p) !== antes) guardar('nov_prev', p);
+  }
+  function novedadesVivas(ruta) {
+    const l = [], activo = operativoActivo();
+    Object.keys(OPS).forEach(op => {
+      const O = OPS[op], g = O.grupo(), t = O.turno(), dentro = apartadoDe(ruta) === op;
+      if (g && g.miEstado === 'invitado' && activo && activo !== op)
+        l.push({ k: 'inv-' + g.id, txt: '<b>' + esc(g.nombreResponsable) + '</b> te invitó a su grupo de ' + NOMBRE_OP[op] + '. Para aceptar, primero termina tu operativo de ' + NOMBRE_OP[activo] + ' o sal de él.', ruta: rutaOp(activo), boton: 'Ver ' + NOMBRE_OP[activo] });
+      if (g && g.miEstado === 'en_grupo' && !dentro) {
+        const yo = (g.miembros || []).find(m => m.su === usuario.su) || {};
+        if (yo.recordar && op === 'ter') {
+          const v = vivos(t.vehiculos), n = Math.max(v.filter(x => !x.enviado).length, v.filter(x => !x.sync).length, yo.pendientes || 0);
+          if (n) l.push({ k: 'rec-' + g.id + yo.recordar, txt: '<b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus intervenciones pendientes: ' + n + '.', ruta: O.ruta, boton: 'Ir a Terminales' });
+        } else if (yo.recordar && g.corte && recordarVigente(op, g, yo) && !(t.aportes || []).some(x => claveCorte(x) === claveCorte(g.corte) && x.sync))
+          l.push({ k: 'rec-' + g.id + yo.recordar, txt: '<b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(g.corte.desde) + ' a ' + esc(g.corte.hasta) + ' horas.', ruta: O.ruta, boton: 'Llenar mis cantidades' });
+      }
+      if (op !== 'ter' && g && g.miEstado === 'en_grupo') (t.sinEnviar || []).forEach(x => l.push({ k: 'sin-' + g.id + claveCorte(x), op, enviar: x,
+        txt: 'No llegaste a enviar tus cantidades del corte de ' + esc(x.desde) + ' a ' + esc(x.hasta) + ' horas (total ' + p2(O.total(x.q)) + ').', boton: 'Enviarlas ahora' }));
+      if (op !== 'ter' && g && g.soyResponsable) (t.horas || []).forEach((h, i) => (h.aportes ? g.aportes || [] : []).filter(a => a.su !== usuario.su && claveCorte(a) === claveCorte(h)).forEach(a => {
+        const ya = h.aportes.find(x => x.su === a.su), n = O.total(a.q); if (ya ? JSON.stringify(ya.q) === JSON.stringify(a.q) : !n) return;
+        const ult = i === t.horas.length - 1 && !(t.partes || []).length;
+        l.push({ k: 'tarde-' + g.id + claveCorte(h) + a.su + JSON.stringify(a.q), txt: '<b>' + esc(a.nombre) + '</b> ' + (ya ? 'corrigió sus cantidades' : 'envió sus cantidades') + ' del corte de ' + esc(h.desde) + ' a ' + esc(h.hasta) + ' horas después de tu reporte. Su total es ' + p2(n) + (ya ? ' y en tu reporte figura ' + p2(O.total(ya.q)) : ' y no está sumado') + '.' +
+          (ult ? ' Para sumarlo, usa «Deshacer» en Reporte por hora y envíalo de nuevo.' : ''), ruta: ult ? O.hora : '', boton: 'Ir a Reporte por hora' });
+      }));
+    });
+    return l;
+  }
+  function pintarNovedades() {
+    if (!token || !usuario || usuario.estado !== 'habilitado') return;
+    revisarCambios();
+    const ruta = location.hash.slice(1), main = document.querySelector('main'), hay = document.querySelector('.novedades');
+    const n = novedades(), l = main && /^(inicio|terminales|cebaf|cancas|ceb-hora|can-hora|ter-grupo)$/.test(ruta) ? n.lista.concat(novedadesVivas(ruta)).filter(x => n.vistas.indexOf(x.k) < 0) : [];
+    const firma = JSON.stringify(l);
+    if (hay && hay.dataset.firma === firma) return;
+    if (hay) hay.remove(); if (!l.length) return;
+    const d = document.createElement('div'); d.className = 'novedades'; d.dataset.firma = firma; d.setAttribute('role', 'status');
+    d.innerHTML = l.map((x, i) => '<div class="aviso pend">' + ico('campana', 20) + '<span>' + x.txt + (x.boton && (x.ruta || x.enviar) && x.ruta !== ruta ? '<button type="button" class="nov-ir" data-n="' + i + '">' + esc(x.boton) + '</button>' : '') + '</span><button type="button" class="nov-x" data-x="' + i + '" aria-label="Cerrar aviso">' + ico('cerrar', 20) + '</button></div>').join('');
+    d.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
+      const x = l[+b.dataset.x]; cerrarNovedad(x.k);
+      if (x.enviar) quitarSinEnviar(x);
+      pintarNovedades();
+    });
+    d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+      const x = l[+b.dataset.n]; if (!x.enviar) return ir(x.ruta);
+      conCarga(b, async () => {
+        const O = OPS[x.op], t = O.turno(), c = x.enviar;
+        t.aportes = (t.aportes || []).filter(a => claveCorte(a) !== claveCorte(c)).concat({ desde: c.desde, hasta: c.hasta, q: c.q, sync: false, env: Date.now() }); O.guarda(t); quitarSinEnviar(x);
+        await O.sync(); const ok = (O.turno().aportes || []).find(a => claveCorte(a) === claveCorte(c));
+        toast(ok && ok.sync ? 'Tus cantidades llegaron al responsable.' : 'Guardado. Se enviará cuando tengas señal.'); pintarNovedades();
+      });
+    });
+    main.prepend(d);
+  }
+  function quitarSinEnviar(x) { const O = OPS[x.op], t = O.turno(); t.sinEnviar = (t.sinEnviar || []).filter(a => claveCorte(a) !== claveCorte(x.enviar)); O.guarda(t); }
+  setInterval(() => { try { pintarNovedades(); } catch (e) { console.error(e); } }, 3000);
 
   // ---------- Reporte inicial en 4 pasos ----------
   V['ter-inicio'] = function (paso) {
@@ -3450,7 +3556,7 @@
   // El responsable fija el rango del corte; cada inspector del grupo llena sus cantidades y las envía a la app
   // del responsable, que suma todo y envía el reporte por WhatsApp.
   const cebGrupo = () => { const x = leer('ceb_grupo'); return x && x.g && Date.now() - x.t < 30 * 3600000 ? x.g : null; };
-  const guardarCebGrupo = g => guardar('ceb_grupo', g ? { g, t: (leer('ceb_grupo') || {}).t || Date.now() } : null);
+  const guardarCebGrupo = g => { apartarBorrador('ceb', g); guardar('ceb_grupo', g ? { g, t: (leer('ceb_grupo') || {}).t || Date.now() } : null); };
   const cebMiembro = () => { const g = cebGrupo(); return g && !g.soyResponsable && (g.miEstado === 'en_grupo' || g.miEstado === 'invitado') ? g : null; };
   const telDe = su => ((leer('inspectores') || []).find(i => i.su === su) || {}).telefono;
   const aportesDe = (g, desde, hasta) => ((g && g.aportes) || []).filter(a => a.desde === desde && a.hasta === hasta && a.su !== usuario.su);
@@ -3470,7 +3576,7 @@
         let t = cebTurno();
         if (t.grupoPendiente && t.inicio) {
           const r = await api('grupoAbrir', { token, apartado: 'cebaf', miembros: t.inicio.personal.map(x => ({ su: x.su, nombre: x.nombre })) });
-          const tt = cebTurno(); tt.grupoPendiente = false; guardarCeb(tt); guardarCebGrupo(r.grupo); avisosGrupo(r.avisos);
+          const tt = cebTurno(); tt.grupoPendiente = false; guardarCeb(tt); guardarCebGrupo(r.grupo); avisosGrupo(r.avisos, 'ceb');
         }
         const g0 = cebGrupo(); t = cebTurno();
         const pend = (t.aportes || []).filter(a => !a.sync);
@@ -3495,7 +3601,7 @@
   let invCebAbierta = false;
   function revisarInvitacionCeb() {
     const g = cebGrupo();
-    if (!g || g.miEstado !== 'invitado' || invCebAbierta || document.querySelector('.velo')) return;
+    if (!g || g.miEstado !== 'invitado' || (operativoActivo() && operativoActivo() !== 'ceb') || invCebAbierta || document.querySelector('.velo')) return;
     invCebAbierta = true;
     ventana('<div class="invit"><span class="ii">' + ico('usuarios', 36) + '</span><h3>Invitación a grupo operativo</h3><p><b>' + esc(g.nombreResponsable) + '</b> te agregó a su grupo operativo de CEBAF.</p>' +
       '<p class="ayuda">Si aceptas, en cada corte solo llenarás tus cantidades y se las enviarás. El responsable suma todo y envía los reportes por WhatsApp.</p>' +
@@ -3528,7 +3634,7 @@
     const enGrupo = g.miEstado !== 'invitado', arriba = enGrupo && (!c || !!(mio && mio.sync));
     app.innerHTML = top('CEBAF · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'internacional', arriba ? { cls: 'montado' } : null) + '<main' + (c && enGrupo ? ' class="con-pie"' : '') + '>' + (arriba ? tarjetaProgreso('ceb') : '') +
       (cambioFrec ? '<div class="aviso info recordar" id="mFrec">' + ico('reloj', 22) + '<span>' + esc(g.nombreResponsable) + ' cambió la frecuencia: ahora el reporte es <b>' + frecTxt(g.frec) + '</b>. Toca para cerrar.</span></div>' : '') +
-      (yo.recordar && c && !(mio && mio.sync) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
+      (yo.recordar && c && !(mio && mio.sync) && recordarVigente('ceb', g, yo) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
       (g.miEstado === 'invitado' ? vacio('usuarios', 'Invitación pendiente', 'Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.', '', '<button class="btn" id="mInv">Ver invitación</button>') + '</main>' + nav('inicio') :
       (!c ? '<section class="card vacio"><span class="vi redonda">' + ico('reloj', 34) + '</span><h2>Esperando el rango del corte</h2><p>Cuando el responsable fije el rango, aquí llenarás tus cantidades.</p><button class="btn" id="mAct">' + ico('actualizar', 20) + 'Actualizar</button></section>' :
         '<div class="total-azul vivo"><div><b>Corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas</b><small>Frecuencia: ' + frecTxt(g.frec || 60) + '</small><small>' + (mio ? (mio.sync ? 'Ya enviado al responsable · puedes corregirlo' : 'Guardado · se envía al tener señal') : 'Llena tus cantidades de este rango') + '</small></div><span id="mTot">00</span></div>' +
@@ -4120,7 +4226,7 @@
   // El responsable fija el rango del corte; cada inspector del grupo llena sus cantidades y las envía a la app
   // del responsable, que suma todo y envía el reporte por WhatsApp.
   const canGrupo = () => { const x = leer('can_grupo'); return x && x.g && Date.now() - x.t < 30 * 3600000 ? x.g : null; };
-  const guardarCanGrupo = g => guardar('can_grupo', g ? { g, t: (leer('can_grupo') || {}).t || Date.now() } : null);
+  const guardarCanGrupo = g => { apartarBorrador('can', g); guardar('can_grupo', g ? { g, t: (leer('can_grupo') || {}).t || Date.now() } : null); };
   const canMiembro = () => { const g = canGrupo(); return g && !g.soyResponsable && (g.miEstado === 'en_grupo' || g.miEstado === 'invitado') ? g : null; };
   let canSync = null, canOtraVez = false;
   function syncCan() {
@@ -4131,7 +4237,7 @@
         let t = canTurno();
         if (t.grupoPendiente && t.inicio) {
           const r = await api('grupoAbrir', { token, apartado: 'cancas', miembros: t.inicio.personal.map(x => ({ su: x.su, nombre: x.nombre })) });
-          const tt = canTurno(); tt.grupoPendiente = false; guardarCan(tt); guardarCanGrupo(r.grupo); avisosGrupo(r.avisos);
+          const tt = canTurno(); tt.grupoPendiente = false; guardarCan(tt); guardarCanGrupo(r.grupo); avisosGrupo(r.avisos, 'can');
         }
         const g0 = canGrupo(); t = canTurno();
         const pend = (t.aportes || []).filter(a => !a.sync);
@@ -4156,7 +4262,7 @@
   let invCanAbierta = false;
   function revisarInvitacionCan() {
     const g = canGrupo();
-    if (!g || g.miEstado !== 'invitado' || invCanAbierta || document.querySelector('.velo')) return;
+    if (!g || g.miEstado !== 'invitado' || (operativoActivo() && operativoActivo() !== 'can') || invCanAbierta || document.querySelector('.velo')) return;
     invCanAbierta = true;
     ventana('<div class="invit"><span class="ii">' + ico('usuarios', 36) + '</span><h3>Invitación a grupo operativo</h3><p><b>' + esc(g.nombreResponsable) + '</b> te agregó a su grupo operativo de Cancas.</p>' +
       '<p class="ayuda">Si aceptas, en cada corte solo llenarás tus cantidades y se las enviarás. El responsable suma todo y envía los reportes por WhatsApp.</p>' +
@@ -4187,7 +4293,7 @@
     const enGrupo = g.miEstado !== 'invitado', arriba = enGrupo && (!c || !!(mio && mio.sync));
     app.innerHTML = top('Cancas · Grupo operativo', 'Responsable: ' + g.nombreResponsable, 'internacional', arriba ? { cls: 'montado' } : null) + '<main' + (c && enGrupo ? ' class="con-pie"' : '') + '>' + (arriba ? tarjetaProgreso('can') : '') +
       (cambioFrec ? '<div class="aviso info recordar" id="mFrec">' + ico('reloj', 22) + '<span>' + esc(g.nombreResponsable) + ' cambió la frecuencia: ahora el reporte es <b>' + frecTxt(g.frec) + '</b>. Toca para cerrar.</span></div>' : '') +
-      (yo.recordar && c && !(mio && mio.sync) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
+      (yo.recordar && c && !(mio && mio.sync) && recordarVigente('can', g, yo) ? '<div class="aviso pend recordar">' + ico('campana', 22) + '<span><b>' + esc(g.nombreResponsable) + '</b> te recuerda enviar tus cantidades del corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas.</span></div>' : '') +
       (g.miEstado === 'invitado' ? vacio('usuarios', 'Invitación pendiente', 'Tienes una invitación al grupo de <b>' + esc(g.nombreResponsable) + '</b>.', '', '<button class="btn" id="mInv">Ver invitación</button>') + '</main>' + nav('inicio') :
       (!c ? '<section class="card vacio"><span class="vi redonda">' + ico('reloj', 34) + '</span><h2>Esperando el rango del corte</h2><p>Cuando el responsable fije el rango, aquí llenarás tus cantidades.</p><button class="btn" id="mAct">' + ico('actualizar', 20) + 'Actualizar</button></section>' :
         '<div class="total-azul vivo"><div><b>Corte de ' + esc(c.desde) + ' a ' + esc(c.hasta) + ' horas</b><small>Frecuencia: ' + frecTxt(g.frec || 60) + '</small><small>' + (mio ? (mio.sync ? 'Ya enviado al responsable · puedes corregirlo' : 'Guardado · se envía al tener señal') : 'Llena tus cantidades de este rango') + '</small></div><span id="mTot">00</span></div>' +
@@ -4663,7 +4769,7 @@
     V[ruta](param);
     clima();
     entrar(sentido);
-    try { avisoCorte(); avisoCorteCan(); } catch (e) { }
+    try { avisoCorte(); avisoCorteCan(); pintarNovedades(); } catch (e) { }
     if (token && usuario && usuario.estado === 'habilitado' && Date.now() - ultimoSync > 60000) { ultimoSync = Date.now(); buscarInvitaciones(); }
   }
   async function salir() {
