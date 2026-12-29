@@ -3454,6 +3454,13 @@
   const cebMiembro = () => { const g = cebGrupo(); return g && !g.soyResponsable && (g.miEstado === 'en_grupo' || g.miEstado === 'invitado') ? g : null; };
   const telDe = su => ((leer('inspectores') || []).find(i => i.su === su) || {}).telefono;
   const aportesDe = (g, desde, hasta) => ((g && g.aportes) || []).filter(a => a.desde === desde && a.hasta === hasta && a.su !== usuario.su);
+  // El responsable manda a su grupo el rango del corte que toca, sin tener que abrir "Reporte por hora"
+  async function mandarRango(accion, g, t) {
+    if (!g || !g.soyResponsable || !t.inicio || !t.inicioEnviado || (t.partes || []).length || !libre('hora')) return g;
+    const s = corteSiguiente(t), frec = frecDe(t);
+    if (!/^\d{2}:\d{2}$/.test(s.desde) || !/^\d{2}:\d{2}$/.test(s.hasta) || (g.corte && g.corte.desde === s.desde && g.corte.hasta === s.hasta && g.frec === frec)) return g;
+    try { return (await api(accion, { token, desde: s.desde, hasta: s.hasta, frec })).grupo || g; } catch (e) { return g; }
+  }
   let cebSync = null, cebOtraVez = false;
   function syncCeb() {
     if (!navigator.onLine || !CFG.API_URL || !token || !usuario || usuario.estado !== 'habilitado' || limitado()) return Promise.resolve(cebGrupo());
@@ -3476,8 +3483,9 @@
         // El grupo terminó: el inspector vuelve a trabajar solo
         if (!r.grupo && g0 && !g0.soyResponsable) { const tt = cebTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(a => Object.assign({ resp: g0.nombreResponsable }, a))); tt.aportes = []; guardarCeb(tt); }
         if (!r.grupo && g0 && g0.soyResponsable && t.grupoPendiente) return g0;
-        guardarCebGrupo(r.grupo);
-        return r.grupo;
+        const gr = await mandarRango('cebRango', r.grupo, cebTurno());
+        guardarCebGrupo(gr);
+        return gr;
       } catch (e) { return cebGrupo(); } finally { cebSync = null; }
     })();
     return cebSync;
@@ -4136,8 +4144,9 @@
         // El grupo terminó: el inspector vuelve a trabajar solo
         if (!r.grupo && g0 && !g0.soyResponsable) { const tt = canTurno(); tt.misCortes = (tt.misCortes || []).concat((tt.aportes || []).map(a => Object.assign({ resp: g0.nombreResponsable }, a))); tt.aportes = []; guardarCan(tt); }
         if (!r.grupo && g0 && g0.soyResponsable && t.grupoPendiente) return g0;
-        guardarCanGrupo(r.grupo);
-        return r.grupo;
+        const gr = await mandarRango('canRango', r.grupo, canTurno());
+        guardarCanGrupo(gr);
+        return gr;
       } catch (e) { return canGrupo(); } finally { canSync = null; }
     })();
     return canSync;
