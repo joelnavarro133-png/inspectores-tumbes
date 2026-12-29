@@ -551,3 +551,6 @@ main .card > .fv > div { flex: 1; min-width: 0; } main .card > .fv b { display: 
 .lo.bl { background: rgba(255,255,255,.7); box-shadow: none; } .lo.bl b, .lo.bl .fl { color: var(--muted); } .lo.bl .ci { background: var(--linea); color: var(--muted); }
 .lo.aq { background: var(--accion); color: #fff; box-shadow: 0 6px 18px rgba(29,78,216,.25); } .lo.aq small, .lo.aq .fl { color: #fff; } .lo.aq .ci { background: rgba(255,255,255,.2); color: #fff; }
 @media (max-width: 359px) { .red-f { gap: 6px; } .lim { padding: 4px 8px; } .lim svg { display: none; } .lo:not(.ancho):not(.fin) { padding: 12px; } .lo:not(.fin) b { font-size: 15px; } .lo.fin:not(.ancho) { flex-direction: column; align-items: flex-start; } }
+.novedades .aviso { align-items: flex-start; } .top.montado + main > .novedades { position: relative; margin-top: -24px; } .novedades + .i-tit { margin-top: 18px; }
+.nov-ir { display: block; margin-top: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--ambar); color: #fff; font: inherit; font-weight: 700; }
+.nov-x { flex: none; width: 44px; height: 44px; margin: -12px -14px -12px -6px; border: 0; background: none; display: grid; place-items: center; } .aviso .nov-x svg { color: var(--tinta); margin: 0; }
