@@ -1082,11 +1082,12 @@
   const enHorario = () => location.hash.startsWith('#horario');
   function hMarca() {
     let m = document.getElementById('hMarca'); if (!enHorario() || !usuario) { if (m) m.remove(); return; }
-    if (!m) { m = document.createElement('div'); m.id = 'hMarca'; m.className = 'mh-marca'; m.setAttribute('aria-hidden', 'true'); document.body.appendChild(m); mover(m, [{ opacity: 0 }, { opacity: 1 }], 600); }
-    const d = new Date(), n = usuario.nombres.split(' ')[0] + ' ' + usuario.apellidos.split(' ')[0] + ', ' + usuario.su, f = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-    if (m.dataset.t === n + f) return; m.dataset.t = n + f;
-    const x = s => esc(s), svg = '<svg xmlns="http://www.w3.org/2000/svg" width="230" height="150"><g transform="rotate(-24 115 75)" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#14294A" fill-opacity=".16"><text x="115" y="70">' + x(n) + '</text><text x="115" y="88">' + f + '</text></g></svg>';
-    m.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+    if (!m) { m = document.createElement('div'); m.id = 'hMarca'; m.className = 'mh-marca'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = '<div></div>'; document.body.appendChild(m); mover(m, [{ opacity: 0 }, { opacity: 1 }], 500); }
+    const d = new Date(), t = usuario.nombres.split(' ')[0] + ' ' + usuario.apellidos.split(' ')[0] + ' · ' + usuario.su + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' · ';
+    if (m.dataset.t === t) return; m.dataset.t = t;
+    // Trama de texto fino en ondas: el ancho del mosaico es el de una repetición, así se mueve sin cortes
+    const w = Math.round(t.length * 6.2), q = w / 4, fila = (y, k, a) => '<path id="p' + k + '" fill="none" d="M' + -w + ' ' + y + 'q' + q + ' ' + a + ' ' + w / 2 + ' 0' + ('t' + w / 2 + ' 0').repeat(5) + '"/><text font-family="sans-serif" font-size="11.5" font-weight="500" fill="#1E3A8A" fill-opacity=".19" xml:space="preserve"><textPath href="#p' + k + '" textLength="' + w * 3 + '">' + esc(t).repeat(3) + '</textPath></text>';
+    const c = m.firstChild; c.style.setProperty('--w', w + 'px'); c.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="84">' + fila(22, 0, 14) + fila(64, 1, -14) + '</svg>') + '")';
   }
   function hTapa() {
     if (!enHorario() || document.getElementById('hTapa')) return;
