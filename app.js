@@ -143,7 +143,7 @@
   function entrarComo(t, u) {
     const recargar = cambiarDueno(u.su); setSesion(t, u);
     if (!recargar) return ir(destino());
-    location.hash = destino(); location.reload();
+    ATRAS.recargar('#' + destino());
   }
   const setSesion = (t, u) => { if (!t) guardar('fotos', null); else if (t === token) guardar('dueno', u.su); u = conNombres(u); token = t; usuario = u; guardar('token', t); guardar('usuario', u); if (limitado()) ['ter_grupo', 'ceb_grupo', 'can_grupo'].forEach(k => guardar(k, null)); };
 
@@ -271,7 +271,9 @@
   // Cantidad con − y + que también se puede escribir (los botones los atiende el documento)
   const cantidad = (id, etq, v) => '<div class="paso-n"><span>' + etq + '</span><div class="pn"><button type="button" data-pm="' + id + '" data-d="-1" aria-label="Menos ' + etq + '">−</button><input id="' + id + '" type="number" min="0" inputmode="numeric" class="' + (v ? '' : 'cero') + '" value="' + (v || 0) + '" aria-label="' + etq + '"><button type="button" data-pm="' + id + '" data-d="1" aria-label="Más ' + etq + '">+</button></div></div>';
   const nombreCompleto = u => (u.nombres + ' ' + u.apellidos).trim();
-  const ir = r => { if (location.hash === '#' + r) render(); else location.hash = r; };
+  // El recorrido de pantallas y el botón de atrás del teléfono están en atras.js
+  const ATRAS = window.IAAtras; ATRAS.avisar = t => toast(t);
+  const ir = (r, modo) => { if (location.hash === '#' + r) render(); else ATRAS.ir('#' + r, modo); };
 
   function cuandoListo(fn) { setTimeout(fn, 0); }
   function campoErr(id, msg) {
@@ -799,10 +801,10 @@
   // Pantalla completa oscura; el botón Atrás del celular la cierra sin salir de la pantalla
   function pantallaFoto(html, etiqueta) {
     const v = document.createElement('div'), foco = document.activeElement; v.className = 'foto-full'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', etiqueta); v.innerHTML = html;
-    const quitar = () => { removeEventListener('popstate', quitar); removeEventListener('hashchange', quitar); document.removeEventListener('keydown', tecla); v.remove(); if (foco && foco.isConnected) foco.focus({ preventScroll: true }); };
+    const quitar = () => { removeEventListener('hashchange', quitar); document.removeEventListener('keydown', tecla); v.remove(); if (foco && foco.isConnected) foco.focus({ preventScroll: true }); };
     const tecla = e => { if (e.key === 'Escape') v.cerrar(); };
-    v.cerrar = () => { if (!v.isConnected) return; quitar(); if (history.state && history.state.foto) history.back(); };
-    history.pushState({ foto: 1 }, ''); addEventListener('popstate', quitar); addEventListener('hashchange', quitar); document.addEventListener('keydown', tecla);
+    v.cerrar = () => { if (!v.isConnected) return; quitar(); };
+    addEventListener('hashchange', quitar); document.addEventListener('keydown', tecla);
     document.body.appendChild(v); v.querySelector('[data-x]').onclick = v.cerrar; v.querySelector('[data-x]').focus(); mover(v, [{ opacity: 0 }, { opacity: 1 }], 160);
     return v;
   }
@@ -1465,7 +1467,7 @@
         if (elegida) return; elegida = true; const k = b.dataset.pest; l.forEach(x => x.classList.toggle('on', x === b));
         setTimeout(() => {
           v.remove(); if (k === admPest || !document.getElementById('admSel')) return;
-          admPest = k; if (cr.paso === 'listo') cr = { paso: '' }; history.replaceState(null, '', '#admin/' + admPest); pintarAdmin(); scrollTo(0, 0);
+          admPest = k; if (cr.paso === 'listo') cr = { paso: '' }; ATRAS.renombrar('#admin/' + admPest); pintarAdmin(); scrollTo(0, 0);
           mover(app.querySelector('.adm-sel b'), [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 280);
           mover(app.querySelector('.adm-sel .ci svg'), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], 280);
           mover(app.querySelector('main'), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 240);
@@ -2209,7 +2211,7 @@
   V['ter-vehiculo'] = function (id) {
     if (id) { const d = cargarVehiculo(id); if (!d) return ir('ter-vehiculos'); setBorrador(d); return ir(d.modo === 'manual' ? 'ter-manual' : 'ter-revisar'); }
     bajarBases();
-    if (!libre('foto')) { setBorrador(borradorNuevo({})); return location.replace('#ter-manual'); }
+    if (!libre('foto')) { setBorrador(borradorNuevo({})); return ATRAS.cambiar('#ter-manual'); }
     const t = turno(), n = vivos(t.vehiculos).length + 1;
     const aNom = borradorV && borradorV.nuevo && borradorV.aNombre ? borradorV.aNombre : null;
     const opcion = (idb, cls, icono, titulo, sub) => '<button type="button" id="' + idb + '" class="opcion ' + cls + '">' + cuadro(icono, cls === 'gris' ? 'gris' : '', cls === 'llena' ? 32 : 24) + '<span class="ot"><b>' + titulo + '</b><small>' + sub + '</small></span>' + ico('flecha', 24) + '</button>';
@@ -2495,9 +2497,9 @@
       (parteAct ? '<div class="filtros partes">' + [1, 2, 3].map(i => '<button data-parte="' + i + '" class="' + (parteAct === i ? 'on' : '') + (t.partes.indexOf(i) >= 0 ? ' ya' : '') + '">Parte ' + i + (t.partes.indexOf(i) >= 0 ? ' ✓' : '') + '</button>').join('') + '</div>' : '') +
       (texto ? '<div class="burbuja">' + wsp(texto) + '<span class="hora-b">' + horaTxt() + ico('doblecheck', 16) + '</span></div><button class="link centro liso" id="bCopiar">' + ico('copiar', 20) + 'Copiar texto</button>' : vacio('reporte', '', esc(nota))) +
       '</main>' + (enviar ? pie('<button class="btn ok" id="bWsp">' + ico('enviar', 20) + 'Enviar por WhatsApp</button>') : '');
-    const back = app.querySelector('[data-ir="BACK"]'); if (back) { back.removeAttribute('data-ir'); back.onclick = () => history.back(); }
-    app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { location.replace('#ter-vista/' + (b.dataset.tab === 'termino' ? 'termino-1' : b.dataset.tab)); });
-    app.querySelectorAll('[data-parte]').forEach(b => b.onclick = () => location.replace('#ter-vista/termino-' + b.dataset.parte));
+    const back = app.querySelector('[data-ir="BACK"]'); if (back) { back.removeAttribute('data-ir'); back.onclick = () => ATRAS.volver('#terminales'); }
+    app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ATRAS.cambiar('#ter-vista/' + (b.dataset.tab === 'termino' ? 'termino-1' : b.dataset.tab)); });
+    app.querySelectorAll('[data-parte]').forEach(b => b.onclick = () => ATRAS.cambiar('#ter-vista/termino-' + b.dataset.parte));
     if (texto) document.getElementById('bCopiar').onclick = () => copiarTexto(texto);
     if (enviar) document.getElementById('bWsp').onclick = e => conCarga(e.currentTarget, async () => { await enviar(); });
   };
@@ -4795,7 +4797,8 @@
   }
   let pendienteAdmin = null, ultimoSync = 0;
   const PUBLICAS = ['ingreso', 'registro', 'confirma'];
-  function render() {
+  function render() { ATRAS.dibujar(dibujar); }
+  function dibujar() {
     const [ruta, param] = (location.hash.slice(1) || '').split('/');
     if (ruta === 'admin' && param && (!token || !usuario)) pendienteAdmin = 'admin/' + param;
     if (!token || !usuario) {
@@ -4832,11 +4835,11 @@
       await Promise.race([api('salir', { token: t }).catch(() => {}), espera(3000)]);
     }
     setSesion(null, null); cambiarDueno(null); guardar('hor_fcm', null);
-    location.hash = 'ingreso'; location.reload();
+    ATRAS.recargar('#ingreso');
   }
 
   document.addEventListener('input', e => { const c = e.target.closest('.campo'); if (c && c.classList.contains('err') && e.target.id) campoErr(e.target.id, ''); });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir); } });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { e.preventDefault(); ir(b.dataset.ir, b.matches('.back, .volver') ? 'sube' : ''); } });
   const red = () => document.querySelectorAll('[data-red]').forEach(p => { p.innerHTML = redHTML(); p.classList.toggle('off', !navigator.onLine); });
   addEventListener('online', () => { red(); refrescar(); subirHistorial(); subirPasajes(); });
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (location.hash === '#inicio' && diaInicio !== hoyTxt()) render(); } if (document.visibilityState === 'visible' && token && usuario && usuario.estado === 'habilitado') { if (Date.now() - ultimoYo > 600000) refrescar(); else buscarInvitaciones(); } }); addEventListener('offline', red);
