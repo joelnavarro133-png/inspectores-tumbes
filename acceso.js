@@ -2,7 +2,7 @@
 // Los días, las fechas, las funciones de cada modo y los datos del responsable salen de lo que configura el administrador.
 // Si cambias estos textos, sube TERMINOS_VERSION en el servidor para que la app vuelva a pedir la aceptación.
 window.IA_ACCESO = (function () {
-  const PASAJES = false; // true solo cuando la función de pasajes esté publicada
+  const PASAJES = true;
   const NOMBRES = { foto: 'la lectura de actas en foto o PDF', veh: 'el reporte por vehículo', form: 'el formulario de Google ya lleno', hora: 'los reportes por hora', horas: 'las horas programadas', charla: 'la charla diaria', crono: 'el cronograma de terminales' };
   if (PASAJES) NOMBRES.pasajes = 'el cálculo de pasajes de Terminales';
   const unir = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l.join('');
