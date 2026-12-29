@@ -1374,7 +1374,7 @@
   const ESTADO_U = { habilitado: ['ok', 'Activo'], pendiente: ['pend', 'Pendiente'], deshabilitado: ['err', 'Deshabilitado'] };
   V.admin = async function (param) {
     if (usuario.rol !== 'administrador') return ir('inicio');
-    if (param && ['usuarios', 'accesos', 'funciones', 'inspectores', 'empresas', 'horarios', 'cronograma', 'charlas', 'rutas', 'historial'].indexOf(param) >= 0) { admPest = param; param = null; }
+    if (param && ['usuarios', 'accesos', 'funciones', 'inspectores', 'empresas', 'horarios', 'cronograma', 'charlas', 'rutas', 'historial', 'registro'].indexOf(param) >= 0) { admPest = param; param = null; }
     if (param) admPest = 'usuarios';
     if (!ADM) pintarAdmin(null, true);
     try { ADM = await api('adminDatos', { token }); }
@@ -1449,8 +1449,8 @@
     });
   }
   // ---------- Panel: botón Cambiar. Una opción sin grupo en ADM_GRUPOS sale al final, en Otros ----------
-  const ADM_OP = { usuarios: 'persona_mas', inspectores: 'credencial', accesos: 'llave', funciones: 'lista_ok', horarios: 'calendario', cronograma: 'bus', charlas: 'chat', empresas: 'terminales', rutas: 'ruta', historial: 'historial' };
-  const ADM_GRUPOS = [['Personal', ['usuarios', 'inspectores', 'accesos', 'funciones']], ['Programación', ['horarios', 'cronograma', 'charlas']], ['Registros', ['empresas', 'rutas', 'historial']]];
+  const ADM_OP = { usuarios: 'persona_mas', inspectores: 'credencial', accesos: 'llave', funciones: 'lista_ok', horarios: 'calendario', cronograma: 'bus', charlas: 'chat', empresas: 'terminales', rutas: 'ruta', historial: 'historial', registro: 'escudo' };
+  const ADM_GRUPOS = [['Personal', ['usuarios', 'inspectores', 'accesos', 'funciones']], ['Programación', ['horarios', 'cronograma', 'charlas']], ['Registros', ['empresas', 'rutas', 'historial', 'registro']]];
   function admPorAtender(k) {
     if (!ADM) return 0;
     if (k === 'usuarios') return ADM.usuarios.filter(u => u.estado === 'pendiente').length;
@@ -1475,8 +1475,30 @@
       });
     });
   }
+  // ---------- Panel: cambios hechos por los administradores (solo lectura) ----------
+  async function pintarRegistro(m) {
+    m.innerHTML = '<div role="status" aria-label="Cargando">' + '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>'.repeat(4) + '</div>';
+    let l;
+    try { l = (await api('adminRegistro', { token })).registro; }
+    catch (e) {
+      if (!m.isConnected) return;
+      if (/Acción desconocida/.test(e.message)) m.innerHTML = aviso('pend', 'info', 'Para ver los cambios falta actualizar el Apps Script de tu Google Sheets.');
+      else { m.innerHTML = vacio('sin_red', 'No se pudo cargar', esc(e.message), 'ambar', '<button class="btn" id="rgOtra">Reintentar</button>'); document.getElementById('rgOtra').onclick = () => pintarRegistro(m); }
+      return;
+    }
+    if (!m.isConnected) return;
+    const persona = (n, su) => esc(n || su) + (n ? ' · <b>' + esc(su) + '</b>' : '');
+    const fila = x => '<div class="card"><div class="u-head"><b>' + esc(x.accion) + '</b><small>' + esc(x.fecha) + ' ' + esc(x.hora) + '</small></div>' + (x.sobre ? '<div class="u-sub">Cuenta: ' + persona(x.nombreSobre, x.sobre) + '</div>' : '') +
+      (x.detalle ? '<p style="margin:6px 0;overflow-wrap:anywhere">' + esc(x.detalle) + '</p>' : '') + '<div class="u-sub">Lo hizo: ' + persona(x.nombre, x.quien) + '</div></div>';
+    m.innerHTML = '<div class="u-head sec-f"><h2 class="sec-h">Cambios de administración</h2>' + tag('info', 'Solo lectura') + '</div>' + '<div class="campo buscar b">' + ico('lupa', 20) + '<input id="rgBusca" aria-label="Buscar" placeholder="Buscar por cuenta, acción o fecha…"></div><div id="rgLista"></div>';
+    const b = document.getElementById('rgBusca'), pinta = () => {
+      const t = b.value.trim().toLowerCase(), v = l.filter(x => !t || [x.fecha, x.accion, x.sobre, x.nombreSobre, x.detalle, x.quien, x.nombre].join(' ').toLowerCase().includes(t));
+      document.getElementById('rgLista').innerHTML = v.length ? v.map(fila).join('') + (l.length >= 300 ? '<p class="ayuda c">Se muestran los 300 más recientes. Los anteriores están en la pestaña Registro de tu Google Sheets.</p>' : '') : vacio('escudo', '', l.length ? 'No hay cambios con ese texto.' : 'Aún no hay cambios anotados. Aquí verás lo que hagan los administradores desde ahora.');
+    };
+    b.oninput = pinta; pinta();
+  }
   function pintarAdmin(resaltar, cargando) {
-    const pest = [['usuarios', 'Usuarios'], ['accesos', 'Accesos'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['horarios', 'Horarios'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial']];
+    const pest = [['usuarios', 'Usuarios'], ['accesos', 'Accesos'], ['funciones', 'Funciones'], ['inspectores', 'Inspectores'], ['empresas', 'Empresas'], ['horarios', 'Horarios'], ['cronograma', 'Cronograma'], ['charlas', 'Charlas'], ['rutas', 'Rutas'], ['historial', 'Historial'], ['registro', 'Cambios']];
     app.innerHTML = '<header class="top adm"><div class="adm-fila"><button class="volver" data-ir="inicio">' + ico('atras', 20) + 'Inicio</button>' + redPill() + '</div>' +
       '<h1><button class="adm-sel" id="admSel" aria-haspopup="dialog">' + cuadro(ADM_OP[admPest] || 'escudo', '', 24) + '<span class="tt"><small>Administrador</small><b>' + pest.find(p => p[0] === admPest)[1] + '</b></span><span class="cam">Cambiar' + ico('abajo', 22) + '</span></button></h1></header><main id="admMain" class="sin-nav">' +
       (cargando || !ADM ? '<div role="status" aria-label="Cargando">' + '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>'.repeat(4) + '</div>' : '') + '</main>';
@@ -1526,6 +1548,7 @@
     if (admPest === 'accesos') return pintarAccesos(m);
     if (admPest === 'horarios') return pintarHorarios(m);
     if (admPest === 'charlas') return pintarCharlas(m);
+    if (admPest === 'registro') return pintarRegistro(m);
     if (admPest === 'rutas') {
       const grupo = (tipo, titulo) => { const l = ADM.catalogo.filter(c => c.tipo === tipo); return '<div class="card"><h2>' + titulo + '</h2>' + (l.length ? l.map(c => '<div class="cat"><b>' + esc(c.nombre) + '</b>' + ed('data-edit-c', c.id, ' blanco') + '</div>').join('') : '<p class="ayuda">Aún no hay ' + titulo.toLowerCase() + '.</p>') + '</div>'; };
       html += '<div class="u-head sec-f"><h2 class="sec-h">Rutas e instituciones</h2>' + mas('aNuevoC') + '</div>' + grupo('ruta', 'Rutas') + grupo('institucion', 'Instituciones') +
@@ -2357,7 +2380,7 @@
       const q = s => v.querySelector('#' + s);
       let acta = d.acta, tipo = d.tipo;
       enlazarSeg(v, (n, x) => { if (n === 'e_acta') { acta = x; q('e_codBox').classList.toggle('oculto', x !== 'control'); } else { tipo = x; pintaRutas(); } });
-      const pintaRutas = () => { const s = q('e_ruta'); if (!s) return; const act = s.value || d.ruta; s.innerHTML = '<option value="">Elige la ruta</option>' + rutas(tipo).map(r => '<option' + (r === act ? ' selected' : '') + '>' + r + '</option>').join(''); };
+      const pintaRutas = () => { const s = q('e_ruta'); if (!s) return; const act = s.value || d.ruta; s.innerHTML = '<option value="">Elige la ruta</option>' + rutas(tipo).map(r => '<option' + (r === act ? ' selected' : '') + '>' + esc(r) + '</option>').join(''); };
       pintaRutas();
       if (q('e_hActa')) q('e_hActa').oninput = () => { ponerHora(q('e_hora'), redondeaMedia(q('e_hActa').value)); };
       if (q('e_ruc')) q('e_ruc').oninput = () => { const r = q('e_ruc').value.replace(/\D/g, ''), emp = empresaDe(r, q('e_razon').value); if (r.length === 11 && emp) { if (!q('e_razon').value) q('e_razon').value = emp.razon || ''; if (!q('e_dir').value) q('e_dir').value = emp.direccion || ''; } };
@@ -2403,7 +2426,7 @@
       inp('razon', 'Razón social', d.razon, 'placeholder="Nombre de la empresa"') +
       '<label for="m_fecha">' + (emb ? 'Fecha de salida' : 'Fecha de llegada') + '</label><div class="campo">' + ov('m_fecha', 'date', fISO(d.fecha)) + '</div>' +
       (emb ? '<div style="border-top:1px solid var(--linea);margin-top:16px"></div><label>Conductores y licencias</label><div id="m_conds"></div><button class="btn borde" id="m_mas">+ Agregar conductor</button>' : '') + '</section>' +
-      '<section class="card"><h2>3. Ruta y pasajeros</h2><label for="m_ruta">Ruta</label><div class="campo' + err('ruta') + '"><select id="m_ruta"><option value="">Elige la ruta</option>' + rutas.map(r => '<option' + (r === d.ruta ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></div>' +
+      '<section class="card"><h2>3. Ruta y pasajeros</h2><label for="m_ruta">Ruta</label><div class="campo' + err('ruta') + '"><select id="m_ruta"><option value="">Elige la ruta</option>' + rutas.map(r => '<option' + (r === d.ruta ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select></div>' +
       inp('pasajeros', emb ? 'Pasajeros embarcados' : d.tipo === 'DESEMBARQUE' ? 'Pasajeros desembarcados' : 'Pasajeros', d.pasajeros, 'type="number" min="0" inputmode="numeric" class="num"') +
       '<div class="auto-dir">' + inp('dir', 'Dirección automática según RUC', d.dir, 'placeholder="' + (empAuto ? '' : 'Primera vez con este RUC: escríbela') + '"') + '</div></section>' +
       (emb ? '<section class="card"><div class="u-head" style="align-items:flex-start"><h2>Hora de salida propuesta</h2>' + (d.horaAprobada ? tag('ok', 'Aprobada', true) : tag('pend', 'Pendiente de confirmar')) + '</div><div class="hora-gr hora-grande">' + esc(d.hora || '--:--') + '</div>' +
