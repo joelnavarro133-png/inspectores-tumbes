@@ -21,6 +21,8 @@
   <section class="card" id="paso1"><h2>1. Activar avisos</h2><p class="ayuda">Acepta el permiso de notificaciones cuando Chrome lo pida.</p><button class="btn" id="bAct">Activar avisos</button><p class="ayuda" id="estAct"></p></section>
   <section class="card" id="paso2"><h2>2. Programar un aviso</h2><p class="ayuda">Después de tocar, bloquea el teléfono y déjalo quieto hasta que suene.</p>
     <div class="tres-b"><button class="btn sec" data-min="5">5 min</button><button class="btn sec" data-min="15">15 min</button><button class="btn sec" data-min="30">30 min</button></div><p class="ayuda" id="estProg"></p></section>
+  <section class="card" id="paso2b"><h2>Corte por hora</h2><p class="ayuda">Prueba el aviso real del corte de CEBAF. Llega en unos 5 minutos y, al tocarlo, abre InspectApp en el reporte por hora. No crea ni cambia reportes. No lo uses durante un turno.</p>
+    <button class="btn sec" id="bCorte">Probar corte de CEBAF</button><button class="btn suave" id="bFin">Terminar la prueba del corte</button><p class="ayuda" id="estCorte"></p></section>
   <section class="card"><div class="u-head"><h2>3. Resultados</h2><button class="link" id="bAct2">Actualizar</button></div><p class="ayuda">El retraso es cuánto tardó en llegar después de la hora programada.</p><div id="lista"><p class="ayuda">Aún no hay avisos de prueba.</p></div></section>
 </main>
 </div>
@@ -39,7 +41,7 @@
   const API = (window.IA_CONFIG || {}).API_URL;
   const $ = s => document.getElementById(s);
   let token = null; try { token = JSON.parse(localStorage.getItem('ia_token')); } catch (e) { }
-  if (!token) { $('sinSesion').classList.remove('oculto'); $('paso1').classList.add('oculto'); $('paso2').classList.add('oculto'); }
+  if (!token) { $('sinSesion').classList.remove('oculto'); $('paso1').classList.add('oculto'); $('paso2').classList.add('oculto'); $('paso2b').classList.add('oculto'); }
   const api = async (accion, datos) => { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ accion, token }, datos)) }); const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Error del servidor.'); return j; };
   const hhmmss = ms => ms ? new Date(ms).toLocaleTimeString('es-PE', { hour12: false }) : '—';
   let fcm = localStorage.getItem('ia_fcm_prueba');
@@ -66,7 +68,29 @@
       $('estProg').textContent = 'Programado para las ' + hhmmss(r.cuando) + '. Bloquea el teléfono.'; pintar();
     } catch (e) { $('estProg').textContent = e.message; }
   });
+  // Corte de prueba: usa las mismas funciones del servidor que usará la app
+  const hm = ms => new Date(ms).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Lima' });
+  const ocupado = async (b, fn) => { b.disabled = true; try { await fn(); } catch (e) { $('estCorte').textContent = /desconocida/.test(e.message) ? 'Falta implementar el Code.gs nuevo de los avisos.' : e.message; } b.disabled = false; };
+  $('bCorte').onclick = e => ocupado(e.currentTarget, async () => {
+    if (!fcm) throw new Error('Primero toca "Activar avisos".');
+    const fin = Math.floor(Date.now() / 60000) * 60000 + 8 * 60000, llega = fin - 180000;
+    // Primero el corte: si el servidor es el anterior, falla aquí y no se activa nada
+    await api('corteProgramar', { apartado: 'cebaf', desde: hm(fin - 3600000), hasta: hm(fin) });
+    await api('avisoActivar', { fcm, tipo: 'operativo' });
+    localStorage.setItem('ia_prueba_corte', String(llega)); await caches.delete('prueba-avisos'); verCorte();
+  });
+  $('bFin').onclick = e => ocupado(e.currentTarget, async () => {
+    if (fcm) await api('avisoDesactivar', { fcm, tipo: 'operativo' }); await api('corteProgramar', { apartado: 'cebaf' });
+    localStorage.removeItem('ia_prueba_corte'); $('estCorte').textContent = 'Prueba del corte terminada.';
+  });
+  async function verCorte() {
+    const llega = Number(localStorage.getItem('ia_prueba_corte')); if (!llega) return;
+    const r = await caches.match('corte-recibido', { cacheName: 'prueba-avisos' }), t = r ? Number(await r.text()) : 0;
+    $('estCorte').textContent = t ? 'El aviso del corte llegó a las ' + hhmmss(t) + '. Estaba previsto para las ' + hhmmss(llega) + ' (diferencia: ' + Math.round((t - llega) / 1000) + ' s).' : 'Previsto para las ' + hhmmss(llega) + '. Bloquea el teléfono y espera.';
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verCorte(); });
   async function pintar() {
+    verCorte();
     if (!token) return;
     try {
       const r = await api('avisoEstado', {});
