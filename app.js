@@ -975,7 +975,7 @@
       const s = M.mes(dias[0].fecha.slice(0, 7)).semanas.concat(M.mes(dias[6].fecha.slice(0, 7)).semanas).find(q => q.lunes === lun) || { horas: 0, tope: 48, exceso: 0, horasCompensacion: 0 };
       const extra = d.semanas[lun] || [], mas = extra.reduce((n, q) => n + q.horas, 0), falta = Math.max(0, Math.round((s.tope - s.horas - mas) * 100) / 100);
       const entera = dias.every(q => pub[q.fecha] && reg(q.fecha) !== '8x6') && !dias.some(q => q.estado === 'pide' || q.estado === 'feriado' || (q.motivo && /^(vacaciones|licencia|permiso)$/.test(q.motivo.tipo)));
-      return semanas[lun] = { lunes: lun, dias, horas: s.horas, tope: s.tope, exceso: s.exceso, comp: s.horasCompensacion, extra, mas, falta, programada: extra.some(q => q.tipo === 'programada'), pregunta: entera && s.horas > 0 && falta > 0 && !extra.some(q => q.tipo === 'programada') };
+      return semanas[lun] = { lunes: lun, ocho: dias.some(q => reg(q.fecha) === '8x6'), dias, horas: s.horas, tope: s.tope, exceso: s.exceso, comp: s.horasCompensacion, extra, mas, falta, programada: extra.some(q => q.tipo === 'programada'), pregunta: entera && s.horas > 0 && falta > 0 && !extra.some(q => q.tipo === 'programada') };
     };
     M.dia = f => M.semana(hLunes(f)).dias[hSem(f)];
     // Horas que pasan de 48 desde 2027. El reglamento de SUTRAN (art. 21) las mide en promedio de 3 semanas y da 60 días calendario para compensarlas (art. 33).
@@ -1049,6 +1049,8 @@
   const H_ETI = { descanso: 'Descanso', feriado: 'Feriado', sinpub: 'Sin registrar', pide: 'Falta indicar el motivo' };
   // Barra de la semana: turnos, lo que se compensó y lo que falta indicar
   function hBarra(s) {
+    // El tope de 48 h no se aplica al régimen 8x6
+    if (s.ocho) return '<div class="mh-num">' + hN(s.horas + s.mas) + ' h <small>en régimen 8x6</small></div>';
     const total = Math.max(s.tope, s.horas + s.mas), w = v => v / total * 100 + '%', resto = s.pregunta || s.programada ? s.falta : 0;
     return '<div class="mh-num">' + hN(s.horas + s.mas) + ' h <small>de ' + hN(s.tope) + ' h</small></div><div class="mh-bar" role="img" aria-label="' + hN(s.horas + s.mas) + ' de ' + hN(s.tope) + ' horas"><i class="' + (s.exceso ? 'mal' : 't') + '" style="width:' + w(s.horas) + '"></i>' + s.extra.filter(q => q.horas).map(q => '<i class="' + q.tipo + '" style="width:' + w(q.horas) + '"></i>').join('') + (resto ? '<i class="' + (s.programada ? 'prog' : 'falta') + '" style="width:' + w(resto) + '"></i>' : '') + '</div>' +
       (s.exceso ? '<p style="color:var(--rojo)">' + hN(s.exceso) + ' h por encima del tope.</p>' : '') +
@@ -1073,7 +1075,7 @@
   }
   function hVerHoras(M) {
     const r = M.mes(hMes), h = hHoy(), fin = r.dias[r.dias.length - 1].fecha, sem = []; for (let l = hLunes(hMes + '-01'); l <= fin; l = hMas(l, 7)) sem.push(M.semana(l));
-    const al = M.alertas(hMes).filter(a => !/^FERIADO/.test(a.codigo)), pide = sem.flatMap(s => s.dias).filter(x => x.estado === 'pide' && x.fecha.slice(0, 7) === hMes), menos = sem.filter(s => s.pregunta);
+    const al = M.alertas(hMes).filter(a => !/^FERIADO/.test(a.codigo) && !(a.codigo === 'EXCESO_SEMANAL' && M.semana(hLunes(a.hasta)).ocho)), pide = sem.flatMap(s => s.dias).filter(x => x.estado === 'pide' && x.fecha.slice(0, 7) === hMes), menos = sem.filter(s => s.pregunta);
     const fer = M.motor.feriados().filter(f => f.porCompensar > 0 && (f.fecha.slice(0, 7) === hMes || f.diasRestantes >= 0 || f.fecha >= '2027-01-01'));
     const ext = M.extras().filter(x => x.falta > 0 && x.fecha <= h);
     const it = (c, a, b, bt) => '<div class="mh-al ' + c + '"><i></i><div><b>' + a + '</b><p>' + b + '</p></div>' + (bt || '') + '</div>';
