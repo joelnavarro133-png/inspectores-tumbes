@@ -12,7 +12,8 @@ function crearMotorAutocontrol(paquete) {
     MIN_DESCANSO_H: 8,             // horas mínimas entre un turno y el siguiente
     DIAS_LIBRES_SEMANA: 2,         // régimen general
     H_POR_DIA_LIBRE: 24,           // cada día libre debe dar 24 h continuas
-    DIAS_COMPENSAR_FERIADO: 30,    // plazo para compensar un feriado trabajado
+    DIAS_COMPENSAR_FERIADO: 30,    // plazo para compensar un feriado trabajado hasta 2026
+    DIAS_COMPENSAR_2027: 60,       // plazo de la UD para compensar desde el 01/01/2027
     H_POR_DIA: 8,                  // equivalencia de un día en horas
     MAX_DIAS_8X6: 8,               // régimen 8x6: días seguidos de trabajo
     MIN_DESCANSO_8X6: 6,           // régimen 8x6: días seguidos de descanso
@@ -371,7 +372,7 @@ function crearMotorAutocontrol(paquete) {
       f.reservadas = suma('PENDIENTE');
       f.porCompensar = r2(Math.max(0, f.horas - f.compensadas));
       f.saldo = r2(Math.max(0, f.porCompensar - f.reservadas));
-      f.fechaLimite = sumarDias(f.fecha, REGLAS.DIAS_COMPENSAR_FERIADO);
+      f.fechaLimite = sumarDias(f.fecha, f.fecha >= '2027-01-01' ? REGLAS.DIAS_COMPENSAR_2027 : REGLAS.DIAS_COMPENSAR_FERIADO);
       f.diasRestantes = difDias(f.fechaLimite, HOY);
       f.aunNoOcurre = f.fecha > HOY;
       if (f.porCompensar === 0) f.estado = 'COMPENSADO';

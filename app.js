@@ -978,6 +978,20 @@
       return semanas[lun] = { lunes: lun, dias, horas: s.horas, tope: s.tope, exceso: s.exceso, comp: s.horasCompensacion, extra, mas, falta, programada: extra.some(q => q.tipo === 'programada'), pregunta: entera && s.horas > 0 && falta > 0 && !extra.some(q => q.tipo === 'programada') };
     };
     M.dia = f => M.semana(hLunes(f)).dias[hSem(f)];
+    // Horas que pasan de 48 desde 2027. El reglamento de SUTRAN (art. 21) las mide en promedio de 3 semanas y da 60 días calendario para compensarlas (art. 33).
+    // Lo que ya contó una semana no se repite en las dos siguientes. Los descansos por horas extras se descuentan de lo más antiguo.
+    M.extras = () => {
+      if (M._ex) return M._ex; const l = [], f = d.turnos.map(x => x.fecha).sort();
+      if (f.length) for (let s = hLunes(f[0]), h = []; s <= f[f.length - 1]; s = hMas(s, 7)) {
+        const x = M.semana(s), dom = hMas(s, 6); h = h.concat({ horas: x.horas, tope: x.tope, ok: x.dias.every(q => pub[q.fecha] && reg(q.fecha) !== '8x6'), da: 0 }).slice(-3);
+        if (dom < '2027-01-01' || h.length < 3 || !h.every(q => q.ok)) continue;
+        const da = Math.round((h.reduce((n, q) => n + q.horas - q.tope - q.da, 0)) * 100) / 100; if (da <= 0) continue;
+        h[2].da = da; l.push({ fecha: dom, desde: hMas(s, -14), horas: da, falta: da, limite: hMas(dom, 60) });
+      }
+      Object.keys(mot).sort().filter(q => mot[q].tipo === 'extras').forEach(q => { let n = 8; l.forEach(x => { if (x.fecha < q && n > 0) { const u = Math.min(n, x.falta); x.falta = Math.round((x.falta - u) * 100) / 100; n -= u; } }); });
+      l.forEach(x => { x.dias = Math.round((Date.parse(x.limite) - Date.parse(hHoy())) / 86400000); });
+      return M._ex = l;
+    };
     return M;
   }
   async function traerHorario() {
@@ -1060,13 +1074,16 @@
   function hVerHoras(M) {
     const r = M.mes(hMes), h = hHoy(), fin = r.dias[r.dias.length - 1].fecha, sem = []; for (let l = hLunes(hMes + '-01'); l <= fin; l = hMas(l, 7)) sem.push(M.semana(l));
     const al = M.alertas(hMes).filter(a => !/^FERIADO/.test(a.codigo)), pide = sem.flatMap(s => s.dias).filter(x => x.estado === 'pide' && x.fecha.slice(0, 7) === hMes), menos = sem.filter(s => s.pregunta);
-    const fer = M.motor.feriados().filter(f => f.porCompensar > 0 && (f.fecha.slice(0, 7) === hMes || f.diasRestantes >= 0));
+    const fer = M.motor.feriados().filter(f => f.porCompensar > 0 && (f.fecha.slice(0, 7) === hMes || f.diasRestantes >= 0 || f.fecha >= '2027-01-01'));
+    const ext = M.extras().filter(x => x.falta > 0 && x.fecha <= h);
     const it = (c, a, b, bt) => '<div class="mh-al ' + c + '"><i></i><div><b>' + a + '</b><p>' + b + '</p></div>' + (bt || '') + '</div>';
     const l = menos.map(s => it('a', 'Semana con menos de ' + hN(s.tope) + ' h', 'Del ' + hCorta(s.lunes) + ' al ' + hCorta(hMas(s.lunes, 6)) + ': faltan ' + hN(s.falta) + ' h.', '<button class="btn-mini" data-hsem="' + s.lunes + '">Indicar</button>')).concat(
       pide.map(x => it('a', 'Más de 2 descansos en la semana', 'Falta el motivo del ' + hLarga(x.fecha) + '.', '<button class="btn-mini" data-hmot="' + x.fecha + '">Indicar</button>')),
-      al.map(a => it(a.nivel === 'ALTA' ? 'r' : 'a', esc(a.titulo), esc(a.explicacion) + (a.codigo === 'EXCESO_SEMANAL' || a.codigo === 'DATO_POR_REVISAR' ? '' : ' Corresponde ' + esc(a.esperado) + ' y figura ' + esc(a.real) + '.'))));
+      al.map(a => it(a.nivel === 'ALTA' && !(a.codigo === 'EXCESO_SEMANAL' && a.hasta >= '2027-01-01') ? 'r' : 'a', esc(a.titulo), esc(a.explicacion) + (a.codigo === 'EXCESO_SEMANAL' && a.hasta >= '2027-01-01' ? ' Solo genera horas por compensar si pasas de 48 h por semana en el promedio de 3 semanas.' : '') + (a.codigo === 'EXCESO_SEMANAL' || a.codigo === 'DATO_POR_REVISAR' ? '' : ' Corresponde ' + esc(a.esperado) + ' y figura ' + esc(a.real) + '.'))));
     return hNavMes() + '<section class="card"><h2>Tus horas programadas</h2>' + hTotales(r.totales) + (() => { const f = r.dias[r.dias.length - 1].fecha, ult = (M.d.regimenes || []).filter(x => x.desde <= f).pop(); return ult && (ult.regimen !== 'general' || ult.desde.slice(0, 7) === hMes) ? '<p style="margin-top:12px"><b>' + H_REG[ult.regimen][0] + '</b> desde el ' + hDmy(ult.desde) + '. ' + H_REG[ult.regimen][1] + '</p>' : ''; })() + '</section><section class="card"><h2>Lo que conviene revisar</h2>' + (l.length ? l.join('') : it('', 'Todo en orden', 'No hay nada por revisar con los días registrados.')) + '</section>' +
       (fer.length ? '<section class="card"><h2>Feriados con turno por compensar</h2>' + fer.map(f => { const v = f.diasRestantes < 0; return it(v ? 'r' : f.estado === 'POR_VENCER' ? 'a' : '', esc(f.nombre) + ', ' + hCorta(f.fecha), hN(f.horas) + ' h programadas' + (f.compensadas ? ', ' + hN(f.compensadas) + ' h ya compensadas' : '') + '. ' + (f.aunNoOcurre ? 'Podrás compensarlas hasta el ' + hCorta(f.fechaLimite) + '.' : v ? 'El plazo venció el ' + hCorta(f.fechaLimite) + ' con ' + hN(f.porCompensar) + ' h sin compensar.' : 'Quedan ' + hN(f.porCompensar) + ' h hasta el ' + hCorta(f.fechaLimite) + ' (' + (f.diasRestantes === 1 ? '1 día' : f.diasRestantes + ' días') + ').')); }).join('') + '</section>' : '') +
+      (ext.length ? '<section class="card"><h2>Horas por compensar</h2><p class="ayuda">Pasaste de 48 h por semana en el promedio de 3 semanas.</p>' + ext.map(x => it(x.dias < 0 ? 'r' : x.dias <= 10 ? 'a' : '', 'Del ' + hCorta(x.desde) + ' al ' + hCorta(x.fecha), (x.falta < x.horas ? hN(x.horas) + ' h, ' + hN(x.horas - x.falta) + ' h ya compensadas. ' : '') + (x.dias < 0 ? 'El plazo venció el ' + hCorta(x.limite) + ' con ' + hN(x.falta) + ' h sin compensar.' : 'Quedan ' + hN(x.falta) + ' h hasta el ' + hCorta(x.limite) + ' (' + (x.dias === 1 ? '1 día' : x.dias + ' días') + ').'))).join('') + '</section>' : '') +
+      (h >= '2027-01-01' && (ext.length || fer.length) ? '<p class="ayuda c">Pide el descanso a tu jefe con 2 días hábiles de anticipación. Las horas extras solo se reconocen si tu jefe las autorizó. El plazo es de 60 días calendario.</p>' : '') +
       '<p class="ayuda c">Son horas programadas según el horario que ingresaste. La app no registra tu hora real de ingreso ni de salida.</p>';
   }
   function hEventos() {
