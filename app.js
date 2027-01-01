@@ -103,7 +103,7 @@
   const setRegistro = r => { registro = r; r ? sessionStorage.setItem('ia_registro', JSON.stringify(r)) : sessionStorage.removeItem('ia_registro'); };
   // Lo que pertenece a cada usuario en este celular. Al cerrar sesión, o si entra otra persona, se aparta con su código SU
   // y vuelve cuando ese usuario ingresa. Del historial solo se aparta lo que aún no sube: lo demás ya está en el servidor.
-  const PERSONALES = ['novedades', 'nov_prev', 'nov_rec', 'historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'pas_turno', 'pasajes', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'push_corte', 'horario', 'hor_alias'];
+  const PERSONALES = ['novedades', 'nov_prev', 'nov_rec', 'historial', 'charla_env', 'clima_ubic', 'inspectores', 'ter_turno', 'ter_grupo', 'pas_turno', 'pasajes', 'ter_forms', 'dup_ok', 'ceb_turno', 'ceb_grupo', 'ceb_avisado', 'ceb_frec_visto', 'can_turno', 'can_grupo', 'can_avisado', 'can_frec_visto', 'push_corte', 'horario', 'hor_alias', 'bal_sim', 'bal_hist', 'bal_fallas', 'bal_ult', 'bal_cfg'];
   function cambiarDueno(su) {
     const antes = leer('dueno'); if (antes === su) return false;
     const pendientes = (leer('historial') || []).filter(r => !r.subido);
@@ -154,7 +154,7 @@
   const libre = f => !limitado() || (acc().funciones || []).indexOf(f) >= 0; // 'grupo' nunca está entre las funciones del modo limitado
   const NO_MODO = 'Esta función no está disponible en el modo limitado. Consulta con el administrador.';
   const formOn = () => !!CFG.FORM_URL && libre('form');
-  const FUNC_RUTA = { charla: 'charla', 'ter-pasajes': 'pasajes', 'ter-grupo': 'grupo', 'ter-form': 'form', 'ceb-form': 'form', 'can-form': 'form', 'ceb-hora': 'hora', 'can-hora': 'hora' };
+  const FUNC_RUTA = { charla: 'charla', balotario: 'balotario', 'bal-nuevo': 'balotario', 'bal-simulacro': 'balotario', 'bal-nota': 'balotario', 'bal-buscar': 'balotario', 'bal-claves': 'balotario', 'ter-pasajes': 'pasajes', 'ter-grupo': 'grupo', 'ter-form': 'form', 'ceb-form': 'form', 'can-form': 'form', 'ceb-hora': 'hora', 'can-hora': 'hora' };
 
   // ---------- Servidor ----------
   async function api(accion, datos) {
@@ -447,7 +447,7 @@
     ].filter(Boolean);
     // Una loseta sin pareja en su fila ocupa todo el ancho
     [0, 1].forEach(f => { const g = l.filter(x => +!!x.fin === f); if (g.length === 1) g[0].an = 1; });
-    const losetas = l.map(loseta).join('') + (adm ? loseta({ r: 'admin', i: 'adm', t: 'Administrador', d: 'Usuarios, horarios, empresas y más', an: 1 }) : '');
+    const losetas = l.map(loseta).join('') + loseta({ r: 'balotario', i: 'tarea', t: 'Balotario', d: !libre('balotario') ? 'Solo en el modo completo' : BAL.enCurso() ? 'Tienes un simulacro en curso' : 'Simulacros y buscador de preguntas', an: 1, bl: !libre('balotario') }) + (adm ? loseta({ r: 'admin', i: 'adm', t: 'Administrador', d: 'Usuarios, horarios, empresas y más', an: 1 }) : '');
     app.innerHTML = top('Inicio', 'Hola, ' + usuario.nombres.split(' ')[0], '', { cls: 'con-pago ini', pill: pg ? etiquetaPago(pg) : '', bajo: '<div class="red-f">' + redPill() + lim + '</div>', pie: '<div class="cl-caja c-caja" data-cl="inicio"></div>' }) +
       '<main><h2 class="i-tit">Apartados</h2>' + (op ? '<p class="i-nota">Estás en el operativo de ' + NOMBRE_OP[op] + '. Los demás apartados se liberan al terminar el turno.</p>' : '') +
       (l.length ? '' : vacio('candado', '', 'No tienes apartados habilitados. Consulta con el administrador.')) + '<div class="ap">' + losetas + '</div></main>' + nav('inicio');
@@ -4827,6 +4827,10 @@
     }
   };
 
+  // ---------- Balotario (balotario.js) ----------
+  const BAL = window.IABalotario({ app, leer, guardar, esc, ico, tag, top, nav, pie, aviso, vacio, toast, ventana, api, ir, conCarga, render, token: () => token, esAdmin: () => !!usuario && usuario.rol === 'administrador' });
+  Object.assign(V, BAL.rutas);
+
   // ---------- Navegación ----------
   function destino() {
     if (!token || !usuario) return 'ingreso';
@@ -4886,7 +4890,7 @@
       if (leer('hor_fcm')) await Promise.race([quitarAviso().catch(() => {}), espera(3000)]);
       await Promise.race([api('salir', { token: t }).catch(() => {}), espera(3000)]);
     }
-    setSesion(null, null); cambiarDueno(null); guardar('hor_fcm', null);
+    setSesion(null, null); cambiarDueno(null); guardar('hor_fcm', null); await BAL.borrar();
     ATRAS.recargar('#ingreso');
   }
 

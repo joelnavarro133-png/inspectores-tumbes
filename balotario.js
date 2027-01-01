@@ -1,0 +1,177 @@
+/* InspectApp · Balotario SUTRAN: simulacros, buscador y revisión de claves.
+   Las preguntas no van en este archivo: llegan del servidor después del ingreso y se guardan en el celular para usarlas sin señal. */
+window.IABalotario = function (H) {
+  'use strict';
+  const { app, esc, ico, tag, top, nav, pie, aviso, vacio, toast, ventana, api, ir, conCarga, render } = H, $ = id => document.getElementById(id);
+  const leer = k => H.leer('bal_' + k), guardar = (k, v) => H.guardar('bal_' + k, v);
+  const admin = H.esAdmin, mover = f => { const y = scrollY; f(); scrollTo(0, y); };
+  const menu = (r, i, t, s, x) => '<a href="#' + r + '" class="card menu fino"><span class="ci">' + ico(i) + '</span><span class="txt"><b>' + t + '</b> ' + (x || '') + '<span>' + s + '</span></span><span class="flecha">' + ico('flecha') + '</span></a>';
+
+  // ---------- Datos ----------
+  // DATOS = { q: preguntas, im: imágenes }. Van en la caché del celular y se borran al cerrar sesión.
+  const CAJA = 'balotario', URL_D = './balotario-datos';
+  let DATOS = null, version = '', cambios = {}, POR = {}, TXT = {}, vistoEn = 0, pidiendo = null, falla = '';
+  const poner = g => { DATOS = g.datos; version = g.version; cambios = g.cambios || {}; POR = {}; TXT = {}; DATOS.q.forEach(q => POR[q.id] = q); };
+  const guardarCaja = async () => { try { const c = await caches.open(CAJA); await c.put(URL_D, new Response(JSON.stringify({ version, cambios, datos: DATOS }))); } catch (e) { } };
+  const leerCaja = async () => { try { const r = await (await caches.open(CAJA)).match(URL_D); return r ? await r.json() : null; } catch (e) { return null; } };
+  function traer() {
+    return pidiendo = pidiendo || (async () => {
+      falla = '';
+      if (!DATOS) { const g = await leerCaja(); if (g && g.datos) poner(g); }
+      if (!navigator.onLine && DATOS) return;
+      if (DATOS && Date.now() - vistoEn < 600000) return;
+      try {
+        const r = await api('balotario', { token: H.token(), version }); vistoEn = Date.now();
+        if (!r.version) { DATOS = null; falla = 'vacio'; return; }
+        const antes = JSON.stringify(cambios), nuevo = !!r.datos;
+        poner({ version: r.version, cambios: r.cambios, datos: r.datos || DATOS });
+        if (nuevo || antes !== JSON.stringify(cambios)) await guardarCaja();
+      } catch (e) { if (!DATOS) falla = /Acción desconocida/.test(e.message) ? 'servidor' : e.message; }
+    })().finally(() => { pidiendo = null; });
+  }
+  const borrar = () => window.caches ? caches.delete(CAJA).catch(() => { }) : Promise.resolve();
+  // Cada pantalla espera las preguntas. Si ya están, se dibuja de una vez y se busca si hay cambios para la próxima.
+  const con = f => () => {
+    const r = location.hash, aqui = () => location.hash === r;
+    if (DATOS) { traer(); return f(); }
+    app.innerHTML = top('Balotario', 'Inicio', 'inicio') + '<main><div role="status" aria-label="Cargando">' + '<div class="card esq"><i class="q"></i><div><i></i><i class="c"></i></div></div>'.repeat(4) + '</div></main>' + nav('inicio');
+    traer().then(() => { if (!aqui()) return; if (DATOS) return f(); sinDatos(); });
+  };
+  function sinDatos() {
+    const m = app.querySelector('main');
+    if (falla === 'vacio') m.innerHTML = admin() ? '<section class="card"><h2>Sube las preguntas</h2><p>Elige el archivo balotario-preguntas.json. Se guarda en tu Google Drive y solo lo reciben los usuarios que ingresan a la app.</p>' + botonSubir() + '</section>' : vacio('tarea', 'Aún no está disponible', 'El administrador todavía no sube las preguntas.');
+    else if (falla === 'servidor') m.innerHTML = vacio('tarea', 'Aún no está disponible', admin() ? 'Falta actualizar el Apps Script de tu Google Sheets.' : 'El administrador está preparando este apartado.');
+    else m.innerHTML = vacio('sin_red', 'No se pudo cargar', esc(falla), 'ambar', '<button class="btn" id="bOtra">Reintentar</button>');
+    if ($('bOtra')) $('bOtra').onclick = render;
+    enlazarSubir();
+  }
+  const botonSubir = suave => '<button class="btn' + (suave ? ' suave' : '') + '" id="bSubir">' + ico('nube', 20) + 'Subir archivo de preguntas</button><input type="file" id="bArch" accept=".json,application/json" hidden>';
+  function enlazarSubir() {
+    const b = $('bSubir'), a = $('bArch'); if (!b) return; b.onclick = () => a.click();
+    a.onchange = () => { const f = a.files[0]; a.value = ''; if (!f) return; conCarga(b, async () => {
+      let d; try { d = JSON.parse(await f.text()); } catch (e) { throw new Error('El archivo no tiene el formato del balotario.'); }
+      await api('adminBalotarioSubir', { token: H.token(), datos: d }); vistoEn = 0; if (pidiendo) await pidiendo; await traer(); if (!DATOS) throw new Error('No se pudieron leer las preguntas. Intenta de nuevo.'); toast('Preguntas guardadas.'); if (/^#bal/.test(location.hash)) render();
+    }); };
+  }
+
+  // ---------- Preguntas ----------
+  const MATERIAS = ['Transporte', 'Pesos y Medidas', 'Servicios Complementarios', 'Tránsito'], LETRA = 'ABCDEF';
+  // La pregunta con la corrección del administrador, si tiene
+  const ver = q => { const c = cambios[q.id]; return c && c.k < q.o.length ? Object.assign({}, q, { p: c.p, k: c.k, nota: c.nota, du: [], ok: true }) : q; };
+  const sinTilde = s => { let r = ''; for (const c of String(s)) { const b = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); r += b.length === c.length ? b : c; } return r; };
+  const texto = q => TXT[q.id] || (TXT[q.id] = sinTilde([q.id, q.p, q.c, q.o.join(' '), q.t].join(' ')));
+  function marcar(s, b) { const q = sinTilde(b.trim()); s = String(s); if (q.length < 2) return esc(s); const n = sinTilde(s); let r = '', i = 0, j; while ((j = n.indexOf(q, i)) >= 0) { r += esc(s.slice(i, j)) + '<mark>' + esc(s.slice(j, j + q.length)) + '</mark>'; i = j + q.length; } return r + esc(s.slice(i)); }
+  const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // Si una alternativa nombra a otras por su letra, no se mezclan. «Todas las anteriores» queda siempre al final.
+  const orden = q => { const t = q.o.map((_, i) => i); if (q.fijo) return t; const f = q.fin || []; return mezclar(t.filter(i => !f.includes(i))).concat(f); };
+  const fallas = () => leer('fallas') || [];
+  function disponibles(c) {
+    const f = c.falladas ? fallas() : null, ya = {};
+    return mezclar(DATOS.q).map(ver).filter(q => (c.m === 'Todas' || q.m === c.m) && (!c.t || q.t === c.t) && (!f || f.includes(q.id)) && q.k >= 0 && (c.dudosas || !q.du.length))
+      .filter(q => { const g = q.g || q.id; if (ya[g]) return false; return ya[g] = true; }); // de las repetidas sale solo una
+  }
+  const temas = m => [...new Set(DATOS.q.filter(q => m === 'Todas' || q.m === m).map(q => q.t))].sort((a, b) => a.localeCompare(b, 'es'));
+  const reloj = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const fotos = q => q.im.map(h => '<button type="button" class="b-img" data-zoom="' + h + '" aria-label="Ampliar imagen"><img src="' + DATOS.im[h] + '" alt="Imagen de la pregunta"></button>').join('');
+  const caso = (t, largo) => !t ? '' : '<div class="b-caso' + (!largo && t.length > 300 ? ' corto' : '') + '"><b>Caso</b><div>' + esc(t) + '</div>' + (!largo && t.length > 300 ? '<button type="button" class="b-mas" data-mas>Ver el caso completo</button>' : '') + '</div>';
+  document.addEventListener('click', e => {
+    const m = e.target.closest('[data-mas]'); if (m) { const c = m.parentNode, v = c.classList.toggle('corto'); m.textContent = v ? 'Ver el caso completo' : 'Ver menos'; return; }
+    const z = e.target.closest('[data-zoom]'); if (z) { const d = document.createElement('div'); d.className = 'foto-full b-zoom'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Imagen ampliada'); d.cerrar = () => d.remove(); d.innerHTML = '<img src="' + DATOS.im[z.dataset.zoom] + '" alt="Imagen ampliada"><button aria-label="Cerrar">' + ico('cerrar') + '</button>'; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
+    const ed = e.target.closest('[data-editar]'); if (ed) editar(ed.dataset.editar);
+  });
+
+  const V = {}, pinta = r => V[r]();
+  V.balotario = () => {
+    const h = leer('hist') || [], s = leer('sim'), d = DATOS.q.map(ver).filter(q => q.du.length || q.k < 0).length, mejor = h.length ? Math.max(...h.map(x => x.nota)) : null;
+    app.innerHTML = top('Balotario', 'Inicio', 'inicio') + '<main><div class="b-hero"><div class="kpi5"><b>' + DATOS.q.length + '</b><small>Preguntas</small></div><div class="kpi5"><b>' + h.length + '</b><small>Simulacros</small></div><div class="kpi5"><b>' + (mejor == null ? '–' : mejor) + '</b><small>Mejor nota</small></div></div>' +
+      (s ? '<section class="card activo-b"><h2>Simulacro en curso</h2><p>' + Object.keys(s.r).length + ' de ' + s.l.length + ' respondidas' + (s.fin ? ' · quedan ' + reloj((s.fin - Date.now()) / 1000) : '') + '</p><button class="btn" data-ir="bal-simulacro">Continuar</button></section>' : '') +
+      menu('bal-nuevo', 'empezar', 'Nuevo simulacro', 'Elige materia, cantidad y tiempo') + menu('bal-buscar', 'lupa', 'Buscar preguntas', 'Por palabra, materia o tema') +
+      (admin() ? menu('bal-claves', 'lista_ok', 'Claves por revisar', 'Solo tú ves este apartado', tag('pend', d)) : '') +
+      '<section class="card" style="margin-top:14px"><h2>Mis simulacros</h2>' + (h.length ? h.slice(0, 10).map(x => '<div class="b-h"><b class="' + (x.nota >= 13 ? 'c-ok' : 'c-pend') + '">' + x.nota + '</b><span>' + esc(x.m === 'Todas' ? 'Todas las materias' : x.m) + '<small>' + x.ok + ' de ' + x.n + ' correctas · ' + x.f + '</small></span></div>').join('') : '<p>Aquí verás tus notas. Solo se guardan en tu celular.</p>') + '</section></main>' + nav('inicio');
+  };
+
+  let cfg = Object.assign({ m: 'Todas', t: '', n: 20, min: 30, modo: 'practica', dudosas: false, falladas: false }, leer('cfg'));
+  V['bal-nuevo'] = () => {
+    if (cfg.falladas && !fallas().length) cfg.falladas = false;
+    const hay = disponibles(cfg).length, n = Math.min(cfg.n || hay, hay), ch = (k, l) => '<div class="b-chips" data-k="' + k + '">' + l.map(x => '<button type="button" data-v="' + x[0] + '" aria-pressed="' + (String(cfg[k]) === String(x[0])) + '" class="' + (String(cfg[k]) === String(x[0]) ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
+    app.innerHTML = top('Nuevo simulacro', 'Balotario', 'balotario') + '<main class="con-pie"><section class="card"><span class="b-etq">Materia</span>' + ch('m', [['Todas', 'Todas']].concat(MATERIAS.map(m => [m, m]))) +
+      '<label class="b-etq" for="cTema">Tema</label><div class="campo"><select id="cTema"><option value="">Todos los temas</option>' + temas(cfg.m).map(t => '<option' + (t === cfg.t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></div></section>' +
+      '<section class="card"><span class="b-etq">Preguntas</span>' + ch('n', [[10, 10], [20, 20], [30, 30], [50, 50], [0, 'Todas']]) + '<span class="b-etq">Tiempo</span>' + ch('min', [[0, 'Sin límite'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '60 min']]) +
+      '<span class="b-etq">Respuestas</span>' + ch('modo', [['practica', 'Al instante'], ['examen', 'Al final']]) + '</section>' +
+      '<section class="card"><label class="b-sw"><span>Solo las que fallé<small>' + fallas().length + ' guardadas. Salen de la lista cuando las aciertas.</small></span><input type="checkbox" id="cFal"' + (cfg.falladas ? ' checked' : '') + (fallas().length ? '' : ' disabled') + '></label><label class="b-sw"><span>Incluir preguntas con dudas<small>Claves en conflicto o textos incompletos del PDF.</small></span><input type="checkbox" id="cDud"' + (cfg.dudosas ? ' checked' : '') + '></label></section></main>' +
+      pie('<button class="btn" id="bEmp" style="margin:0"' + (n ? '' : ' disabled') + '>' + (n ? 'Empezar con ' + n + (n > 1 ? ' preguntas' : ' pregunta') : 'No hay preguntas con esos filtros') + '</button>');
+    const otra = () => { guardar('cfg', cfg); const y = scrollY; pinta('bal-nuevo'); scrollTo(0, y); };
+    app.querySelectorAll('.b-chips button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k, v = b.dataset.v; cfg[k] = k === 'n' || k === 'min' ? Number(v) : v; if (k === 'm') cfg.t = ''; otra(); });
+    $('cTema').onchange = e => { cfg.t = e.target.value; otra(); }; $('cFal').onchange = e => { cfg.falladas = e.target.checked; otra(); }; $('cDud').onchange = e => { cfg.dudosas = e.target.checked; otra(); };
+    $('bEmp').onclick = () => {
+      const go = () => empezar(disponibles(cfg).slice(0, n));
+      if (leer('sim')) ventana('<h3>¿Empezar otro simulacro?</h3><p>Se perderá el que tienes en curso.</p><button class="btn" id="bSi" data-cerrar>Empezar otro</button><button class="btn sec" data-cerrar>Cancelar</button>', v => v.querySelector('#bSi').onclick = go); else go();
+    };
+  };
+  function empezar(l) { guardar('sim', { m: cfg.m, modo: cfg.modo, l: l.map(q => [q.id, orden(q)]), r: {}, b: {}, i: 0, ini: Date.now(), fin: cfg.min ? Date.now() + cfg.min * 60000 : 0 }); ir('bal-simulacro'); }
+
+  // El tiempo sale de la hora de término, no de una cuenta: sigue corriendo con la pantalla bloqueada o si se recarga la app
+  setInterval(() => { if (!/^#bal/.test(location.hash)) return; const s = leer('sim'); if (!s || !s.fin) return; const q = (s.fin - Date.now()) / 1000, e = $('bRel'); if (q <= 0) { if (DATOS && /^#bal/.test(location.hash)) terminar(true); return; } if (e) { e.lastChild.textContent = reloj(q); e.classList.toggle('poco', q <= 60); } }, 1000);
+
+  const opciones = (q, ord, r, muestra, activo) => '<div class="b-ops">' + ord.map((o, j) => { const b = muestra && o === q.k, m = muestra && o === r && !b; return '<button type="button" class="b-op' + (b ? ' bien' : m ? ' mal' : o === r ? ' sel' : '') + '" data-op="' + o + '"' + (activo ? '' : ' disabled') + '><i>' + LETRA[j] + '</i><span>' + (b ? '<em class="b-est" style="font-style:normal">' + (r === o ? 'Tu respuesta es correcta' : 'Correcta') + '</em>' : m ? '<em class="b-est" style="font-style:normal">Tu respuesta</em>' : '') + esc(q.o[o]) + '</span></button>'; }).join('') + '</div>';
+  const notaDe = q => q.nota ? '<p style="margin-top:10px"><b>Base legal o nota:</b> ' + esc(q.nota) + '</p>' : '';
+  V['bal-simulacro'] = () => {
+    let s = leer('sim'); if (s && s.l.some(x => !POR[x[0]])) { guardar('sim', null); s = null; } if (!s) return ir('balotario', 'sube'); if (s.fin && s.fin <= Date.now()) return terminar(true);
+    const [id, ord] = s.l[s.i], q = ver(POR[id]), r = s.r[s.i], pr = s.modo === 'practica', hecho = r != null, ult = s.i === s.l.length - 1;
+    app.innerHTML = top('Simulacro', 'Balotario', 'balotario') + '<main class="sin-nav" style="padding-bottom:120px"><div class="b-cab"><b>Pregunta ' + (s.i + 1) + ' de ' + s.l.length + '</b>' + (s.fin ? '<span class="b-reloj" id="bRel">' + ico('reloj', 18) + '<span>' + reloj((s.fin - Date.now()) / 1000) + '</span></span>' : '') + '<button class="btn-mini blanco" id="bFin">Terminar</button></div><div class="b-av"><i style="width:' + Object.keys(s.r).length / s.l.length * 100 + '%"></i></div>' +
+      '<section class="card"><div class="b-tags">' + tag('info', esc(q.m)) + tag('off', esc(q.t)) + (q.du.length ? tag('pend', 'Con dudas', 'alerta') : '') + '</div>' + caso(q.c) + '<p class="b-p">' + esc(q.p) + '</p>' + fotos(q) + opciones(q, ord, r, pr && hecho, !(pr && hecho)) + (pr && hecho ? notaDe(q) : '') +
+      '<button type="button" class="btn sec chico" id="bMar" aria-pressed="' + !!s.b[s.i] + '">' + ico('bandera', 18) + (s.b[s.i] ? 'Quitar marca' : 'Marcar para revisar') + '</button></section></main>' +
+      pie('<div class="b-pie"><button class="btn sec" id="bMapa" aria-label="Ver todas las preguntas">' + ico('lista') + '</button><button class="btn sec" id="bAnt"' + (s.i ? '' : ' disabled') + '>Anterior</button><button class="btn' + (ult ? ' ok' : '') + '" id="bSig">' + (ult ? 'Terminar' : 'Siguiente') + '</button></div>');
+    const a = i => { s.i = i; guardar('sim', s); pinta('bal-simulacro'); scrollTo(0, 0); };
+    app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { s.r[s.i] = Number(b.dataset.op); guardar('sim', s); const y = scrollY; pinta('bal-simulacro'); scrollTo(0, y); });
+    $('bAnt').onclick = () => a(s.i - 1); $('bSig').onclick = () => ult ? preguntar() : a(s.i + 1); $('bFin').onclick = preguntar;
+    $('bMar').onclick = () => { if (s.b[s.i]) delete s.b[s.i]; else s.b[s.i] = 1; guardar('sim', s); const y = scrollY; pinta('bal-simulacro'); scrollTo(0, y); };
+    $('bMapa').onclick = () => ventana('<h3>Preguntas</h3><p>El punto ámbar señala las que marcaste.</p><div class="b-mapa">' + s.l.map((x, i) => { const z = s.r[i], c = z == null ? '' : pr ? (z === ver(POR[x[0]]).k ? 'b' : 'm') : 'r'; return '<button class="' + c + (i === s.i ? ' aq' : '') + (s.b[i] ? ' f' : '') + '" data-n="' + i + '" data-cerrar>' + (i + 1) + '</button>'; }).join('') + '</div><button class="btn sec" data-cerrar>Cerrar</button>', v => v.querySelectorAll('[data-n]').forEach(b => b.onclick = () => a(Number(b.dataset.n))));
+    function preguntar() { const f = s.l.length - Object.keys(s.r).length; ventana('<h3>¿Terminar el simulacro?</h3><p>' + (f ? 'Te ' + (f > 1 ? 'faltan ' + f + ' preguntas' : 'falta 1 pregunta') + ' por responder. Contarán como incorrectas.' : 'Respondiste todas las preguntas.') + '</p><button class="btn ok" id="bSi" data-cerrar>Terminar y ver mi nota</button><button class="btn sec" data-cerrar>Seguir</button>', v => v.querySelector('#bSi').onclick = () => terminar()); }
+  };
+  function terminar(tiempo) {
+    const s = leer('sim'); if (!s) return; document.querySelectorAll('.velo').forEach(x => x.remove());
+    const f = new Set(fallas()); let ok = 0; const pm = {};
+    s.l.forEach((x, i) => { const q = ver(POR[x[0]]), b = s.r[i] === q.k, m = pm[q.m] = pm[q.m] || [0, 0]; m[1]++; if (b) { ok++; m[0]++; f.delete(q.id); } else f.add(q.id); });
+    const nota = Math.round(ok / s.l.length * 200) / 10, hist = leer('hist') || [], d = new Date(), z = n => String(n).padStart(2, '0');
+    const res = { nota, ok, n: s.l.length, m: s.m, f: z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(), seg: (Math.min(Date.now(), s.fin || Infinity) - s.ini) / 1000 };
+    guardar('hist', [res].concat(hist).slice(0, 50)); guardar('fallas', [...f]); guardar('ult', Object.assign({ pm, l: s.l, r: s.r }, res)); guardar('sim', null); if (tiempo) toast('Se acabó el tiempo.'); ir('bal-nota', 'sube');
+  }
+  let filtro = 'mal';
+  V['bal-nota'] = () => {
+    const u = leer('ult'); if (!u || u.l.some(x => !POR[x[0]])) return ir('balotario', 'sube'); const malas = u.l.filter((x, i) => u.r[i] !== ver(POR[x[0]]).k).map(x => x[0]); if (!malas.length) filtro = 'todas';
+    app.innerHTML = top('Tu resultado', 'Balotario', 'balotario') + '<main><section class="card b-nota"><p>Nota</p><p class="b-n ' + (u.nota >= 13 ? 'c-ok' : 'c-pend') + '">' + u.nota + ' <small>/ 20</small></p><p>' + u.ok + ' de ' + u.n + ' correctas en ' + reloj(u.seg) + ' min</p>' + Object.keys(u.pm).map(m => '<div class="b-fila"><div><span>' + esc(m) + '</span><span>' + u.pm[m].join(' de ') + '</span></div><div class="b-av"><i style="width:' + u.pm[m][0] / u.pm[m][1] * 100 + '%"></i></div></div>').join('') +
+      (malas.length ? '<button class="btn" id="bRep">Repetir las ' + malas.length + ' que fallé</button>' : '') + '<button class="btn sec" data-ir="bal-nuevo">Nuevo simulacro</button></section><div class="filtros"><button data-f="mal" class="' + (filtro === 'mal' ? 'on' : '') + '">Falladas</button><button data-f="todas" class="' + (filtro === 'todas' ? 'on' : '') + '">Todas</button></div>' +
+      u.l.map((x, i) => { const q = ver(POR[x[0]]); if (filtro === 'mal' && u.r[i] === q.k) return ''; return tarjeta(q, '', x[1], u.r[i], true, i + 1); }).join('') + '</main>' + nav('inicio');
+    app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtro = b.dataset.f; const y = scrollY; pinta('bal-nota'); scrollTo(0, y); });
+    if ($('bRep')) $('bRep').onclick = () => empezar(mezclar(malas.map(i => ver(POR[i]))));
+  };
+  const tarjeta = (q, b, ord, r, clave, num) => '<section class="card"><div class="b-tags">' + tag('off', num ? 'N.° ' + num : q.id) + tag('info', esc(q.m)) + (num && r == null ? tag('pend', 'Sin responder') : '') + (q.ok ? tag('ok', 'Confirmada', 'ok_circulo') : q.du.length ? tag('pend', 'Con dudas', 'alerta') : '') + '</div>' + (b && q.c ? '<div class="b-caso' + (q.c.length > 300 ? '' : '') + '"><b>Caso</b><div>' + marcar(q.c, b) + '</div></div>' : caso(q.c)) + '<p class="b-p">' + marcar(q.p, b) + '</p>' + fotos(q) +
+    (b ? '<div class="b-ops">' + q.o.map((o, j) => '<div class="b-op' + (clave && j === q.k ? ' bien' : '') + '"><i>' + LETRA[j] + '</i><span>' + (clave && j === q.k ? '<em class="b-est" style="font-style:normal">Correcta</em>' : '') + marcar(o, b) + '</span></div>').join('') + '</div>' : opciones(q, ord || q.o.map((_, i) => i), r, clave, false)) + notaDe(q) +
+    (q.du.length && (admin() || !num) ? '<div class="aviso pend" style="margin:12px 0 0">' + ico('alerta', 20) + '<span>' + q.du.map(d => esc(d)).join('.<br>') + '.</span></div>' : '') + (admin() ? '<button class="btn suave chico" data-editar="' + q.id + '">' + ico('editar', 18) + 'Corregir</button>' : '') + '</section>';
+
+  const bus = { b: '', m: 'Todas', n: 10, clave: true };
+  V['bal-buscar'] = () => {
+    app.innerHTML = top('Buscar preguntas', 'Balotario', 'balotario') + '<main><div class="campo buscar b">' + ico('lupa', 20) + '<input id="bQ" type="search" placeholder="Ej. T3S3, peso bruto o Q0125" aria-label="Buscar" value="' + esc(bus.b) + '"></div><div class="filtros">' + ['Todas'].concat(MATERIAS).map(m => '<button data-m="' + m + '" class="' + (bus.m === m ? 'on' : '') + '">' + m + '</button>').join('') + '</div><label class="b-sw" style="margin:0 4px 10px"><span>Mostrar la respuesta</span><input type="checkbox" id="bCl"' + (bus.clave ? ' checked' : '') + '></label><div id="bRes"></div></main>' + nav('inicio');
+    const lista = () => { const p = sinTilde(bus.b.trim()), l = DATOS.q.map(ver).filter(q => (bus.m === 'Todas' || q.m === bus.m) && (!p || (q.ok ? sinTilde(q.p) + ' ' : '') .concat(texto(q)).includes(p))); $('bRes').innerHTML = '<p class="i-nota" style="margin:0 4px 10px" role="status">' + l.length + (l.length === 1 ? ' pregunta' : ' preguntas') + '</p>' + l.slice(0, bus.n).map(q => tarjeta(q, bus.b, null, null, bus.clave)).join('') + (l.length > bus.n ? '<button class="btn blanco" id="bMas">Ver más</button>' : '') + (l.length ? '' : '<div class="card vacio"><h2>Sin resultados</h2><p>Prueba con otra palabra o cambia la materia.</p></div>'); if ($('bMas')) $('bMas').onclick = () => { bus.n += 10; lista(); }; };
+    let t; $('bQ').oninput = e => { clearTimeout(t); t = setTimeout(() => { bus.b = e.target.value; bus.n = 10; lista(); }, 160); };
+    app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { bus.m = b.dataset.m; bus.n = 10; app.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); lista(); }); $('bCl').onchange = e => { bus.clave = e.target.checked; lista(); }; lista();
+  };
+
+  let nCl = 10;
+  V['bal-claves'] = () => {
+    if (!admin()) return ir('balotario', 'sube'); const l = DATOS.q.map(ver).filter(q => q.du.length), h = Object.keys(cambios).length;
+    app.innerHTML = top('Claves por revisar', 'Balotario', 'balotario') + '<main><div class="aviso info">' + ico('info', 20) + '<span>Mientras no las confirmes, estas preguntas no salen en los simulacros, salvo que el inspector lo pida.</span></div><p class="i-nota" style="margin:0 4px 10px">' + l.length + ' por revisar · ' + h + ' confirmadas</p>' + l.slice(0, nCl).map(q => tarjeta(q, '', null, null, true)).join('') + (l.length > nCl ? '<button class="btn blanco" id="bMas">Ver más</button>' : '') + '<section class="card"><h2>Cambiar las preguntas</h2><p>Si tienes un balotario nuevo, sube su archivo. Tus claves confirmadas se conservan.</p>' + botonSubir(true) + '</section></main>' + nav('inicio');
+    enlazarSubir(); if ($('bMas')) $('bMas').onclick = () => { nCl += 10; const y = scrollY; pinta('bal-claves'); scrollTo(0, y); };
+  };
+  function editar(id) {
+    if (!admin()) return; const q = ver(POR[id]);
+    ventana('<h3>Corregir ' + id + '</h3><p>Página del PDF: ' + q.pg.join(', ') + '</p><label class="b-etq" for="eP">Pregunta</label><textarea class="b-area" id="eP" rows="4">' + esc(q.p) + '</textarea><span class="b-etq">Respuesta correcta</span><div class="b-ops" style="margin-top:0">' + q.o.map((o, j) => '<button type="button" class="b-op' + (j === q.k ? ' sel' : '') + '" data-c="' + j + '" aria-pressed="' + (j === q.k) + '"><i>' + LETRA[j] + '</i><span>' + esc(o) + '</span></button>').join('') + '</div><label class="b-etq" for="eN">Base legal o nota (opcional)</label><textarea class="b-area" id="eN" rows="2" placeholder="Ej. Art. 41 del D.S. 017-2009-MTC">' + esc(q.nota || '') + '</textarea><button class="btn" id="eG">Confirmar clave</button>' + (q.ok ? '<button class="btn rojo" id="eR">Volver a la versión del PDF</button>' : '') + '<button class="btn sec" data-cerrar>Cancelar</button>', v => {
+      let k = q.k; const enviar = (b, d, t) => conCarga(b, async () => { const r = await api('adminBalotarioClave', Object.assign({ token: H.token(), id }, d)); cambios = r.cambios; guardarCaja(); v.remove(); const f = V[location.hash.slice(1)]; if (f) mover(f); toast(t); });
+      v.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { k = Number(b.dataset.c); v.querySelectorAll('[data-c]').forEach(x => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b); }); });
+      v.querySelector('#eG').onclick = e => { const p = v.querySelector('#eP').value.trim(); if (k < 0 || !p) return toast(p ? 'Elige la respuesta correcta.' : 'Escribe la pregunta.'); enviar(e.currentTarget, { pregunta: p, clave: k, nota: v.querySelector('#eN').value.trim() }, 'Clave confirmada.'); };
+      const r = v.querySelector('#eR'); if (r) r.onclick = () => enviar(r, { borrar: true }, 'Se restauró la versión del PDF.');
+    });
+  }
+  return { rutas: Object.fromEntries(Object.keys(V).map(r => [r, con(V[r])])), enCurso: () => !!leer('sim'), borrar };
+};
