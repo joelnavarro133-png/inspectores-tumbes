@@ -468,10 +468,10 @@
     const u = climaDe('aqui'), c = u || climaDe('tumbes'), activa = leer('clima_ubic'), a = c && c.avisos[0];
     // Hasta la primera respuesta del servidor no se sabe si tiene el clima: el acceso aparece antes solo si ya se usó en este celular
     if (climaSin || (!c && !climaFalla && !leer('clima'))) return null;
-    const x = acceso('clima', a ? NIVEL[a.nivel][0] : '', a ? icoClima(a.evento) : icoTermo, 'Clima', a ? mayus(NIVEL[a.nivel][1]) : c ? 'Sin avisos' : climaFalla ? 'Sin datos' : navigator.onLine ? 'Consultando…' : 'Sin señal');
+    const x = acceso('clima', a ? NIVEL[a.nivel][0] : '', a ? icoClima(a.evento) : icoTermo, c && c.medicion ? grados(c.medicion) : 'Clima', a ? mayus(NIVEL[a.nivel][1]) : c ? 'Sin avisos' : climaFalla ? 'Sin datos' : navigator.onLine ? 'Consultando…' : 'Sin señal');
     const pedir = !u && !climaUbicando && navigator.onLine;
     x.p = !c ? '<p>' + (climaFalla ? 'No se pudo consultar al SENAMHI.' : navigator.onLine ? 'Consultando al SENAMHI…' : 'Sin señal. El clima aparece cuando tengas internet.') + '</p>' + (climaFalla ? '<button type="button" class="btn" data-cl-otra>Reintentar</button>' : '')
-      : '<div class="c-cl"><div><b>' + esc(c.titulo) + '</b><small>' + (u ? 'Tu ubicación actual' : climaUbicando ? 'Buscando tu ubicación…' : 'Sin tu ubicación') + '</small></div>' + horaClima(c) + '</div><div class="c-niv">' + (a ? c.avisos.map(y => nivelTag(y, true)).join('') : '<span class="cl-n no">Sin avisos vigentes</span>') + '</div>' +
+      : '<div class="c-cl"><div><b>' + esc(c.titulo) + '</b><small>' + (u ? 'Tu ubicación actual' : climaUbicando ? 'Buscando tu ubicación…' : 'Sin tu ubicación') + '</small></div>' + horaClima(c) + '</div>' + (c.medicion ? '<div class="c-gr"><b>' + grados(c.medicion) + '</b><small>' + (c.medicion.lluvia > 0 ? 'Lluvia ' + Number(c.medicion.lluvia).toFixed(1) + ' mm/h · ' : '') + 'a las ' + esc(c.medicion.hora) + ' en ' + esc(c.medicion.estacion) + (c.medicion.km >= 1 ? ', a ' + esc(c.medicion.km) + ' km' : '') + '</small></div>' : '') + '<div class="c-niv">' + (a ? c.avisos.map(y => nivelTag(y, true)).join('') : '<span class="cl-n no">Sin avisos vigentes</span>') + '</div>' +
         (pedir ? '<p>' + (activa ? 'No se pudo usar tu ubicación. Mientras tanto ves el clima de Tumbes.' : 'Activa tu ubicación para ver el clima donde estás. Se lee solo al abrir Inicio y no se guarda.') + '</p>' : '') +
         botones([pedir && '<button type="button" class="btn" data-cl-ubic>' + (activa ? 'Intentar otra vez' : 'Activar ubicación') + '</button>', '<button type="button" class="btn sec" data-clima>Ver clima</button>']);
     return x;
@@ -539,17 +539,24 @@
   // Lo que se muestra: l es un lugar fijo o 'aqui', el punto donde está el celular
   function climaDe(l) {
     if (l === 'aqui') return climaAqui && climaAqui.fecha === hoyTxt() ? climaAqui : null;
-    const c = climaHoy(); return c && c.lugares && c.lugares[l] ? { titulo: LUGARES[l][0], sub: LUGARES[l][1], hora: c.hora, fecha: c.fecha, avisos: ordenAvisos(c.lugares[l]) } : null;
+    const c = climaHoy(); return c && c.lugares && c.lugares[l] ? { titulo: LUGARES[l][0], sub: LUGARES[l][1], hora: c.hora, fecha: c.fecha, avisos: ordenAvisos(c.lugares[l]), medicion: c.mediciones && (c.mediciones[l] || null) } : null;
   }
-  const nivelTag = (a, conNombre) => '<span class="cl-n ' + NIVEL[a.nivel][0] + '">' + (conNombre ? esc(a.nombre) + ' · nivel ' : 'Nivel ') + NIVEL[a.nivel][1] + '</span>';
+  const nivelTag = (a, conNombre) => '<span class="cl-n ' + NIVEL[a.nivel][0] + '">' + (conNombre ? esc(a.nombre) + ' · <i>nivel </i>' : 'Nivel ') + NIVEL[a.nivel][1] + '</span>';
   const horaClima = c => navigator.onLine ? '<small class="cl-h">SENAMHI · ' + esc(c.hora) + ' horas</small>' : '<small class="cl-h off">Sin señal. Dato de las ' + esc(c.hora) + ' horas</small>';
   const htmlClima = l => { if (l === 'inicio') return htmlAccesos(); if (climaSin) return ''; const c = climaDe(l); return c ? cabClima(c) : ''; };
   const cajaClima = l => '<div class="cl-caja" data-cl="' + l + '">' + htmlClima(l) + '</div>';
-  const cabClima = c => '<button type="button" class="cl-cab" data-clima><span class="cl-ca">' + (c.avisos[0] ? icoClima(c.avisos[0].evento) : icoTermo) + '<b>Clima</b></span>' + (c.avisos[0] ? nivelTag(c.avisos[0], true) : '<span class="cl-sa">Sin avisos vigentes</span>') + (c.avisos.length > 1 ? '<span class="cl-mas" aria-label="y ' + (c.avisos.length - 1) + ' más">+' + (c.avisos.length - 1) + '</span>' : '') + ico('flecha', 18) + '</button>';
-  // La temperatura saldrá aquí cuando el servidor tenga la clave del SENAMHI
-  const lugarTemperatura = '<div class="cl-t">' + icoTermo + '<span><b>Temperatura</b><small>Disponible próximamente</small></span></div>';
+  const cabClima = c => '<button type="button" class="cl-cab" data-clima><span class="cl-ca">' + (c.avisos[0] ? icoClima(c.avisos[0].evento) : icoTermo) + '<b>' + (c.medicion ? grados(c.medicion) : 'Clima') + '</b></span>' + (c.avisos[0] ? nivelTag(c.avisos[0], true) : '<span class="cl-sa">Sin avisos vigentes</span>') + (c.avisos.length > 1 ? '<span class="cl-mas" aria-label="y ' + (c.avisos.length - 1) + ' más">+' + (c.avisos.length - 1) + '</span>' : '') + ico('flecha', 18) + '</button>';
+  const grados = m => Number(m.t).toFixed(1) + ' °C';
+  // Lo que mide la estación más cercana. medicion: undefined si el servidor no tiene la clave del SENAMHI; null si no hay lectura reciente cerca
+  function medidasClima(c) {
+    const m = c.medicion;
+    if (!m) return '<div class="cl-t">' + icoTermo + '<span><b>Temperatura</b><small>' + (m === null ? 'Sin medición reciente cerca de aquí' : 'Disponible próximamente') + '</small></span></div>';
+    const d = (n, v, u) => '<span><small>' + n + '</small><b' + (v == null ? ' class="sd">Sin dato' : '>' + esc(v) + ' ' + u) + '</b></span>';
+    return '<div class="cl-md"><div class="cl-gr"><b>' + grados(m) + '</b><small>Medido a las ' + esc(m.hora) + ' horas</small></div><div class="cl-m3">' + d('Lluvia', m.lluvia == null ? null : Number(m.lluvia).toFixed(1), 'mm/h') + d('Humedad', m.hum == null ? null : Math.round(m.hum), '%') + d('Viento', m.viento, 'km/h') + '</div>' +
+      '<p>Estación ' + esc(m.estacion) + (m.km >= 1 ? ', a ' + esc(m.km) + ' km' : '') + '.' + (m.km > 15 ? ' Está lejos: el clima en este punto puede ser distinto.' : '') + '</p></div>';
+  }
   function detalleClima(c) {
-    ventana(cabHoja('lugar', 'Clima en ' + esc(c.titulo), esc(c.sub)) + lugarTemperatura + '<h4 class="cl-tit">Avisos del SENAMHI para hoy</h4>' +
+    ventana(cabHoja('lugar', 'Clima en ' + esc(c.titulo), esc(c.sub)) + medidasClima(c) + '<h4 class="cl-tit">Avisos del SENAMHI para hoy</h4>' +
       (c.avisos.length ? c.avisos.map((x, i) => '<article class="cl-v" style="--i:' + i + '"><span class="cl-o ' + NIVEL[x.nivel][0] + '">' + icoClima(x.evento) + '</span><div><b>' + esc(x.nombre) + '</b>' + nivelTag(x) + '<div class="cl-e" aria-hidden="true">' + [2, 3, 4].map(n => '<i class="' + (n <= x.nivel ? NIVEL[n][0] : '') + '"></i>').join('') + '</div><small>Aviso N.° ' + esc(x.numero) + (x.desde && x.hasta ? ' · Del ' + esc(x.desde) + ' al ' + esc(x.hasta) : '') + '</small></div></article>').join('')
         : aviso('info', 'info', 'No se encontraron avisos vigentes para este lugar. Confírmalo en la página oficial.')) +
       '<p class="ayuda">Fuente: SENAMHI. ' + (navigator.onLine ? 'Consultado' : 'Sin señal: último dato,') + ' el ' + esc(c.fecha) + ' a las ' + esc(c.hora) + ' horas. Solo se ve en la app.</p>' +
@@ -578,7 +585,7 @@
     climaProbo = Date.now();
     climaPide = api('clima', punto ? { token, punto } : { token }).then(r => {
       climaFalla = false; guardar('clima', Object.assign({}, r.clima, { leido: Date.now() }));
-      if (punto) climaAqui = r.aqui ? { titulo: r.aqui.nombre || 'Tu ubicación', sub: 'Tu ubicación actual', hora: r.clima.hora, fecha: r.clima.fecha, avisos: ordenAvisos(r.aqui.avisos) } : null;
+      if (punto) climaAqui = r.aqui ? { titulo: r.aqui.nombre || 'Tu ubicación', sub: 'Tu ubicación actual', hora: r.clima.hora, fecha: r.clima.fecha, avisos: ordenAvisos(r.aqui.avisos), medicion: r.clima.mediciones && (r.aqui.medicion || null) } : null;
     }).catch(e => { if (/Acción desconocida/.test(e.message)) climaSin = true; else climaFalla = true; }).then(() => { climaPide = null; pintarClima(); });
     return climaPide;
   }
@@ -600,10 +607,10 @@
   // Se guarda junto al reporte, aparte de su texto, para verlo en el Historial
   function climaParaHistorial(apartado) {
     const l = LUGAR_DE[apartado], c = l && !climaSin && climaDe(l);
-    return c ? { lugar: l, hora: c.hora, avisos: c.avisos.map(a => ({ evento: a.evento, nombre: a.nombre, nivel: a.nivel })) } : undefined;
+    return c ? { lugar: l, hora: c.hora, avisos: c.avisos.map(a => ({ evento: a.evento, nombre: a.nombre, nivel: a.nivel })), medicion: c.medicion || undefined } : undefined;
   }
-  const climaLista = c => { const a = c && ordenAvisos(c.avisos)[0]; return a ? '<span class="cl-r">' + icoClima(a.evento) + nivelTag(a, true) + '</span>' : ''; };
-  const climaReporte = c => { if (!c || !LUGARES[c.lugar]) return ''; const l = ordenAvisos(c.avisos); return '<section class="card cl-rep"><h2>Clima al enviar este reporte</h2><p>' + LUGARES[c.lugar][0] + ' · dato de las ' + esc(c.hora) + ' horas</p>' + (l.length ? l.map(x => '<div class="cl-x">' + icoClima(x.evento) + '<b>' + esc(x.nombre) + '</b>' + nivelTag(x) + '</div>').join('') : '<p>No se encontraron avisos vigentes.</p>') + '<p class="cl-no">' + ico('candado', 16) + 'Solo se ve en la app. No forma parte del mensaje enviado.</p></section>'; };
+  const climaLista = c => { const a = c && ordenAvisos(c.avisos)[0], m = c && c.medicion; return a || m ? '<span class="cl-r">' + (m ? '<b>' + grados(m) + '</b>' : '') + (a ? icoClima(a.evento) + nivelTag(a, true) : '') + '</span>' : ''; };
+  const climaReporte = c => { if (!c || !LUGARES[c.lugar]) return ''; const l = ordenAvisos(c.avisos); return '<section class="card cl-rep"><h2>Clima al enviar este reporte</h2><p>' + LUGARES[c.lugar][0] + ' · dato de las ' + esc(c.hora) + ' horas</p>' + (c.medicion ? medidasClima(c) : '') + (l.length ? l.map(x => '<div class="cl-x">' + icoClima(x.evento) + '<b>' + esc(x.nombre) + '</b>' + nivelTag(x) + '</div>').join('') : '<p>No se encontraron avisos vigentes.</p>') + '<p class="cl-no">' + ico('candado', 16) + 'Solo se ve en la app. No forma parte del mensaje enviado.</p></section>'; };
   document.addEventListener('click', e => {
     if (e.target.closest('[data-cl-otra]')) { climaFalla = false; return conCarga(e.target.closest('button'), () => pedirClima(null, true)); }
     if (e.target.closest('[data-cl-ubic]')) { guardar('clima_ubic', 1); return ubicarClima(true); }
