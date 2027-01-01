@@ -9,26 +9,41 @@ window.IABalotario = function (H) {
 
   // ---------- Datos ----------
   // DATOS = { q: preguntas, im: imágenes }. Van en la caché del celular y se borran al cerrar sesión.
-  const CAJA = 'balotario', URL_D = './balotario-datos';
-  let DATOS = null, PDF = null, version = '', cambios = {}, nuevas = [], POR = {}, TXT = {}, vistoEn = 0, pidiendo = null, falla = '';
+  const CAJA = 'balotario', URL_D = './balotario-datos', URL_I = './balotario-imagenes';
+  let DATOS = null, PDF = null, version = '', cambios = {}, nuevas = [], POR = {}, TXT = {}, EXTRA = {}, NOHAY = {}, conFotos = false, bajando = false, vistoEn = 0, pidiendo = null, falla = '';
   // PDF: lo que subió el administrador. DATOS: eso más las preguntas que agregó.
-  const poner = g => { PDF = g.datos; version = g.version; cambios = g.cambios || {}; nuevas = g.nuevas || []; DATOS = { q: nuevas.map(x => Object.assign({ pg: [], im: [], du: [], nueva: true }, x, alternativas(x.o))).concat(PDF.q), im: PDF.im }; POR = {}; TXT = {}; DATOS.q.forEach(q => POR[q.id] = q); };
+  const poner = g => { PDF = g.datos; version = g.version; cambios = g.cambios || {}; nuevas = g.nuevas || []; DATOS = { q: nuevas.map(x => Object.assign({ pg: [], im: [], du: [], nueva: true }, x, alternativas(x.o))).concat(PDF.q), im: Object.assign({}, EXTRA, PDF.im) }; POR = {}; TXT = {}; DATOS.q.forEach(q => POR[q.id] = q); };
   const guardarCaja = async () => { try { const c = await caches.open(CAJA); await c.put(URL_D, new Response(JSON.stringify({ version, cambios, nuevas, datos: PDF }))); } catch (e) { } };
+  // Imágenes que agregó el administrador: se bajan aparte, una sola vez, y quedan en el celular para usarlas sin señal
+  const guardarFotos = async () => { try { const c = await caches.open(CAJA); await c.put(URL_I, new Response(JSON.stringify(EXTRA))); } catch (e) { } };
+  async function bajarFotos() {
+    if (bajando || !DATOS || !navigator.onLine) return; bajando = true;
+    try {
+      const usa = new Set(DATOS.q.flatMap(q => ver(q).im)), falta = [...usa].filter(k => !DATOS.im[k] && !NOHAY[k]), sobra = Object.keys(EXTRA).filter(k => !usa.has(k));
+      sobra.forEach(k => delete EXTRA[k]); if (sobra.length) await guardarFotos();
+      while (falta.length) {
+        const l = falta.splice(0, 5), t = H.token(), r = await api('balotarioImagenes', { token: t, claves: l });
+        if (!DATOS || H.token() !== t) return;
+        l.forEach(k => { const u = r.im[k]; if (!u) { NOHAY[k] = 1; return; } EXTRA[k] = DATOS.im[k] = u; document.querySelectorAll('[data-falta="' + k + '"]').forEach(e => e.outerHTML = foto(k)); });
+        await guardarFotos();
+      }
+    } catch (e) { } finally { bajando = false; }
+  }
   const leerCaja = async () => { try { const r = await (await caches.open(CAJA)).match(URL_D); return r ? await r.json() : null; } catch (e) { return null; } };
   function traer() {
     return pidiendo = pidiendo || (async () => {
       falla = '';
-      if (!DATOS) { const g = await leerCaja(); if (g && g.datos) poner(g); }
+      if (!DATOS) { const g = await leerCaja(); try { const r = await (await caches.open(CAJA)).match(URL_I); EXTRA = r ? await r.json() : {}; } catch (e) { EXTRA = {}; } if (g && g.datos) poner(g); }
       if (!navigator.onLine && DATOS) return;
       if (DATOS && Date.now() - vistoEn < 600000) return;
       try {
         const r = await api('balotario', { token: H.token(), version }); vistoEn = Date.now();
         if (!r.version) { DATOS = null; falla = 'vacio'; return; }
         const antes = JSON.stringify([cambios, nuevas]), nuevo = !!r.datos;
-        poner({ version: r.version, cambios: r.cambios, nuevas: r.nuevas, datos: r.datos || PDF });
+        conFotos = !!r.imagenes; poner({ version: r.version, cambios: r.cambios, nuevas: r.nuevas, datos: r.datos || PDF });
         if (nuevo || antes !== JSON.stringify([cambios, nuevas])) await guardarCaja();
       } catch (e) { if (!DATOS) falla = /Acción desconocida/.test(e.message) ? 'servidor' : e.message; }
-    })().finally(() => { pidiendo = null; });
+    })().finally(() => { pidiendo = null; bajarFotos(); });
   }
   const borrar = () => window.caches ? caches.delete(CAJA).catch(() => { }) : Promise.resolve();
   // Cada pantalla espera las preguntas. Si ya están, se dibuja de una vez y se busca si hay cambios para la próxima.
@@ -76,7 +91,19 @@ window.IABalotario = function (H) {
   }
   const temas = m => [...new Set(DATOS.q.map(ver).filter(q => m === 'Todas' || q.m === m).map(q => q.t))].sort((a, b) => a.localeCompare(b, 'es'));
   const reloj = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-  const fotos = q => q.im.map(h => '<button type="button" class="b-img" data-zoom="' + h + '" aria-label="Ampliar imagen"><img src="' + DATOS.im[h] + '" alt="Imagen de la pregunta"></button>').join('');
+  const foto = h => DATOS.im[h] ? '<button type="button" class="b-img" data-zoom="' + h + '" aria-label="Ampliar imagen"><img src="' + DATOS.im[h] + '" alt="Imagen de la pregunta"></button>' : '<div class="b-img b-falta" data-falta="' + h + '">' + ico('camara', 20) + 'La imagen se verá cuando tengas señal</div>';
+  const fotos = q => q.im.map(foto).join('');
+  // Deja la imagen en jpeg, con fondo blanco y de hasta 350 KB, para que el texto se lea y pese poco
+  const achicar = file => new Promise((si, no) => {
+    const i = new Image(), u = URL.createObjectURL(file), fin = f => { URL.revokeObjectURL(u); f(); };
+    i.onerror = () => fin(() => no(new Error('No se pudo abrir la imagen. Prueba con otra.')));
+    i.onload = () => fin(() => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'); let r = '';
+      for (const lado of [1600, 1200, 900]) { const k = Math.min(1, lado / Math.max(i.naturalWidth, i.naturalHeight)); c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); for (const q of [.85, .7, .55]) { r = c.toDataURL('image/jpeg', q); if (r.length < 480000) return si(r); } }
+      si(r);
+    });
+    i.src = u;
+  });
   const caso = (t, largo) => !t ? '' : '<div class="b-caso' + (!largo && t.length > 300 ? ' corto' : '') + '"><b>Caso</b><div>' + esc(t) + '</div>' + (!largo && t.length > 300 ? '<button type="button" class="b-mas" data-mas>Ver el caso completo</button>' : '') + '</div>';
   document.addEventListener('click', e => {
     const m = e.target.closest('[data-mas]'); if (m) { const c = m.parentNode, v = c.classList.toggle('corto'); m.textContent = v ? 'Ver el caso completo' : 'Ver menos'; return; }
@@ -177,6 +204,7 @@ window.IABalotario = function (H) {
       et('eT', 'Tema') + '<div class="campo"><select id="eT"></select></div>' +
       et('eC', 'Caso', 1) + '<textarea class="b-area" id="eC" rows="3" placeholder="Los hechos que se cuentan antes de la pregunta">' + esc(q.c) + '</textarea>' +
       et('eP', 'Pregunta') + '<textarea class="b-area" id="eP" rows="3" placeholder="Escribe el enunciado">' + esc(q.p) + '</textarea>' + err('eP') + '<div id="eIgual"></div>' +
+      '<span class="b-etq">Imagen <small class="b-op-t">opcional</small></span><div id="eF"></div><input type="file" id="eArch" accept="image/*" hidden>' +
       '<span class="b-etq">Alternativas</span><p class="ayuda">Toca la letra de la respuesta correcta.</p><div id="eO"></div>' + err('eO') +
       et('eN', 'Base legal o nota', 1) + '<textarea class="b-area" id="eN" rows="2" placeholder="Ej. Art. 41 del D.S. 017-2009-MTC">' + esc(q.nota || '') + '</textarea>' +
       '<button class="btn" id="eG">' + (id ? 'Guardar corrección' : 'Agregar al balotario') + '</button>' + (q.nueva ? '<button class="btn rojo" id="eB">Eliminar pregunta</button>' : q.ok ? '<button class="btn rojo" id="eR">Volver a la versión del PDF</button>' : '') + '<button class="btn sec" data-cerrar>Cancelar</button>'), g = f => v.querySelector('#' + f);
@@ -191,19 +219,30 @@ window.IABalotario = function (H) {
       if (g('eMas')) g('eMas').onclick = () => { L.push({ t: '', b: false }); pintaO(L.length - 1); };
       if (foco != null) v.querySelector('[data-o="' + foco + '"]').focus();
     };
-    pintaT(q.t); pintaO(); g('eM').onchange = () => { pintaT(); aviso('eM', ''); };
+    // Imágenes: { k } ya guardada, { u } recién elegida
+    const F = q.im.map(k => ({ k })), TOPE = 3;
+    const pintaF = () => {
+      g('eF').innerHTML = F.map((x, i) => { const u = x.u || DATOS.im[x.k]; return '<div class="b-foto">' + (u ? '<img src="' + u + '" alt="Imagen ' + (i + 1) + '">' : '<span>Imagen aún sin descargar</span>') + '<button type="button" class="b-qu" data-qf="' + i + '" aria-label="Quitar imagen ' + (i + 1) + '">' + ico('cerrar', 20) + '</button></div>'; }).join('') + (F.length < TOPE ? '<button type="button" class="btn borde chico" id="eFoto">' + ico('camara', 18) + (F.length ? 'Agregar otra imagen' : 'Agregar imagen') + '</button>' : '');
+      v.querySelectorAll('[data-qf]').forEach(b => b.onclick = () => { F.splice(Number(b.dataset.qf), 1); pintaF(); });
+      if (g('eFoto')) g('eFoto').onclick = () => conFotos ? g('eArch').click() : toast(navigator.onLine ? 'Para agregar imágenes falta actualizar el Apps Script de tu Google Sheets.' : 'Sin señal. Intenta cuando tengas internet.');
+    };
+    const sumar = async f => { if (!f || F.length >= TOPE) return; try { const u = await achicar(f); if (F.length < TOPE && !F.some(x => x.u === u)) F.push({ u }); pintaF(); } catch (e) { toast(e.message); } };
+    g('eArch').onchange = e => { const f = e.target.files[0]; e.target.value = ''; sumar(f); };
+    // En la computadora también se puede pegar una captura
+    v.addEventListener('paste', e => { const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(x => /^image\//.test(x.type)); if (!f || !conFotos) return; e.preventDefault(); sumar(f); });
+    pintaF(); pintaT(q.t); pintaO(); g('eM').onchange = () => { pintaT(); aviso('eM', ''); };
     // Aviso si ya hay una pregunta casi igual
     const pal = t => new Set(sinTilde(t).split(/[^a-z0-9]+/).filter(x => x.length > 3));
     let espera; g('eP').oninput = () => { aviso('eP', ''); clearTimeout(espera); if (id) return; espera = setTimeout(() => { const a = pal(g('eP').value); let m = null, n = 0; if (a.size > 3) DATOS.q.map(ver).forEach(x => { const b = pal(x.p); let c = 0; a.forEach(w => { if (b.has(w)) c++; }); const s = c / Math.max(a.size, b.size); if (s > n) { n = s; m = x; } }); g('eIgual').innerHTML = n >= .7 ? '<div class="aviso pend" style="margin:10px 0 0">' + ico('alerta', 20) + '<span><b>Se parece a ' + m.id + ':</b> ' + esc(m.p) + '</span></div>' : ''; }, 250); };
     const enviar = (b, accion, d, t) => conCarga(b, async () => {
       let r; try { r = await api(accion, Object.assign({ token: H.token(), id }, d)); } catch (e) { throw /Acción desconocida/.test(e.message) ? new Error('Falta actualizar el Apps Script de tu Google Sheets.') : e; }
-      poner({ version, cambios: r.cambios, nuevas: r.nuevas, datos: PDF }); guardarCaja(); v.remove(); const f = V[location.hash.slice(1)]; if (f) mover(f); toast(t);
+      poner({ version, cambios: r.cambios, nuevas: r.nuevas, datos: PDF }); guardarCaja(); bajarFotos(); v.remove(); const f = V[location.hash.slice(1)]; if (f) mover(f); toast(t);
     });
     g('eG').onclick = () => {
       const o = L.map(x => x.t.replace(/\s+/g, ' ').trim()), k = L.findIndex(x => x.b), p = g('eP').value.trim(), m = g('eM').value, iguales = new Set(o.map(sinTilde)).size < o.length;
       const mal = [aviso('eM', m ? '' : 'Elige la materia.'), aviso('eP', p ? '' : 'Escribe la pregunta.'), aviso('eO', o.some(x => !x) ? 'Completa o quita las alternativas vacías.' : iguales ? 'Hay dos alternativas iguales.' : k < 0 ? 'Marca la respuesta correcta.' : '')];
       if (mal.some(Boolean)) return v.querySelector('.error-txt:not(.oculto)').scrollIntoView({ block: 'center' });
-      const d = { m, t: g('eT').value, c: g('eC').value.trim(), p, o, k, nota: g('eN').value.trim() };
+      const d = { m, t: g('eT').value, c: g('eC').value.trim(), p, o, k, nota: g('eN').value.trim(), im: F.map(x => x.u ? { b: x.u.split(',')[1] } : { k: x.k }) };
       enviar(g('eG'), 'adminBalotarioGuardar', { datos: d }, id ? 'Corrección guardada.' : 'Pregunta agregada.');
     };
     if (g('eR')) g('eR').onclick = () => enviar(g('eR'), 'adminBalotarioClave', { borrar: true }, 'Se restauró la versión del PDF.');
