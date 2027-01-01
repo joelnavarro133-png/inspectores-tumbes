@@ -591,3 +591,10 @@ main .card > .fv > div { flex: 1; min-width: 0; } main .card > .fv b { display: 
 .b-p mark, .b-op mark, .b-caso mark { background: #FDE68A; color: inherit; border-radius: 3px; }
 .b-area { width: 100%; border: 0; background: var(--fondo); border-radius: 14px; padding: 12px 14px; font-size: 16px; line-height: 22px; outline: none; resize: vertical; } .b-area:focus { box-shadow: 0 0 0 2px var(--accion); }
 .foto-full.b-zoom { flex-direction: row; align-items: center; justify-content: center; overflow: auto; } .b-zoom img { width: 100%; max-width: 900px; background: #fff; } .b-zoom button { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; border: 0; border-radius: 14px; background: rgba(0,0,0,.6); color: #fff; }
+.b-bt { width: 100%; border: 0; text-align: left; }
+.b-op-t { font-weight: 500; color: var(--muted); }
+.b-ed { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; } .b-ed .b-area { min-height: 48px; overflow: hidden; resize: none; flex: 1; min-width: 0; }
+.b-le, .b-qu { flex: none; width: 48px; height: 48px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--fondo); font-weight: 700; } .b-qu { width: 40px; background: none; color: var(--muted); }
+.b-ed.ok .b-le { background: var(--verde); color: #fff; } .b-ed.ok .b-area { background: #F2FCF5; box-shadow: inset 0 0 0 2px var(--verde); }
+.b-falta { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 20px 12px; color: var(--muted); font-size: 14px; }
+.b-foto { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; } .b-foto img, .b-foto > span { flex: 1; min-width: 0; max-height: 200px; object-fit: contain; background: var(--fondo); border-radius: 14px; padding: 8px; } .b-foto > span { font-size: 14px; color: var(--muted); padding: 14px; }
